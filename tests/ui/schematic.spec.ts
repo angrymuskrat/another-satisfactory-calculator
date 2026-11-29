@@ -623,14 +623,14 @@ test('полноэкранная схема отдаёт полотну оста
   await expect(expand).toBeFocused();
 });
 
-test('пока раскладка считается, схема показывает «Раскладываю схему…» и затем узлы', async ({ page }) => {
+test('пока раскладка считается, схема показывает «Раскладываем схему. Машины пока не двигайте.» и затем узлы', async ({ page }) => {
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
   await page.route(/schematicLayout\.worker/, async route => { await gate; await route.continue(); });
   await calculate(page, 'target', smelters([4], [120]));
   await page.getByRole('button', { name: 'Схема', exact: true }).click();
   const graph = page.getByRole('region', { name: 'Схема строительства', exact: true });
-  const pending = graph.getByRole('status').filter({ hasText: 'Раскладываю схему…' });
+  const pending = graph.getByRole('status').filter({ hasText: 'Раскладываем схему. Машины пока не двигайте.' });
   await expect(pending).toBeVisible();
   await expect(graph.locator('.schematic-node')).toHaveCount(0);
   release();
@@ -638,12 +638,12 @@ test('пока раскладка считается, схема показыв�
   await expect(pending).toHaveCount(0);
 });
 
-test('при ошибке раскладки схема сообщает «Не удалось разложить схему.», а инструкция работает', async ({ page }) => {
+test('при ошибке раскладки схема сообщает «Не удалось разложить схему. Откройте её заново.», а инструкция работает', async ({ page }) => {
   await page.route(/schematicLayout\.worker/, route => route.abort());
   await calculate(page, 'target', smelters([4], [120]));
   await page.getByRole('button', { name: 'Схема', exact: true }).click();
   const graph = page.getByRole('region', { name: 'Схема строительства', exact: true });
-  await expect(graph.getByRole('alert').filter({ hasText: 'Не удалось разложить схему.' })).toBeVisible();
+  await expect(graph.getByRole('alert').filter({ hasText: 'Не удалось разложить схему. Откройте её заново.' })).toBeVisible();
   await expect(graph.locator('.schematic-node')).toHaveCount(0);
   await page.getByRole('button', { name: 'Инструкция', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Инструкция для строительства', exact: true })).toBeVisible();

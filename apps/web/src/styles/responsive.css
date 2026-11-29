@@ -271,7 +271,20 @@
     margin-left: 0;
   }
   .topbar {
+    height: 0;
+    padding: 0;
+    border: 0;
+  }
+  .topbar .breadcrumbs,
+  .topbar .local-status {
     display: none;
+  }
+  /* The guide becomes the sticky top strip here; the switch sits in its brand row. */
+  .topbar .language-switch {
+    position: fixed;
+    top: 10px;
+    right: 17px;
+    z-index: 31;
   }
   main {
     padding: 24px 17px 0;
@@ -470,6 +483,16 @@
   }
   .sidebar {
     padding-inline: 10px;
+  }
+  /* A centered brand would run under the language switch at this width. */
+  .brand {
+    justify-content: flex-start;
+  }
+  .topbar .language-switch {
+    right: 10px;
+  }
+  .language-trigger svg {
+    display: none;
   }
   .nav-item {
     font-size: var(--text-sm);

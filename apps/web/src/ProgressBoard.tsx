@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import type { Catalog, ResearchNode, ResearchTree, Unlock } from '../../../packages/domain/types';
 import { useT, type Messages } from './i18n';
 import { gameName } from './i18n/gameNames';
+import { CatalogConditions } from './Research';
 
 type Change = (ids: string[], on: boolean) => void;
 
@@ -130,7 +131,7 @@ export function MamBoard({ catalog, selectable, selected, change }: { catalog: C
       <GroupCheck label={t.progressBoard.wholeBranch(gameName('researchTree', tree.id, tree.name))} ids={ids} selected={selected} change={change}><strong>{gameName('researchTree', tree.id, tree.name)}</strong></GroupCheck>
       <span className="hint">{t.progressBoard.treeHint}</span>
     </div>
-    {tree.conditions.map((condition, i) => <p className="hint" key={i}>{condition}</p>)}
+    <CatalogConditions conditions={tree.conditions} />
     <MamTree catalog={catalog} tree={tree} selectable={selectable} selected={selected} change={change} />
   </div>;
 }

@@ -1,6 +1,7 @@
 import { useRef, useState, type PointerEvent } from 'react';
 import { GripVertical } from 'lucide-react';
 import { useT } from './i18n';
+import { lazyText, type LazyText } from './i18n/localized';
 import { SCHEMATIC_TOP, type Point } from './schematicLayout';
 
 type Positions = Record<string, Point>;
@@ -33,22 +34,22 @@ export function useSchematicPositions(scope: string, mode: string, fingerprint: 
   const key = schematicPositionsKey(scope, mode);
   const [saved, setSaved] = useState(() => {
     try {
-      return { positions: readPositions(localStorage, key).find(entry => entry.fingerprint === fingerprint)?.positions ?? {}, error: '' };
-    } catch { return { positions: {} as Positions, error: t.schematicPosition.readFailed }; }
+      return { positions: readPositions(localStorage, key).find(entry => entry.fingerprint === fingerprint)?.positions ?? {}, error: null as LazyText | null };
+    } catch { return { positions: {} as Positions, error: lazyText(m => m.schematicPosition.readFailed) as LazyText | null }; }
   });
   const save = (id?: string, point?: Point) => {
     let positions = id && point ? { ...saved.positions, [id]: point } : {};
-    let error = '';
+    let error: LazyText | null = null;
     try {
       if (id && point) {
         const previous = readPositions(localStorage, key).find(entry => entry.fingerprint === fingerprint);
         if (previous && !saved.error) positions = { ...previous.positions, [id]: point };
       }
       writePositions(localStorage, key, fingerprint, id && point ? positions : null);
-    } catch { error = t.schematicPosition.saveFailed; }
+    } catch { error = lazyText(m => m.schematicPosition.saveFailed); }
     setSaved({ positions, error });
   };
-  return { ...saved, save };
+  return { positions: saved.positions, error: saved.error?.render(t) ?? '', save };
 }
 
 export function MoveNode({ name, position, zoom, preview, save }: {

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ConstructionModel } from '../../../packages/domain/construction';
 import type { MachineSpan } from '../../../packages/domain/schematic';
 import { useT } from './i18n';
+import { lazyText, type LazyText } from './i18n/localized';
 import { markBuilt, markFirst, type BuiltRanges } from '../../../packages/domain/constructionProgress';
 
 const storageKey = 'satisfactory:construction:v1';
@@ -35,12 +36,12 @@ function restoredRanges(model: ConstructionModel, scope: string, entries: SavedM
 export function useConstructionMarks(model: ConstructionModel, scope = defaultScope) {
   const t = useT();
   const [saved, setSaved] = useState(() => {
-    try { return { ranges: restoredRanges(model, scope, readHistory()), error: '' }; }
-    catch { return { ranges: {} as BuiltRanges, error: t.useConstructionMarks.loadFailed }; }
+    try { return { ranges: restoredRanges(model, scope, readHistory()), error: null as LazyText | null }; }
+    catch { return { ranges: {} as BuiltRanges, error: lazyText(m => m.useConstructionMarks.loadFailed) as LazyText | null }; }
   });
   const update = (change: (ranges: BuiltRanges) => BuiltRanges) => {
     let ranges = change(saved.ranges);
-    let error = '';
+    let error: LazyText | null = null;
     try {
       const history = readHistory();
       if (!saved.error) ranges = change(restoredRanges(model, scope, history));
@@ -48,11 +49,11 @@ export function useConstructionMarks(model: ConstructionModel, scope = defaultSc
         { fingerprint: model.fingerprint, scope, ids: [], ranges }].slice(-20);
       localStorage.setItem(storageKey, JSON.stringify({ entries }));
     }
-    catch { error = t.useConstructionMarks.saveFailed; }
+    catch { error = lazyText(m => m.useConstructionMarks.saveFailed); }
     setSaved({ ranges, error });
   };
   return {
-    built: saved.ranges, error: saved.error,
+    built: saved.ranges, error: saved.error?.render(t) ?? '',
     mark: (parts: MachineSpan[], count: number) => update(ranges => markFirst(ranges, parts, count)),
     markParts: (parts: MachineSpan[]) => update(ranges => markBuilt(ranges, parts, true)),
   };

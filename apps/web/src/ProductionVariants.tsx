@@ -9,6 +9,7 @@ import { format, unit } from './controls';
 import type { useSolver } from './useSolver';
 import { sourceLabel } from '../../../packages/domain/sourceLabel';
 import { useT, type Messages } from './i18n';
+import { statusText } from './statusText';
 import { gameName } from './i18n/gameNames';
 import { renderMessage } from './i18n/renderMessage';
 
@@ -69,15 +70,15 @@ export function ProductionVariants({ catalog, plan, setPlan, solver, constructio
     } })),
     { key: 'power', label: text.rows.power, value: v => <><span data-metric="power">{metric(v.result.power)}</span>{text.mwSuffix}{versus(v, v.result.power, baseline?.result.power ?? 0)}</> },
     { key: 'peak', label: text.rows.peak, value: v => text.mwValue(metric(v.result.installedPower)) },
-    { key: 'machines', label: text.rows.machines, value: v => v.result.steps.reduce((total, step) => total + step.installedMachines, 0) },
-    ...(solved.some(v => v.result.searchProgress?.machineMinimum !== undefined) ? [{ key: 'minimum', label: text.rows.minimum, value: (v: Variant) => v.result.searchProgress?.machineMinimum ?? '—' }] : []),
+    { key: 'machines', label: text.rows.machines, value: v => <>{v.result.steps.reduce((total, step) => total + step.installedMachines, 0)}{text.piecesSuffix}</> },
+    ...(solved.some(v => v.result.searchProgress?.machineMinimum !== undefined) ? [{ key: 'minimum', label: text.rows.minimum, value: (v: Variant) => v.result.searchProgress?.machineMinimum !== undefined ? <>{v.result.searchProgress.machineMinimum}{text.piecesSuffix}</> : '—' }] : []),
     { key: 'recipes', label: text.rows.recipes, value: v => {
       const recipes = buildComplexity(v.plan, v.result).distinctRecipes;
       const base = baseResult && baseline ? buildComplexity(baseline.plan, baseResult).distinctRecipes : undefined;
-      return <>{recipes}{v.id !== 'maximum' && base !== undefined && <small>{text.versusMaximum(`${recipes - base >= 0 ? '+' : '−'}${Math.abs(recipes - base)}`)}</small>}</>;
+      return <>{recipes}{text.piecesSuffix}{v.id !== 'maximum' && base !== undefined && <small>{text.versusMaximum(`${recipes - base >= 0 ? '+' : '−'}${Math.abs(recipes - base)}`)}</small>}</>;
     } },
-    { key: 'weighted', label: text.rows.weighted, value: v => <>{metric(weightedResources(v.plan, v.result))}{baseResult && baseline && versus(v, weightedResources(v.plan, v.result), weightedResources(baseline.plan, baseResult))}</> },
-    ...(solved.some(v => v.result.machineBudget) ? [{ key: 'budget', label: text.rows.budget, value: (v: Variant) => v.result.machineBudget ? <>{v.result.machineBudget.used} / {v.result.machineBudget.limit}<small>{text.budgetNote(v.result.machineBudget.minimum)}</small></> : '—' }] : []),
+    { key: 'weighted', label: text.rows.weighted, value: v => <>{metric(weightedResources(v.plan, v.result))}{text.weightedSuffix}{baseResult && baseline && versus(v, weightedResources(v.plan, v.result), weightedResources(baseline.plan, baseResult))}</> },
+    ...(solved.some(v => v.result.machineBudget) ? [{ key: 'budget', label: text.rows.budget, value: (v: Variant) => v.result.machineBudget ? <>{v.result.machineBudget.used} / {v.result.machineBudget.limit}{text.piecesSuffix}<small>{text.budgetNote(v.result.machineBudget.minimum)}</small></> : '—' }] : []),
     ...[...sources].map(([id, itemId]) => ({ key: `source:${id}`, label: renderMessage(sourceLabel(catalog, plan, id, itemId), t), value: (v: Variant) => {
       const source = v.result.resources.find(r => r.sourceId === id);
       return source ? `${metric(source.rate)} ${unit(item(itemId))}` : '—';
@@ -102,13 +103,13 @@ export function ProductionVariants({ catalog, plan, setPlan, solver, constructio
         const valid = hasSolution(result);
         const unsolved = !valid && pending.includes(variant.id);
         return <article className={'panel variant-card' + (valid ? ' is-aligned' : '')} key={variant.id} aria-labelledby={`variant-${variant.id}`} style={{ gridRow: `span ${rows.length + CARD_ROWS}` }}>
-          {unsolved ? <span className="status-badge pending">{running ? text.calculating : text.notCalculated}</span> : <span className={`status-badge ${result.status}`}>{text.statuses[result.status]}</span>}
+          {unsolved ? <span className="status-badge pending">{running ? text.calculating : text.notCalculated}</span> : <span className={`status-badge ${result.status}`}>{statusText(result, t).title}</span>}
           <h3 id={`variant-${variant.id}`}>{title(variant, t)}</h3>
           <p className="hint">{hint(variant, plan, t)}</p>
           {unsolved ? <p className="hint">{running ? text.stillSolving : error ?? text.calcStopped}</p> : valid ? <>
             <dl className="variant-metrics" style={{ gridRow: `span ${rows.length}` }}>{rows.map(row => <div key={row.key}><dt>{row.label}</dt><dd>{row.value(variant)}</dd></div>)}</dl>
             <button className="secondary-button variant-choose" disabled={stale} onClick={() => { const next = solver.choose(variant.id); if (next) { setPlan(next); focusHeading(); } }}>{text.useVariant}</button>
-          </> : <div className="alert error" role="alert"><div><strong>{text.statuses[result.status]}</strong><p>{renderMessage(result.message, t)}</p><p>{text.cannotChoose(hasVariants)}</p></div></div>}
+          </> : <div className="alert error" role="alert"><div><strong>{statusText(result, t).title}</strong><p>{statusText(result, t).text}</p><p>{renderMessage(result.message, t)}</p><p>{text.cannotChoose(hasVariants)}</p></div></div>}
         </article>;
       })}</div>
       {hasVariants && <ModelNotes notes={[text.noteFrequencies, text.noteHiddenResources]} />}

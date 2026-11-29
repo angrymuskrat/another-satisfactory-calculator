@@ -5,6 +5,7 @@ import { sourceLabel } from '../../../packages/domain/sourceLabel';
 import { format, NumberField, unit } from './controls';
 import { useAnalysis } from './useAnalysis';
 import { useT } from './i18n';
+import { statusText } from './statusText';
 import { gameName } from './i18n/gameNames';
 import { renderMessage } from './i18n/renderMessage';
 
@@ -98,7 +99,7 @@ function ResidueOptions({ catalog, plan, itemId, result, setPlan }: Props & { it
         {report.routes.map(r => <option key={r.id} value={r.id}>{renderMessage(r.label, t)}</option>)}</select></label>
         {report.routes.map(route => <RouteCard key={route.id} catalog={catalog} input={plan} itemId={itemId} route={route} base={base} setPlan={setPlan} />)}</>}
       {!report.routes.length && <p>{text.noRoute}</p>}
-      {!!report.attempts.length && <details><summary>{text.otherChecks(report.attempts.length)}</summary><ul>{report.attempts.map((a, index) => <li key={index}>{text.attempt(renderMessage(a.label, t), text.statusLabels[a.status], renderMessage(a.message, t))}</li>)}</ul></details>}
+      {!!report.attempts.length && <details><summary>{text.otherChecks(report.attempts.length)}</summary><ul>{report.attempts.map((a, index) => <li key={index}>{text.attempt(renderMessage(a.label, t), statusText(a, t).title, renderMessage(a.message, t))}</li>)}</ul></details>}
       {sink && (report.routes.some(r => r.result.sinkPower > 0) || (item.sinkable && !item.fluid && !sinkAvailable(catalog, plan))) && <details><summary>{text.sinkTitle}</summary>
         <p>{unlock && text.openedBy(unlock.kind === 'hub', unlock.tier, gameName('schematic', unlock.id, unlock.name))}{text.sinkPower(sink.power)}
         {plan.world && !plan.world.unlockedBuildingIds.includes(sink.id) && text.sinkClosed}
@@ -142,7 +143,7 @@ function RouteCard({ catalog, input, route, base, itemId, setPlan }: { catalog: 
     return !old || old.limit !== e.limit || old.name !== e.name;
   }) ?? [];
   const receivers = r.steps.filter(s => s.inputs.some(f => f.itemId === itemId && f.rate > 0));
-  return <details className="source-card" open><summary>{text.routeTitle(renderMessage(route.label, t), text.statusLabels[r.status])}</summary>
+  return <details className="source-card" open><summary>{text.routeTitle(renderMessage(route.label, t), statusText(r, t).title)}</summary>
     <p>{text.routeSummary(describeFlows(catalog, r.products), format(route.localPower, 3), signed(route.localPower - base.localPower), format(r.power, 3), route.machines, signed(route.machines - base.machines))}</p>
     {!!receivers.length && <p>{text.consumption(receivers.map(s => `${recipeName(catalog, s.recipeId)}: ${describeFlows(catalog, s.inputs.filter(f => f.itemId === itemId))}`).join(', '))}</p>}
     {!!r.exports?.length && <p>{text.shipment(r.exports.map(f => `${route.plan.exports?.find(e => e.itemId === f.itemId)?.name}: ${describeFlows(catalog, [f])}`).join(', '))}</p>}

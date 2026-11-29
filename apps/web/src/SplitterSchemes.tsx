@@ -3,12 +3,14 @@ import type { Distribution, RoutingGraph } from '../../../packages/domain/beltRo
 import type { CatalogResponse } from './splitterCatalog.worker';
 import { useT, type Messages } from './i18n';
 import { renderMessage } from './i18n/renderMessage';
+import { lazyText, type LazyText } from './i18n/localized';
+import { formatNumber } from './i18n/format';
 import './splitterSchemes.css';
 
 type Fraction = Distribution['shares'][number];
 const fraction = (value: Fraction) => `${value.numerator}/${value.denominator}`;
 const amount = (value: Fraction) => value.numerator / value.denominator;
-const format = (value: number) => value.toLocaleString('ru-RU', { maximumFractionDigits: 4 });
+const format = (value: number) => formatNumber(value, 4);
 const PAGE_SIZE = 25;
 
 function makeFilter(query: string, t: Messages): { matches: (value: Distribution) => boolean; error?: string } {
@@ -73,7 +75,7 @@ export function SplitterSchemes() {
   const [complete, setComplete] = useState(false);
   const [busy, setBusy] = useState(true);
   const [visited, setVisited] = useState(0);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<LazyText | null>(null);
   const [query, setQuery] = useState('');
   const [outputs, setOutputs] = useState('');
   const [page, setPage] = useState(0);
@@ -83,7 +85,7 @@ export function SplitterSchemes() {
   const worker = useRef<Worker | null>(null);
 
   useEffect(() => {
-    setCatalog([]); setComplete(false); setVisited(0); setBusy(true); setError(''); setSelectedId(''); setPage(0);
+    setCatalog([]); setComplete(false); setVisited(0); setBusy(true); setError(null); setSelectedId(''); setPage(0);
     let instance: Worker;
     try {
       instance = new Worker(new URL('./splitterCatalog.worker.ts', import.meta.url), { type: 'module' });
@@ -92,21 +94,22 @@ export function SplitterSchemes() {
         if (worker.current !== instance) return;
         const batch = event.data;
         setBusy(false);
-        const failure = batch.errorKey ? t.splitterCatalogWorker[batch.errorKey] : batch.error ? renderMessage(batch.error, t) : '';
+        const { errorKey, error: failed } = batch;
+        const failure = errorKey ? lazyText(m => m.splitterCatalogWorker[errorKey]) : failed ? lazyText(m => renderMessage(failed, m)) : null;
         if (failure) { setError(failure); instance.terminate(); worker.current = null; return; }
         setCatalog(previous => [...previous, ...batch.results]); setComplete(batch.complete); setVisited(batch.visited);
         if (batch.complete) { instance.terminate(); worker.current = null; }
       };
       instance.onerror = () => {
         if (worker.current !== instance) return;
-        setError(t.splitterSchemes.loadFailed); setBusy(false); instance.terminate(); worker.current = null;
+        setError(lazyText(m => m.splitterSchemes.loadFailed)); setBusy(false); instance.terminate(); worker.current = null;
       };
       instance.postMessage({ maxDepth: depth });
     } catch {
-      setBusy(false); setError(t.splitterSchemes.startFailed);
+      setBusy(false); setError(lazyText(m => m.splitterSchemes.startFailed));
     }
     return () => { worker.current = null; instance?.terminate(); };
-  }, [depth, t]);
+  }, [depth]);
 
   const filter = useMemo(() => makeFilter(query, t), [query, t]);
   const filtered = useMemo(() => catalog.filter(value => (!outputs || value.shares.length === Number(outputs)) && filter.matches(value)), [catalog, outputs, filter]);
@@ -128,7 +131,7 @@ export function SplitterSchemes() {
     </div>
     <p role="status" aria-live="polite">{t.splitterSchemes.status(format(catalog.length), complete, format(visited))}{busy && t.splitterSchemes.generatingNext}</p>
     {!complete && <p className="hint">{t.splitterSchemes.filtersHint}</p>}
-    {error && <p role="alert" className="alert warning">{error}</p>}
+    {error && <p role="alert" className="alert warning">{error.render(t)}</p>}
     {filter.error && <p role="alert" className="alert warning">{filter.error}</p>}
     {!complete && !error && <button className="secondary-button" disabled={busy} onClick={() => { if (worker.current) { setBusy(true); worker.current.postMessage({}); } }}>{t.splitterSchemes.continueSearch}</button>}
     <div className="splitter-catalog-layout">

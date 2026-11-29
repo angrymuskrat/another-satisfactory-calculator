@@ -140,3 +140,7 @@
     flex: 1 1 125px;
   }
 }
+.quick-order-fields .form-error {
+  flex: 1 0 100%;
+  margin: 0;
+}

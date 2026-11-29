@@ -8,6 +8,7 @@ import { firstProductionBlock, quickOrderPlan } from './quickOrderPlan';
 import { ShareOrder } from './ShareOrder';
 import { useSolver } from './useSolver';
 import { useT } from './i18n';
+import { statusText } from './statusText';
 import { gameName } from './i18n/gameNames';
 import { renderMessage } from './i18n/renderMessage';
 import { errorText } from './i18n/errorText';
@@ -50,9 +51,9 @@ export function QuickOrder({ catalog, open, onToggle, onAdvanced }: QuickOrderPr
           <button type="submit" className="primary-button" disabled={!plan || !!submitted}>
             <Play size={15} aria-hidden="true" />{t.quickOrder.calculateOrder}
           </button>
+          {!valid && <p id={id + '-error'} className="form-error" role="status">{t.quickOrder.rateRange}</p>}
         </form>
       </div>
-      {!valid && <p id={id + '-error'} className="form-error" role="status">{t.quickOrder.rateRange}</p>}
       <p className="quick-order-assumptions">{t.quickOrder.assumptionsRaw}
         {' '}{t.quickOrder.assumptionsRest}</p>
       <small>{t.quickOrder.catalogVersion(catalog.version)}</small>
@@ -84,12 +85,13 @@ function SnapshotCalculation({ catalog, plan }: { catalog: Catalog; plan: Plan }
     </div>}
     {error && <p className="alert warning" role="status">{error}</p>}
     {variant && <>
-      <p role="status" className={'status-badge ' + variant.result.status}>{t.quickOrder.statuses[variant.result.status]}</p>
+      <p role="status" className={'status-badge ' + variant.result.status}>{statusText(variant.result, t).title}</p>
       {report?.pareto && <p className="hint">{t.quickOrder.paretoVariant(renderMessage(variant.label, t))}</p>}
       {hasSolution(variant.result) && <OrderSummary catalog={catalog} plan={variant.plan} result={variant.result} />}
     </>}
     {failure && <div className="alert warning"><div>
-      {!variant && paretoFailure && <strong>{renderMessage(paretoFailure.label, t)} · {t.quickOrder.statuses[failure.status]}</strong>}
+      {!variant && paretoFailure && <strong>{renderMessage(paretoFailure.label, t)} · {statusText(failure, t).title}</strong>}
+      <p>{statusText(failure, t).text}</p>
       <p>{renderMessage(failure.message, t)}</p>
       {failure.status === 'infeasible' && <p>{t.quickOrder.infeasibleHint}</p>}
       {failure.status === 'unbounded' && <p>{t.quickOrder.unboundedHint}</p>}
@@ -110,9 +112,9 @@ function OrderSummary({ catalog, plan, result }: { catalog: Catalog; plan: Plan;
       const model = buildConstruction(catalog, plan, result);
       return { block: firstProductionBlock(model.production), extraction: model.extraction.length > 0 };
     } catch (cause) {
-      return { error: errorText(cause, t, t.quickOrder.blockCheckFailed) };
+      return { error: cause };
     }
-  }, [catalog, plan, result, t]);
+  }, [catalog, plan, result]);
   const item = (id: string) => catalog.items.find(value => value.id === id);
   const itemName = (id: string) => { const entry = item(id); return entry ? gameName('item', entry.id, entry.name) : undefined; };
   const flows = (rows: ProductResult[]) => rows.map(row => {
@@ -132,7 +134,7 @@ function OrderSummary({ catalog, plan, result }: { catalog: Catalog; plan: Plan;
       </li>)}</ul> : <p>{t.quickOrder.noRawNeeded}</p>}</section>
     </div>
     <section className="quick-order-block"><h3>{t.quickOrder.firstBlock}</h3>
-      {construction.error ? <p role="alert">{construction.error}</p> : construction.block ? <>
+      {'error' in construction ? <p role="alert">{errorText(construction.error, t, t.quickOrder.blockCheckFailed)}</p> : construction.block ? <>
         {construction.block.cyclic && <p>{t.quickOrder.cyclic}</p>}
         {construction.block.groups.map(group => <div key={group.id} className="quick-order-machine">
           <strong>{(() => { const building = catalog.buildings.find(entry => entry.id === group.buildingId); return building ? gameName('building', building.id, building.name) : undefined; })()} × {format(group.count)}</strong>

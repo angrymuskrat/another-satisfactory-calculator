@@ -3,7 +3,8 @@ import type { Catalog } from '../../../packages/domain/types';
 import type { ConstructionGroup, ConstructionModel } from '../../../packages/domain/construction';
 import { orderDependencies } from '../../../packages/domain/dependencies';
 import { format, ItemIcon, unit } from './controls';
-import { useT } from './i18n';
+import { useLocale, useT } from './i18n';
+import { lazyText, NOTES_LANGUAGE, type LazyText } from './i18n/localized';
 import { gameName } from './i18n/gameNames';
 import { renderMessage } from './i18n/renderMessage';
 import mechanics from '../../../packages/game-data/p2-mechanics.json' with { type: 'json' };
@@ -16,14 +17,14 @@ export type ConstructionView = 'instruction' | SchematicMode;
 
 export function CopyNumber({ value, label, suffix = '' }: { value: number; label: string; suffix?: string }) {
   const t = useT();
-  const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null);
+  const [notice, setNotice] = useState<{ text: LazyText; error: boolean } | null>(null);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(String(value));
-      setNotice({ text: t.construction.copied, error: false });
-    } catch { setNotice({ text: t.construction.copyFailed, error: true }); }
+      setNotice({ text: lazyText(m => m.construction.copied), error: false });
+    } catch { setNotice({ text: lazyText(m => m.construction.copyFailed), error: true }); }
   };
-  return <span><button type="button" className="copy-value" title={t.construction.copyLabel(label)} aria-label={t.construction.copyLabel(label)} onClick={() => void copy()}>{value !== 0 && Math.abs(value) < 1e-6 ? value.toExponential(3) : format(value, 6)}{suffix && ` ${suffix}`}</button>{notice && <small role={notice.error ? 'alert' : 'status'}>{notice.text}{notice.error && <input aria-label={t.construction.manualCopyLabel(label)} readOnly value={String(value)} onFocus={e => e.currentTarget.select()} />}</small>}</span>;
+  return <span><button type="button" className="copy-value" title={t.construction.copyLabel(label)} aria-label={t.construction.copyLabel(label)} onClick={() => void copy()}>{value !== 0 && Math.abs(value) < 1e-6 ? value.toExponential(3) : format(value, 6)}{suffix && ` ${suffix}`}</button>{notice && <small role={notice.error ? 'alert' : 'status'}>{notice.text.render(t)}{notice.error && <input aria-label={t.construction.manualCopyLabel(label)} readOnly value={String(value)} onFocus={e => e.currentTarget.select()} />}</small>}</span>;
 }
 
 export function Construction({ catalog, model, destinations, scope = defaultScope, residueItemIds, marks, view, onView, nextId, focus, onFocused }: {
@@ -87,8 +88,9 @@ export function CatalogStatus({ catalog }: { catalog: Catalog }) {
     { name: t.construction.sectionLocalization, pattern: /названи|локализ|ru\.json|RU\/EN/i },
     { name: t.construction.sectionGrouping, pattern: /групп|категор|mCategory|MenuPriority/i },
   ];
-  return <details className="panel"><summary>{t.construction.statusTitle}</summary><p>{t.construction.statusSource(catalog.provenance.source)}</p><p>{t.construction.statusCatalog(catalog.version, catalog.provenance.commit, catalog.provenance.importedAt)}</p><p>{t.construction.statusFlag(catalog.provenance.verified)}</p>{sections.map(section => {
+  const locale = useLocale();
+  return <details className="panel"><summary>{t.construction.statusTitle}</summary>{locale.id !== NOTES_LANGUAGE && <p>{t.app.russianOnlyNotes}</p>}<p>{t.construction.statusSource(catalog.provenance.source)}</p><p>{t.construction.statusCatalog(catalog.version, catalog.provenance.commit, catalog.provenance.importedAt)}</p><p>{t.construction.statusFlag(catalog.provenance.verified)}</p>{sections.map(section => {
     const notes = catalog.provenance.notes.filter(note => section.pattern.test(note));
-    return <section key={section.name}><h4>{section.name}</h4>{notes.length ? notes.map(note => <p key={note}>{note}</p>) : <p>{t.construction.noSectionNotes}</p>}</section>;
+    return <section key={section.name}><h4>{section.name}</h4>{notes.length ? notes.map(note => <p key={note} lang={NOTES_LANGUAGE}>{note}</p>) : <p>{t.construction.noSectionNotes}</p>}</section>;
   })}<p>{t.construction.statusCosts(catalog.buildings.filter(b => 'buildCost' in b && Array.isArray(b.buildCost)).length, catalog.buildings.length, catalog.miners.filter(b => 'buildCost' in b && Array.isArray(b.buildCost)).length, catalog.miners.length)}</p>{catalog.version === mechanics.provenance.catalogVersion && <p>{t.construction.statusCompensator}</p>}</details>;
 }

@@ -1,6 +1,7 @@
 import { DomainError, msg, type Message, type MessageCode } from '../../../../packages/domain/messages';
 import type { Messages } from './index';
 import { renderMessage } from './renderMessage';
+import { LocalizedError } from './localized';
 
 function wellFormedParam(value: unknown): boolean {
   if (typeof value === 'number' || typeof value === 'string') return true;
@@ -31,6 +32,7 @@ function renderReceived(message: Message, t: Messages): string | undefined {
 
 /** `DomainError.message` is its code, so a caught error is shown through this, never through `.message`. */
 export function errorText(error: unknown, t: Messages, fallback: string): string {
+  if (error instanceof LocalizedError) return error.render(t);
   if (error instanceof DomainError) return renderMessage(msg(error.code, error.params), t);
   const known = knownMessage(error, t);
   const text = known && renderReceived(known, t);
