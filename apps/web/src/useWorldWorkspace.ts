@@ -3,6 +3,8 @@ import type { Catalog } from '../../../packages/domain/types';
 import { emptyWorkspace, parseWorkspace, validateWorkspaceCatalog, type Workspace } from '../../../packages/domain/worlds';
 import { legacyCleanupMessage, removeLegacyFactories } from '../../../packages/domain/plannerCompatibility';
 import { useT, type Messages } from './i18n';
+import { apiErrorText, errorText } from './i18n/errorText';
+import { renderMessage } from './i18n/renderMessage';
 import { parseCatalogWorkspace, saveGuestWorkspace, WORKSPACE_KEY } from './planStorage';
 
 interface WorkspaceState { workspace: Workspace; revision: number; ownerId: string | null; raw: string | null }
@@ -11,7 +13,7 @@ async function request<T>(t: Messages, path: string, body?: unknown): Promise<T>
     ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
   });
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error || t.useWorldWorkspace.saveFailed);
+  if (!response.ok) throw new Error(apiErrorText(data, t, t.useWorldWorkspace.saveFailed));
   return data;
 }
 export function useWorldWorkspace(catalog: Catalog, enabled = true) {
@@ -33,7 +35,7 @@ export function useWorldWorkspace(catalog: Catalog, enabled = true) {
       try {
         const session = await request<{ user: { id: string } | null; removedLegacyPlans?: number }>(t, '/session');
         user = session.user;
-        if (session.removedLegacyPlans) setNotice(legacyCleanupMessage);
+        if (session.removedLegacyPlans) setNotice(renderMessage(legacyCleanupMessage, t));
       }
       catch { user = null; }
       if (generation !== epoch.current) return;
@@ -51,13 +53,13 @@ export function useWorldWorkspace(catalog: Catalog, enabled = true) {
           if (cleaned.removed) {
             const checked = parseCatalogWorkspace(cleaned.workspace, catalog);
             raw = saveGuestWorkspace(localStorage, checked, raw, t);
-            setNotice(legacyCleanupMessage);
+            setNotice(renderMessage(legacyCleanupMessage, t));
           }
         }
         next = { workspace: raw ? parseCatalogWorkspace(JSON.parse(raw), catalog) : emptyWorkspace(catalog.version), ownerId: null, revision: 0, raw };
       }
       if (generation === epoch.current) { setState(next); setReady(true); }
-    } catch (e) { if (generation === epoch.current) setError(e instanceof Error ? e.message : t.useWorldWorkspace.loadFailed); }
+    } catch (e) { if (generation === epoch.current) setError(errorText(e, t, t.useWorldWorkspace.loadFailed)); }
   }, [catalog, t]);
   useEffect(() => { if (enabled) void load(); return () => { epoch.current++; }; }, [load, enabled]);
   const save = async (workspace: Workspace) => {

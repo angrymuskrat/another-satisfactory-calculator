@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Share2 } from 'lucide-react';
 import type { Plan } from '../../../packages/domain/types';
 import { useT } from './i18n';
+import { errorText } from './i18n/errorText';
 import { createOrderLink } from './orderLink';
 import './shareOrder.css';
 
@@ -37,7 +38,7 @@ function ShareDialog({ plan, onClose }: { plan: Plan; onClose: () => void }) {
     createOrderLink(plan, window.location.href, t).then(link => {
       if (active) setUrl(link);
     }, cause => {
-      if (active) setError(cause instanceof Error ? cause.message : t.shareOrder.createFailed);
+      if (active) setError(errorText(cause, t, t.shareOrder.createFailed));
     });
     return () => { active = false; };
   }, [plan, t]);

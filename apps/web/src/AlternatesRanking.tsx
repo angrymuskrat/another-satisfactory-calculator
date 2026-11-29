@@ -6,12 +6,14 @@ import { format } from './controls';
 import { useAnalysis } from './useAnalysis';
 import { useT } from './i18n';
 import { gameName } from './i18n/gameNames';
+import { renderMessage } from './i18n/renderMessage';
 
 const signed = (value: number, digits = 2) => Math.abs(value) < 1e-6 ? '0' : `${value > 0 ? '+' : '−'}${format(Math.abs(value), digits)}`;
 
 /** Ranks disabled alternates for the solved chain; enabling one only changes the plan's recipe list. */
 export function AlternatesRanking({ catalog, plan, result, onEnable }: { catalog: Catalog; plan: Plan; result: Result; onEnable?: (recipeId: string) => void }) {
-  const text = useT().alternatesRanking;
+  const t = useT();
+  const text = t.alternatesRanking;
   const analysis = useAnalysis(catalog, plan);
   const candidates = useMemo(() => { try { return alternateCandidates(catalog, plan, result); } catch { return { ids: [], omitted: 0 }; } }, [catalog, plan, result]);
   const report = analysis.report?.kind === 'alternates' ? analysis.report : null;
@@ -35,7 +37,7 @@ export function AlternatesRanking({ catalog, plan, result, onEnable }: { catalog
           const enabled = plan.settings.enabledRecipeIds.includes(v.id);
           const unused = v.benefit === 'none' && hasSolution(v.result) && !v.result.steps.some(s => s.recipeId === v.id);
           return <tr key={v.id}>
-            <th scope="row">{v.label}{!!fresh.length && <small className="hint">{text.newResources(fresh.join(', '))}</small>}</th>
+            <th scope="row">{renderMessage(v.label, t)}{!!fresh.length && <small className="hint">{text.newResources(fresh.join(', '))}</small>}</th>
             <td>{unused ? text.unused : hasSolution(v.result) || v.result.status === 'infeasible' ? text.verdicts[v.benefit] : v.result.status === 'timeout' ? text.timeout : text.error}{c && c.resourceCost.delta > 1e-6 && (v.benefit === 'output' || v.benefit === 'cost') && <small className="hint">{text.moreWeighted}</small>}</td>
             <td>{outputGain(v).map(o => <span key={o.id}>{signed(o.delta, 3)}</span>)}{!c && '—'}</td>
             <td>{c ? signed(c.physical.total.delta, 0) : '—'}</td>
@@ -45,7 +47,7 @@ export function AlternatesRanking({ catalog, plan, result, onEnable }: { catalog
           </tr>;
         })}</tbody>
       </table></div>
-      <ul className="hint">{report.notes.map((note, i) => <li key={i}>{note}</li>)}</ul>
+      <ul className="hint">{report.notes.map((note, i) => <li key={i}>{renderMessage(note, t)}</li>)}</ul>
       {onEnable && <p className="hint">{text.allowHint}</p>}
     </>}
   </section>;

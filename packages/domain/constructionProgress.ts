@@ -1,4 +1,5 @@
 import { strongComponents } from './dependencies';
+import { msg, type Message } from './messages';
 import type { MachineSpan, SchematicModel, SchematicNode } from './schematic';
 
 // Half-open machine intervals keep whole factories compact, including partial groups.
@@ -65,7 +66,7 @@ export function builtCount(built: BuiltRanges, parts: MachineSpan[]) {
 }
 
 type Link = { from: string; itemId?: string; source: Range; target: Range };
-export type MissingSupply = { id: string; index: number; itemId?: string; label: string };
+export type MissingSupply = { id: string; index: number; itemId?: string; label: Message };
 // Snap numerical noise at integer boundaries without dropping a whole positive edge.
 const snapped = (n: number) => Math.abs(n - Math.round(n)) < 8 * Number.EPSILON * Math.max(1, n) ? Math.round(n) : n;
 function covering([a, b]: Range, count: number): Range {
@@ -136,7 +137,7 @@ export function constructionDependencies(graph: SchematicModel) {
             blocked.push(overlap);
             const index = cyclic[component] ? absent[0] : Math.min(absent[1] - 1, Math.max(absent[0], Math.floor(snapped(project(overlap[0], link.target, link.source)))));
             const entry = { id: link.from, index, itemId: link.itemId,
-              label: provider.kind === 'building' ? `${provider.label} · ${provider.configurations[0].name} №${index + 1}` : provider.label };
+              label: provider.kind === 'building' ? msg('constructionProgress.machine', { node: provider.label, configuration: provider.configurations[0].name, number: index + 1 }) : provider.label };
             missing.set(JSON.stringify([entry.id, entry.index, entry.itemId]), entry);
           }
         }

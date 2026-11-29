@@ -4,6 +4,7 @@ import { orderDependencies } from './dependencies';
 import { parallelLines } from './transport';
 import { physicalBeltEndpoints } from './beltRoutingResult';
 import { validateBeltNetwork } from './beltNetwork';
+import { DomainError, msg, type Message, type MessageRef } from './messages';
 
 export type SchematicMode = 'types';
 export interface MachineSpan { id: string; first: number; count: number }
@@ -14,7 +15,7 @@ export interface SchematicDestinations {
 export interface SchematicNode {
   id: string;
   kind: 'building' | 'source' | 'product' | 'export' | 'merge' | 'split';
-  label: string;
+  label: Message;
   buildingId?: string;
   itemId?: string;
   count: number;
@@ -61,12 +62,14 @@ const key = (...parts: (string | number)[]) => JSON.stringify(parts);
 const sumFlows = (flows: ProductResult[]): ProductResult[] => {
   const totals = new Map<string, number>();
   for (const f of flows) {
-    if (!Number.isFinite(f.rate) || f.rate < 0) throw new Error('Некорректный поток схемы.');
+    if (!Number.isFinite(f.rate) || f.rate < 0) throw new DomainError('schematic.invalidFlow');
     if (f.rate > 0) totals.set(f.itemId, (totals.get(f.itemId) ?? 0) + f.rate);
   }
   return [...totals].sort(([a], [b]) => a.localeCompare(b)).map(([itemId, rate]) => ({ itemId, rate }));
 };
-const baseNode = (id: string, kind: SchematicNode['kind'], label: string, stage: number): SchematicNode => ({
+const itemRef = (id: string): MessageRef => ({ ref: 'item', id });
+const onLane = (label: Message, lane: number, lanes: number) => lanes > 1 ? msg('schematic.lane', { label, lane: lane + 1 }) : label;
+const baseNode = (id: string, kind: SchematicNode['kind'], label: Message, stage: number): SchematicNode => ({
   id, kind, label, stage, count: 0, existing: 0, clock: null, averagePower: null, peakPower: null,
   inputs: [], outputs: [], configurations: [],
 });
@@ -88,17 +91,18 @@ export function buildSchematic(catalog: Catalog, model: ConstructionModel, desti
   const endStage = Math.max(0, ...stageByGroup.values()) + 2;
   const stageOf = (g: ConstructionGroup) => g.kind === 'extraction' ? 0 : g.kind === 'sink' ? endStage : stageByGroup.get(g.id) ?? 2;
   const groups = [...model.extraction, ...model.production, ...model.sinks].sort((a, b) => stageOf(a) - stageOf(b) || a.id.localeCompare(b.id));
-  if (groups.some(g => !Number.isSafeInteger(g.count) || g.count <= 0)) throw new Error('Некорректное число зданий схемы.');
+  if (groups.some(g => !Number.isSafeInteger(g.count) || g.count <= 0)) throw new DomainError('schematic.invalidMachineCount');
   const machineCount = groups.reduce((s, g) => s + g.count, 0);
-  if (!Number.isSafeInteger(machineCount)) throw new Error('Число зданий слишком велико для схемы.');
-  const nodes: SchematicNode[] = [], edges: SchematicEdge[] = [], warnings: string[] = [];
+  if (!Number.isSafeInteger(machineCount)) throw new DomainError('schematic.tooManyMachines');
+  const nodes: SchematicNode[] = [], edges: SchematicEdge[] = [], warnings: Message[] = [];
   const routing = model.beltRouting;
   const machineCards = new Map<string, { first: number; count: number; id: string }[]>();
   const externalCards = new Map<string, string>(), destinationCards = new Map<string, string>();
-  const buildingName = (g: ConstructionGroup) => catalog.buildings.find(b => b.id === g.buildingId)?.name
-    ?? catalog.miners.find(b => b.id === g.buildingId)?.name
-    ?? ({ 'resource-well-pressurizer': 'Компенсатор скважины', 'resource-well-extractor': 'Добытчик скважины' } as Record<string, string>)[g.buildingId] ?? g.name;
-  const addBuilding = (id: string, kind: 'building', label: string, parts: ConstructionGroup[]) => {
+  const buildingName = (g: ConstructionGroup): Message => catalog.buildings.some(b => b.id === g.buildingId) ? msg('schematic.building', { building: { ref: 'building', id: g.buildingId } })
+    : catalog.miners.some(b => b.id === g.buildingId) ? msg('schematic.building', { building: { ref: 'miner', id: g.buildingId } })
+    : g.buildingId === 'resource-well-pressurizer' ? msg('schematic.wellPressurizer')
+    : g.buildingId === 'resource-well-extractor' ? msg('schematic.wellExtractor') : g.name;
+  const addBuilding = (id: string, kind: 'building', label: Message, parts: ConstructionGroup[]) => {
     const n = baseNode(id, kind, label, Math.min(...parts.map(stageOf)));
     n.configurations = parts; n.buildingId = parts[0].buildingId;
     n.parts = parts.map(g => ({ id: g.id, first: 0, count: g.count }));
@@ -134,10 +138,10 @@ export function buildSchematic(catalog: Catalog, model: ConstructionModel, desti
   for (const s of model.externalSources) {
     if (!(s.rate > 0)) continue;
     const lanes = routing && !catalog.items.find(item => item.id === s.itemId)?.fluid ? routing.externalLanes[s.sourceId] : 1;
-    if (!Number.isSafeInteger(lanes) || lanes < 1 || lanes > 100000) throw new Error('Недопустимое число входных конвейеров схемы.');
+    if (!Number.isSafeInteger(lanes) || lanes < 1 || lanes > 100000) throw new DomainError('schematic.invalidInputLanes');
     for (let lane = 0; lane < lanes; lane++) {
       const id = routing ? key('source', s.sourceId, lane) : key('source', s.sourceId);
-      const n = baseNode(id, 'source', lanes > 1 ? `${s.name} · лента ${lane + 1}` : s.name, 0);
+      const n = baseNode(id, 'source', onLane(s.name, lane, lanes), 0);
       n.outputs = [{ ...s, rate: s.rate / lanes }]; n.itemId = s.itemId;
       n.parts = [{ id, first: 0, count: 1 }];
       n.averagePower = n.peakPower = s.power === null ? null : s.power / lanes;
@@ -147,14 +151,14 @@ export function buildSchematic(catalog: Catalog, model: ConstructionModel, desti
   for (const [kind, flows] of [['product', destinations.products], ['export', destinations.exports ?? []]] as const) {
     flows.forEach((f, i) => {
       if (!(f.rate > 0)) return;
-      const name = catalog.items.find(item => item.id === f.itemId)?.name ?? f.itemId;
+      const name = itemRef(f.itemId);
       const deliveryKey = kind === 'export' ? `export:${f.itemId}` : `product:${i}`;
       const lanes = routing && !catalog.items.find(item => item.id === f.itemId)?.fluid ? routing.deliveryLanes[deliveryKey] : 1;
-      if (!Number.isSafeInteger(lanes) || lanes < 1 || lanes > 100000) throw new Error('Недопустимое число выходных конвейеров схемы.');
+      if (!Number.isSafeInteger(lanes) || lanes < 1 || lanes > 100000) throw new DomainError('schematic.invalidOutputLanes');
       for (let lane = 0; lane < lanes; lane++) {
         const id = routing ? key(kind, f.itemId, i, lane) : key(kind, f.itemId, i);
-        const label = kind === 'export' ? `Отгрузка: ${'name' in f && f.name || name}` : `Готово: ${name}`;
-        const n = baseNode(id, kind, lanes > 1 ? `${label} · лента ${lane + 1}` : label, endStage);
+        const label = kind === 'export' ? msg('schematic.export', { receiver: 'name' in f && typeof f.name === 'string' && f.name ? f.name : name }) : msg('schematic.product', { item: name });
+        const n = baseNode(id, kind, onLane(label, lane, lanes), endStage);
         n.inputs = [{ ...f, rate: f.rate / lanes }]; n.itemId = f.itemId; nodes.push(n);
         destinationCards.set(key(kind, i, lane), id);
       }
@@ -167,7 +171,7 @@ export function buildSchematic(catalog: Catalog, model: ConstructionModel, desti
   }
   const addFlow = (from: string, to: string, itemId: string, rate: number, share?: number) => {
     const capacity = catalog.items.find(i => i.id === itemId)?.fluid ? model.transport.pipe.rate : model.transport.belt.rate;
-    if (!(capacity > 0) || !Number.isFinite(capacity)) throw new Error('Неизвестна пропускная способность транспорта.');
+    if (!(capacity > 0) || !Number.isFinite(capacity)) throw new DomainError('schematic.unknownCapacity');
     edges.push({ id: key('edge', edges.length), from, to, kind: 'flow', itemId, rate, share,
       parallel: parallelLines(rate, capacity) });
   };
@@ -175,11 +179,11 @@ export function buildSchematic(catalog: Catalog, model: ConstructionModel, desti
     const providers = supplies.get(itemId) ?? [], consumers = demands.get(itemId) ?? [];
     const supply = providers.reduce((s, e) => s + e.rate, 0), demand = consumers.reduce((s, e) => s + e.rate, 0);
     const difference = supply - demand, tolerance = 1e-7 + Math.max(supply, demand) * 1e-8;
-    const item = catalog.items.find(i => i.id === itemId), name = item?.name ?? itemId;
+    const item = catalog.items.find(i => i.id === itemId), name = itemRef(itemId);
     if (!providers.length || !consumers.length || !Number.isFinite(supply + demand) || Math.abs(difference) > tolerance) {
-      throw new Error(`Не сходится баланс схемы: ${name}. Подача ${supply}, расход ${demand}.`);
+      throw new DomainError('schematic.unbalanced', { item: name, supply, demand });
     }
-    if (difference !== 0) warnings.push(`${name}: численный остаток подачи минус расход ${difference.toExponential(3)} ${item?.fluid ? 'м³/мин' : 'шт/мин'}.`);
+    if (difference !== 0) warnings.push(msg(item?.fluid ? 'schematic.residueFluid' : 'schematic.residueItems', { item: name, difference }));
     if (routing && !item?.fluid) continue;
     // Allocate already solved flows in stable endpoint order. This only chooses
     // displayed connections; it never selects recipes or changes production.
@@ -203,21 +207,21 @@ export function buildSchematic(catalog: Catalog, model: ConstructionModel, desti
   if (routing) {
     const endpoints = physicalBeltEndpoints(catalog, model, destinations, routing);
     const expectedItems = new Set(endpoints.map(endpoint => endpoint.itemId));
-    if (routing.networks.length !== expectedItems.size || new Set(routing.networks.map(network => network.itemId)).size !== expectedItems.size) throw new Error('Неполная конвейерная схема.');
+    if (routing.networks.length !== expectedItems.size || new Set(routing.networks.map(network => network.itemId)).size !== expectedItems.size) throw new DomainError('schematic.incompleteRouting');
     // Leave room between production stages for every physical logistics device.
     for (const node of nodes) node.stage *= routing.depth + 1;
     for (const network of routing.networks) {
-      if (!expectedItems.has(network.itemId)) throw new Error('Неизвестный предмет конвейерной схемы.');
+      if (!expectedItems.has(network.itemId)) throw new DomainError('schematic.unknownRoutingItem');
       const physical = endpoints.filter(endpoint => endpoint.itemId === network.itemId);
       const errors = validateBeltNetwork(network, physical, routing.depth, model.transport.belt.rate);
-      if (errors.length) throw new Error(`Конвейерная схема не прошла проверку: ${errors[0]}`);
+      if (errors.length) throw new DomainError('schematic.beltCheckFailed', { reason: errors[0] });
       const cards = new Map<string, string>();
       for (const endpoint of physical) {
         const card = endpoint.groupId !== undefined
           ? machineCards.get(endpoint.groupId)?.find(slice => endpoint.machineIndex! >= slice.first && endpoint.machineIndex! < slice.first + slice.count)?.id
           : endpoint.sourceId !== undefined ? externalCards.get(key(endpoint.sourceId, endpoint.lane!))
           : destinationCards.get(key(endpoint.destination!, endpoint.destinationIndex!, endpoint.lane!));
-        if (!card) throw new Error('Физический конец конвейера не сопоставлен карточке.');
+        if (!card) throw new DomainError('schematic.unmatchedEndpoint');
         cards.set(endpoint.id, card);
       }
       const incoming = new Map(network.nodes.map(node => [node.id, network.edges.filter(edge => edge.to === node.id)]));
@@ -226,13 +230,13 @@ export function buildSchematic(catalog: Catalog, model: ConstructionModel, desti
       const queue = network.nodes.filter(node => degrees.get(node.id) === 0);
       const depths = new Map<string, number>();
       const baseStage = Math.max(0, ...physical.filter(endpoint => endpoint.direction === 'supply').map(endpoint => nodes.find(node => node.id === cards.get(endpoint.id))!.stage));
-      const itemName = catalog.items.find(item => item.id === network.itemId)?.name ?? network.itemId;
+      const itemName = itemRef(network.itemId);
       for (let i = 0; i < queue.length; i++) {
         const node = queue[i];
         const depth = (depths.get(node.id) ?? 0) + (node.kind === 'split' || node.kind === 'merge' ? 1 : 0);
         if (node.kind === 'split' || node.kind === 'merge') {
           const card = key('routing-device', network.itemId, node.id);
-          const n = baseNode(card, node.kind, `${node.kind === 'split' ? 'Разделитель' : 'Соединитель'}: ${itemName}`, baseStage + depth);
+          const n = baseNode(card, node.kind, msg(node.kind === 'split' ? 'schematic.splitter' : 'schematic.merger', { item: itemName }), baseStage + depth);
           n.count = 1; n.itemId = network.itemId; n.routingDepth = depth;
           n.parts = [{ id: card, first: 0, count: 1 }];
           n.inputs = [{ itemId: network.itemId, rate: incoming.get(node.id)!.reduce((sum, edge) => sum + edge.rate, 0) }];

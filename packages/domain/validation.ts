@@ -1,6 +1,7 @@
 import { MAX_CLOCK_PERCENT, MIN_CLOCK_PERCENT, purity, well } from './gameMechanics';
 import { z } from 'zod';
 import type { Plan } from './types';
+import { DomainError } from './messages';
 import { validatePlanSharedResources } from './sharedResources';
 const id = z.string().min(1).max(200);
 const quantity = z.number().finite().min(0).max(1e9);
@@ -66,12 +67,15 @@ export const planSchema = z.strictObject({
     context.addIssue({ code: 'custom', path: ['settings', 'recipesFirst'], message: 'Минимум рецептов нельзя сочетать с другим порядком затрат варианта.' });
   }
 });
+/** `detail` is the Zod issue text as is; an empty path is omitted and reads as the file structure. */
+export function firstIssueParams(error: z.ZodError): Record<string, string> {
+  const first = error.issues[0];
+  const path = first.path.join('.');
+  return path ? { path, detail: first.message } : { detail: first.message };
+}
 export function parsePlan(value: unknown): Plan {
   const parsed = planSchema.safeParse(value);
-  if (!parsed.success) {
-    const first = parsed.error.issues[0];
-    throw new Error(`Некорректный план: ${first.path.join('.') || 'структура файла'}. ${first.message}`);
-  }
+  if (!parsed.success) throw new DomainError('validation.invalidPlan', firstIssueParams(parsed.error));
   validatePlanSharedResources(parsed.data);
   return parsed.data;
 }

@@ -6,6 +6,7 @@ import { format, NumberField, unit } from './controls';
 import { useAnalysis } from './useAnalysis';
 import { useT } from './i18n';
 import { gameName } from './i18n/gameNames';
+import { renderMessage } from './i18n/renderMessage';
 
 type Props = { catalog: Catalog; plan: Plan; result: ResidueContext | null; setPlan: (p: Plan) => void };
 const signed = (n: number) => (n > 1e-6 ? '+' : '') + format(n, 3);
@@ -50,7 +51,8 @@ export function ResidueHelp({ catalog, plan, result, setPlan }: Props) {
 }
 
 function ResidueOptions({ catalog, plan, itemId, result, setPlan }: Props & { itemId: string }) {
-  const text = useT().residueHelp;
+  const t = useT();
+  const text = t.residueHelp;
   const item = catalog.items.find(i => i.id === itemId)!;
   const outlet = plan.exports?.find(e => e.itemId === itemId);
   const transport = item.fluid ? catalog.pipes.find(p => p.id === plan.settings.pipeId) : catalog.belts.find(b => b.id === plan.settings.beltId);
@@ -61,7 +63,7 @@ function ResidueOptions({ catalog, plan, itemId, result, setPlan }: Props & { it
   const [criterion, setCriterion] = useState(plan.settings.objective === 'buildings' || (plan.settings.objective === 'smooth-power' && !plan.settings.pareto && plan.settings.smoothPowerExtraMachines === undefined) ? 'machines' : 'energy');
   const [submitted, setSubmitted] = useState('');
   const analysis = useAnalysis(catalog, plan);
-  const request = { kind: 'residues' as const, itemId, limit, receiver, products: result?.products };
+  const request = { kind: 'residues' as const, itemId, limit, receiver, conditionalReceiver: text.conditionalReceiver, products: result?.products };
   const query = JSON.stringify(request);
   const report = submitted === query ? analysis.report?.residues : null;
   const base = report?.routes.find(r => r.id === reference) ?? report?.routes[0];
@@ -91,12 +93,12 @@ function ResidueOptions({ catalog, plan, itemId, result, setPlan }: Props & { it
       {ranked.length > 1 && <><label className="field-label">{text.whatToSave}<select value={criterion} onChange={e => setCriterion(e.target.value)}>
         <option value="machines">{text.physicalMachines}</option><option value="energy">{text.countedEnergy}</option>
         {[...inputs].map(id => <option key={id} value={id}>{itemName(catalog, id)}</option>)}</select></label>
-        <p>{text.bestByCriterion(ranked[0].label)}</p></>}
+        <p>{text.bestByCriterion(renderMessage(ranked[0].label, t))}</p></>}
       {base && <><label className="field-label">{text.compareCosts}<select value={base.id} onChange={e => setReference(e.target.value)}>
-        {report.routes.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}</select></label>
+        {report.routes.map(r => <option key={r.id} value={r.id}>{renderMessage(r.label, t)}</option>)}</select></label>
         {report.routes.map(route => <RouteCard key={route.id} catalog={catalog} input={plan} itemId={itemId} route={route} base={base} setPlan={setPlan} />)}</>}
       {!report.routes.length && <p>{text.noRoute}</p>}
-      {!!report.attempts.length && <details><summary>{text.otherChecks(report.attempts.length)}</summary><ul>{report.attempts.map((a, index) => <li key={index}>{text.attempt(a.label, text.statusLabels[a.status], a.message)}</li>)}</ul></details>}
+      {!!report.attempts.length && <details><summary>{text.otherChecks(report.attempts.length)}</summary><ul>{report.attempts.map((a, index) => <li key={index}>{text.attempt(renderMessage(a.label, t), text.statusLabels[a.status], renderMessage(a.message, t))}</li>)}</ul></details>}
       {sink && (report.routes.some(r => r.result.sinkPower > 0) || (item.sinkable && !item.fluid && !sinkAvailable(catalog, plan))) && <details><summary>{text.sinkTitle}</summary>
         <p>{unlock && text.openedBy(unlock.kind === 'hub', unlock.tier, gameName('schematic', unlock.id, unlock.name))}{text.sinkPower(sink.power)}
         {plan.world && !plan.world.unlockedBuildingIds.includes(sink.id) && text.sinkClosed}
@@ -111,7 +113,8 @@ function describeFlows(catalog: Catalog, flows: ProductResult[]) {
 }
 
 function RouteCard({ catalog, input, route, base, itemId, setPlan }: { catalog: Catalog; input: Plan; route: ResidueRoute; base: ResidueRoute; itemId: string; setPlan: (p: Plan) => void }) {
-  const text = useT().residueHelp;
+  const t = useT();
+  const text = t.residueHelp;
   const r = route.result;
   const resourceIds = [...new Set([...r.resources, ...base.result.resources].filter(f => f.rate > 0).map(f => f.sourceId))];
   const inputItems = [...new Set([...r.resources, ...base.result.resources].filter(f => f.rate > 0).map(f => f.itemId))];
@@ -130,7 +133,7 @@ function RouteCard({ catalog, input, route, base, itemId, setPlan }: { catalog: 
   const sameUnknownItem = unknown.length > 0 && unknown.every(f => f.itemId === unknown[0].itemId);
   const unknownRate = sameUnknownItem ? unknown.reduce((sum, f) => sum + f.difference, 0) : 0;
   const unknownItem = catalog.items.find(i => i.id === unknown[0]?.itemId);
-  const unknownLabel = unknown.length === 1 ? sourceLabel(catalog, input, unknown[0].id, unknown[0].itemId)
+  const unknownLabel = unknown.length === 1 ? renderMessage(sourceLabel(catalog, input, unknown[0].id, unknown[0].itemId), t)
     : unknownItem && gameName('item', unknownItem.id, unknownItem.name);
   const energyDelta = r.power - base.result.power;
   const threshold = Math.abs(unknownRate) > 1e-6 ? -energyDelta * 60 / unknownRate : null;
@@ -139,7 +142,7 @@ function RouteCard({ catalog, input, route, base, itemId, setPlan }: { catalog: 
     return !old || old.limit !== e.limit || old.name !== e.name;
   }) ?? [];
   const receivers = r.steps.filter(s => s.inputs.some(f => f.itemId === itemId && f.rate > 0));
-  return <details className="source-card" open><summary>{text.routeTitle(route.label, text.statusLabels[r.status])}</summary>
+  return <details className="source-card" open><summary>{text.routeTitle(renderMessage(route.label, t), text.statusLabels[r.status])}</summary>
     <p>{text.routeSummary(describeFlows(catalog, r.products), format(route.localPower, 3), signed(route.localPower - base.localPower), format(r.power, 3), route.machines, signed(route.machines - base.machines))}</p>
     {!!receivers.length && <p>{text.consumption(receivers.map(s => `${recipeName(catalog, s.recipeId)}: ${describeFlows(catalog, s.inputs.filter(f => f.itemId === itemId))}`).join(', '))}</p>}
     {!!r.exports?.length && <p>{text.shipment(r.exports.map(f => `${route.plan.exports?.find(e => e.itemId === f.itemId)?.name}: ${describeFlows(catalog, [f])}`).join(', '))}</p>}
@@ -148,9 +151,10 @@ function RouteCard({ catalog, input, route, base, itemId, setPlan }: { catalog: 
       const current = route.equipment.find(f => f.id === g.id);
       const difference = (current?.added ?? 0) - (base.equipment.find(f => f.id === g.id)?.added ?? 0);
       const catalogBuilding = catalog.buildings.find(b => b.id === g.buildingId), catalogMiner = catalog.miners.find(b => b.id === g.buildingId);
-      const buildingName = catalogBuilding?.name ?? catalogMiner?.name ?? g.name;
-      const building = catalogBuilding ? gameName('building', g.buildingId, catalogBuilding.name) : catalogMiner ? gameName('miner', g.buildingId, catalogMiner.name) : g.name;
-      return <li key={g.id}>{text.machineLine(building, buildingName !== g.name ? g.name : null, current?.added ?? 0, signed(difference), current?.count ?? 0, current ? format(current.clock) : null)}</li>;
+      const groupName = renderMessage(g.name, t);
+      const buildingName = catalogBuilding?.name ?? catalogMiner?.name ?? groupName;
+      const building = catalogBuilding ? gameName('building', g.buildingId, catalogBuilding.name) : catalogMiner ? gameName('miner', g.buildingId, catalogMiner.name) : groupName;
+      return <li key={g.id}>{text.machineLine(building, buildingName !== groupName ? groupName : null, current?.added ?? 0, signed(difference), current?.count ?? 0, current ? format(current.clock) : null)}</li>;
     })}</ul></details>
     <details><summary>{text.rawAndMaterials}</summary><ul>{inputItems.map(id => {
       const item = catalog.items.find(i => i.id === id);
@@ -159,9 +163,9 @@ function RouteCard({ catalog, input, route, base, itemId, setPlan }: { catalog: 
     })}</ul><p>{text.newBuildingMaterials}</p><ul>{materials.map(id => {
       const quantity = route.materials.items.find(f => f.itemId === id)?.amount ?? 0;
       return <li key={id}>{text.materialLine(itemName(catalog, id), format(quantity), signed(quantity - (base.materials.items.find(f => f.itemId === id)?.amount ?? 0)))}</li>;
-    })}</ul>{!route.materials.complete && <p>{text.unknownBuildingCost(route.materials.unknown.map(b => b.name).join(', '))}</p>}</details>
+    })}</ul>{!route.materials.complete && <p>{text.unknownBuildingCost(route.materials.unknown.map(b => renderMessage(b.name, t)).join(', '))}</p>}</details>
     {!!unknown.length && <p>{text.unknownEnergy}{' '}{threshold !== null && threshold > 0 ?
-      text.breakEven(format(threshold, 2), unknownLabel, unknown.length > 1, unknownRate > 0 ? base.label : route.label)
+      text.breakEven(format(threshold, 2), unknownLabel, unknown.length > 1, renderMessage(unknownRate > 0 ? base.label : route.label, t))
       : text.compareFullEnergy}</p>}
     {changed && !route.conditionalReceiver && <details><summary>{text.settingsChanges}</summary>
       {input.settings.allowSink !== route.plan.settings.allowSink && <p>{route.plan.settings.allowSink ? text.allowSink : text.disableSink}{route.plan.settings.allowSink && !input.world && text.applyIfOpened}</p>}

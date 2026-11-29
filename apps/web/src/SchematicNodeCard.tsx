@@ -6,6 +6,7 @@ import { builtCount, type BuiltRanges, type constructionDependencies, type Missi
 import { format, ItemIcon, unit } from './controls';
 import { useT } from './i18n';
 import { gameName } from './i18n/gameNames';
+import { renderMessage } from './i18n/renderMessage';
 import type { Rect } from './schematicLayout';
 
 export const number = (n: number) => n !== 0 && Math.abs(n) < .001 ? n.toExponential(3) : format(n, 3);
@@ -32,18 +33,19 @@ export function BuildMark({ node, progress, built, mark, items, onGoTo, adjustab
   const set = (n: number) => mark(parts, Math.min(total, Math.max(0, Math.round(n))));
   const missing = progress.missing[0];
   const missingItem = missing && items.get(missing.itemId ?? '');
+  const label = renderMessage(node.label, t);
   return <div className="schematic-progress">
-    <label><input type="checkbox" aria-label={t.schematicNodeCard.checkLabel(verb, node.label)} checked={done === total}
+    <label><input type="checkbox" aria-label={t.schematicNodeCard.checkLabel(verb, label)} checked={done === total}
       ref={el => { if (el) el.indeterminate = done > 0 && done < total; }} onChange={e => set(e.target.checked ? total : 0)} />
       {verb}{!counted && t.schematicNodeCard.progress(done, total)}</label>
     {counted && <span className="schematic-count">
-      <button type="button" className="icon-button" aria-label={t.schematicNodeCard.removeOne(node.label)} disabled={done <= 0} onClick={() => set(done - 1)}><Minus size={14} /></button>
-      <input type="number" min={0} max={total} step={1} aria-label={t.schematicNodeCard.builtCount(node.label)} value={done}
+      <button type="button" className="icon-button" aria-label={t.schematicNodeCard.removeOne(label)} disabled={done <= 0} onClick={() => set(done - 1)}><Minus size={14} /></button>
+      <input type="number" min={0} max={total} step={1} aria-label={t.schematicNodeCard.builtCount(label)} value={done}
         onChange={e => { if (e.target.value !== '' && Number.isFinite(e.target.valueAsNumber)) set(e.target.valueAsNumber); }} />
-      <button type="button" className="icon-button" aria-label={t.schematicNodeCard.addOne(node.label)} disabled={done >= total} onClick={() => set(done + 1)}><Plus size={14} /></button>
+      <button type="button" className="icon-button" aria-label={t.schematicNodeCard.addOne(label)} disabled={done >= total} onClick={() => set(done + 1)}><Plus size={14} /></button>
       {t.schematicNodeCard.ofTotal(total)}</span>}
     {missing
-      ? <button className="text-button" type="button" title={`${missingItem ? gameName('item', missingItem.id, missingItem.name) : t.schematicNodeCard.connection} · ${missing.label}`} onClick={() => onGoTo(missing)}>{t.schematicNodeCard.waitsSupply}</button>
+      ? <button className="text-button" type="button" title={`${missingItem ? gameName('item', missingItem.id, missingItem.name) : t.schematicNodeCard.connection} · ${renderMessage(missing.label, t)}`} onClick={() => onGoTo(missing)}>{t.schematicNodeCard.waitsSupply}</button>
       : done < total && progress.ready > 0 && <small>{progress.together ? t.schematicNodeCard.buildTogether : t.schematicNodeCard.canBuild}</small>}
   </div>;
 }
@@ -58,7 +60,8 @@ export function SchematicNodeCard({ node, level, rect, items, progress, built, m
   const item = (id?: string) => id ? items.get(id) : undefined;
   const junction = node.kind === 'merge' || node.kind === 'split';
   const readiness = nodeReadiness(node, progress, built);
-  const subtitle = node.configurations.length === 1 ? node.configurations[0].name
+  const label = renderMessage(node.label, t);
+  const subtitle = node.configurations.length === 1 ? renderMessage(node.configurations[0].name, t)
     : node.configurations.length > 1 ? t.schematicNodeCard.configurations(node.configurations.length)
     : junction ? `${number(node.inputs[0]?.rate ?? 0)} ${unit(item(node.itemId))}` : t.schematicNodeCard.kinds[node.kind];
   const differentClocks = new Set(node.configurations.map(g => g.clock)).size > 1;
@@ -69,9 +72,9 @@ export function SchematicNodeCard({ node, level, rect, items, progress, built, m
     style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
     className={`schematic-node ${level} ${readiness ?? ''} ${junction ? 'junction' : ''} ${item(node.itemId)?.fluid ? 'fluid' : ''} ${selected ? 'selected' : muted ? 'muted-node' : ''} ${next ? 'next' : ''} ${simple ? 'simple' : ''}`}>
     {next && <span className="schematic-next-tag">{t.schematicNodeCard.next}</span>}
-    <button type="button" ref={buttonRef} className="schematic-node-button" aria-pressed={selected} aria-controls={detailId} onClick={onSelect} title={simple ? `${node.label}${node.count ? ` ×${node.count}` : ''} · ${subtitle}` : undefined}>
+    <button type="button" ref={buttonRef} className="schematic-node-button" aria-pressed={selected} aria-controls={detailId} onClick={onSelect} title={simple ? `${label}${node.count ? ` ×${node.count}` : ''} · ${subtitle}` : undefined}>
       <span className="schematic-node-title">{junction ? <GitFork size={16} /> : simple && node.count ? <ItemIcon item={item(node.outputs[0]?.itemId ?? node.inputs[0]?.itemId)} size={30} /> : node.count ? <Factory size={16} /> : <ItemIcon item={item(node.itemId)} size={18} />}
-        {node.count > 0 && !junction && <b>×{node.count}</b>}<strong>{node.label}</strong></span>
+        {node.count > 0 && !junction && <b>×{node.count}</b>}<strong>{label}</strong></span>
       <span className="schematic-recipe">{subtitle}</span>
     </button>
     {children}

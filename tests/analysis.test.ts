@@ -4,6 +4,8 @@ import { analyze, constraintCandidates, summarizeResult } from '../packages/solv
 import { createDefaultPlan } from '../packages/domain/defaults';
 import type { Catalog, Plan } from '../packages/domain/types';
 import gameCatalog from '../packages/game-data/catalog.json';
+import { renderMessage } from '../apps/web/src/i18n/renderMessage';
+import { ru } from '../apps/web/src/i18n/ru';
 
 let highs: Awaited<ReturnType<typeof createHighs>>;
 beforeAll(async () => { highs = await createHighs(); });
@@ -108,7 +110,7 @@ describe('повторный анализ полного плана', () => {
     expect(report.variants[0].benefit).toBe('output');
     expect(report.variants[0].result.products[0].rate).toBeCloseTo(40, 4);
     expect(report.variants[0].result.resources[0].limit).toBe(60);
-    expect(report.variants[0].result.warnings.some(w => w.includes('внешних потоков'))).toBe(true);
+    expect(report.variants[0].result.warnings.some(w => renderMessage(w, ru).includes('внешних потоков'))).toBe(true);
     expect(plan).toEqual(original);
     plan.settings.resourcePolicy = 'unlimited-unlisted';
     expect(constraintCandidates(catalog, plan).some(c => c.id === 'source-add:ore')).toBe(false);
@@ -153,7 +155,7 @@ describe('повторный анализ полного плана', () => {
     const { catalog, plan } = fixture(); plan.targets[0].maxRate = 5e-8;
     const report = analyze(catalog, plan, highs, { kind: 'constraints', candidateIds: [] });
     expect(report.baseline.status).toBe('error');
-    expect(report.baseline.message).toContain('0,000001');
+    expect(renderMessage(report.baseline.message, ru)).toContain('0,000001');
     expect(report.noProductionPath).toBe(false);
   });
   it('взвешенный выпуск оценивается по весам даже при снижении первого продукта', () => {

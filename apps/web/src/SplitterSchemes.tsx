@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Distribution, RoutingGraph } from '../../../packages/domain/beltRouting';
 import type { CatalogResponse } from './splitterCatalog.worker';
 import { useT, type Messages } from './i18n';
+import { renderMessage } from './i18n/renderMessage';
 import './splitterSchemes.css';
 
 type Fraction = Distribution['shares'][number];
@@ -91,7 +92,8 @@ export function SplitterSchemes() {
         if (worker.current !== instance) return;
         const batch = event.data;
         setBusy(false);
-        if (batch.errorKey || batch.error) { setError(batch.errorKey ? t.splitterCatalogWorker[batch.errorKey] : batch.error!); instance.terminate(); worker.current = null; return; }
+        const failure = batch.errorKey ? t.splitterCatalogWorker[batch.errorKey] : batch.error ? renderMessage(batch.error, t) : '';
+        if (failure) { setError(failure); instance.terminate(); worker.current = null; return; }
         setCatalog(previous => [...previous, ...batch.results]); setComplete(batch.complete); setVisited(batch.visited);
         if (batch.complete) { instance.terminate(); worker.current = null; }
       };

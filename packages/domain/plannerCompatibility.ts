@@ -1,11 +1,12 @@
 import type { Plan } from './types';
 import type { Workspace } from './worlds';
 import { parsePlan } from './validation';
+import { DomainError, msg, type Message } from './messages';
 
-export const legacyPlanMessage = 'План использует прежнюю цель расчёта. Создайте новый план с ровной нагрузкой.';
-export const legacyCleanupMessage = 'Старые планы с прежними целями удалены. Миры и новые планы сохранены. Можно создать новый план с ровной нагрузкой.';
+export const legacyCleanupMessage: Message = msg('plannerCompatibility.legacyCleanup');
+export const isLegacyPlanError = (error: unknown) => error instanceof DomainError && error.code === 'plannerCompatibility.legacyPlan';
 export function requirePlannerObjective(plan: Plan): Plan {
-  if (plan.settings.objective !== 'smooth-power') throw new Error(legacyPlanMessage);
+  if (plan.settings.objective !== 'smooth-power') throw new DomainError('plannerCompatibility.legacyPlan');
   return plan;
 }
 export function parsePlannerPlan(value: unknown): Plan {

@@ -1,3 +1,4 @@
+import type { Message } from './messages';
 import type { ResourcePurity } from './gameMechanics';
 export interface Item {
   id: string;
@@ -168,9 +169,9 @@ export interface Result {
   machineBudget?: { minimum: number; limit: number; used: number };
   exports?: ProductResult[];
   somersloops?: number;
-  feasibleAlternative?: { products: ProductResult[]; fraction: number; power: number; bottlenecks: string[] };
+  feasibleAlternative?: { products: ProductResult[]; fraction: number; power: number; bottlenecks: Message[] };
   status: 'optimal' | 'approximate' | 'infeasible' | 'unbounded' | 'error' | 'timeout';
-  message: string;
+  message: Message;
   products: ProductResult[];
   steps: StepResult[];
   resources: ResourceResult[];
@@ -181,16 +182,16 @@ export interface Result {
   sinkPower: number;
   installedPower: number;
   objectiveValue: number;
-  warnings: string[];
-  modelNotes?: string[];
-  diagnostics: string[];
+  warnings: Message[];
+  modelNotes?: Message[];
+  diagnostics: Message[];
   maxBalanceError: number;
 }
 export const hasSolution = (result: Result | null | undefined): result is Result & { status: 'optimal' | 'approximate' } => result?.status === 'optimal' || result?.status === 'approximate';
-export interface ProductionVariant { id: string; label: string; plan: Plan; result: Result; sameAs?: ProductionVariant['id'] }
+export interface ProductionVariant { id: string; label: Message; plan: Plan; result: Result; sameAs?: ProductionVariant['id'] }
 export interface ProductionVariants { variants: ProductionVariant[]; equivalent: boolean;
   supplyGaps?: import('./supplyGap').SupplyGap[];
   workingPlans?: ProductionVariant[];
   pass?: number;
-  pareto?: { attempted: number; covered: string[]; pending: string[]; complete: boolean; pass: number; searched?: string[]; failures: { label: string; status: Result['status']; message: string }[] };
+  pareto?: { attempted: number; covered: string[]; pending: string[]; complete: boolean; pass: number; searched?: string[]; failures: { label: Message; status: Result['status']; message: Message }[] };
 }

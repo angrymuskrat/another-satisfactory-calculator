@@ -4,6 +4,7 @@ import type { SchematicModel, SchematicNode } from '../packages/domain/schematic
 import { matchesRecipe } from '../apps/web/src/recipeCatalog';
 import { matchesItem, normalize } from '../apps/web/src/controls';
 import { findNodes } from '../apps/web/src/schematicSearch';
+import { plainText } from '../packages/domain/messages';
 import { gameName, nameCollator, searchNames } from '../apps/web/src/i18n/gameNames';
 import gameCatalog from '../packages/game-data/catalog.json';
 
@@ -43,9 +44,9 @@ describe('выбор предмета', () => {
 
 describe('поиск узла схемы по английскому названию', () => {
   const flow = (itemId: string) => ({ itemId, rate: 10 });
-  const node = { id: 'smelter', kind: 'building', label: 'Литейная', buildingId: 'foundry', count: 1, existing: 0, clock: 100, averagePower: 1, peakPower: 1, stage: 1,
+  const node = { id: 'smelter', kind: 'building', label: plainText('Литейная'), buildingId: 'foundry', count: 1, existing: 0, clock: 100, averagePower: 1, peakPower: 1, stage: 1,
     inputs: [flow('iron-ore')], outputs: [flow('iron-ingot')],
-    configurations: [{ id: 'iron-ingot', kind: 'production', buildingId: 'foundry', name: 'Слиток', recipeId: 'iron-ingot' }] } as unknown as SchematicNode;
+    configurations: [{ id: 'iron-ingot', kind: 'production', buildingId: 'foundry', name: plainText('Слиток'), recipeId: 'iron-ingot' }] } as unknown as SchematicNode;
   const graph = { nodes: [node], edges: [], machineCount: 1, warnings: [], cycles: [] } as unknown as SchematicModel;
   it('«iron ore» и «Foundry» находят узел, русский запрос по-прежнему работает', () => {
     expect(findNodes(graph, catalog, 'iron ore', ['smelter'])).toEqual(['smelter']);
@@ -54,7 +55,7 @@ describe('поиск узла схемы по английскому назва�
     expect(findNodes(graph, catalog, 'iron plate', ['smelter'])).toEqual([]);
   });
   it('ё в запросе равна е в названии метки узла', () => {
-    const custom = { nodes: [{ ...node, label: 'Разъёмы' }], edges: [], machineCount: 1, warnings: [], cycles: [] } as unknown as SchematicModel;
+    const custom = { nodes: [{ ...node, label: plainText('Разъёмы') }], edges: [], machineCount: 1, warnings: [], cycles: [] } as unknown as SchematicModel;
     expect(findNodes(custom, catalog, 'разъемы', ['smelter'])).toEqual(['smelter']);
   });
 });

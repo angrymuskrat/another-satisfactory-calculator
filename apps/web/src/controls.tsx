@@ -2,11 +2,12 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Box, ChevronDown, Search, X } from 'lucide-react';
 import type { Item } from '../../../packages/domain/types';
 import { activeLocale, messages, useT } from './i18n';
+import { formatNumber } from './i18n/format';
 import { gameName, searchNames } from './i18n/gameNames';
 
 export const normalize = (value: string) => value.toLocaleLowerCase(activeLocale().tag).replaceAll('ё', 'е');
 export const matchesItem = (item: Item, query: string) => normalize(`${item.name} ${item.nameEn} ${searchNames('item', item.id, item.name)}`).includes(normalize(query));
-export const format = (value: number, digits = 2) => new Intl.NumberFormat(activeLocale().tag, { maximumFractionDigits: digits }).format(value);
+export const format = formatNumber;
 export const unit = (item?: Item) => item?.fluid ? messages().controls.unitFluid : messages().controls.unitSolid;
 export function downloadJson(raw: string, name: string) {
   const url = URL.createObjectURL(new Blob([raw], { type: 'application/json' }));

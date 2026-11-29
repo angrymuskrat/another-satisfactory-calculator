@@ -12,6 +12,7 @@ import { removeLegacyPlans } from './legacyPlans';
 import { openDatabase, savedDocument, type SavedRow, type User, type UserRow } from './db';
 import { currentUser, hashPassword, revokeSession, SESSION_COOKIE, setSession, verifyPassword } from './auth';
 import { registerWorldRoutes } from './worlds';
+import { apiError, rejection } from './errors';
 
 declare module 'fastify' {
   interface FastifyRequest { user: User | null }
@@ -24,10 +25,6 @@ const credentials = z.object({
 const documentBody = z.object({ name: z.string().trim().min(1).max(120), data: z.unknown() }).strict();
 const updateBody = documentBody.extend({ revision: z.number().int().positive().max(Number.MAX_SAFE_INTEGER - 1) }).strict();
 const params = z.object({ id: z.string().uuid() });
-
-function invalid(message: string) {
-  return Object.assign(new Error(message), { statusCode: 400 });
-}
 
 export function createApp(options: { databasePath?: string; serveStatic?: boolean; secureCookies?: boolean } = {}) {
   const root = fileURLToPath(new URL('../..', import.meta.url));
@@ -44,15 +41,15 @@ export function createApp(options: { databasePath?: string; serveStatic?: boolea
     reply.header('X-Content-Type-Options', 'nosniff');
     if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method) && request.headers.origin) {
       const expectedOrigin = `${secure ? 'https' : request.protocol}://${request.headers.host}`;
-      if (request.headers.origin !== expectedOrigin) return reply.code(403).send({ error: 'Источник запроса не разрешён.' });
+      if (request.headers.origin !== expectedOrigin) return reply.code(403).send(apiError('api.originForbidden'));
     }
     request.user = currentUser(db, request);
   });
   app.setErrorHandler<FastifyError>((error, request, reply) => {
-    if (error instanceof ZodError) return reply.code(400).send({ error: 'Некорректные поля запроса.' });
+    if (error instanceof ZodError) return reply.code(400).send(apiError('api.invalidFields'));
     const statusCode = error.statusCode && error.statusCode >= 400 && error.statusCode < 500 ? error.statusCode : 500;
     if (statusCode === 500) request.log.error(error);
-    return reply.code(statusCode).send({ error: statusCode === 500 ? 'Внутренняя ошибка сервера.' : statusCode === 429 ? 'Слишком много попыток. Повторите позже.' : error.message });
+    return reply.code(statusCode).send(statusCode === 500 ? apiError('api.internalError') : statusCode === 429 ? apiError('api.rateLimited') : { error: error.message });
   });
 
   app.get('/api/session', async request => ({ user: request.user,
@@ -61,16 +58,16 @@ export function createApp(options: { databasePath?: string; serveStatic?: boolea
     const authLimit = { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } };
     authRoutes.post('/api/auth/register', authLimit, async (request, reply) => {
       const { username, password } = credentials.parse(request.body);
-      if (db.prepare('SELECT id FROM users WHERE username = ?').get(username)) return reply.code(409).send({ error: 'Этот логин уже занят.' });
+      if (db.prepare('SELECT id FROM users WHERE username = ?').get(username)) return reply.code(409).send(apiError('api.usernameTaken'));
       const hash = await hashPassword(password);
       const user: User = { id: randomUUID(), username };
       // После await ещё одна регистрация могла занять логин.
-      if (db.prepare('SELECT id FROM users WHERE username = ?').get(username)) return reply.code(409).send({ error: 'Этот логин уже занят.' });
+      if (db.prepare('SELECT id FROM users WHERE username = ?').get(username)) return reply.code(409).send(apiError('api.usernameTaken'));
       try {
         db.prepare('INSERT INTO users (id, username, password_hash, created_at) VALUES (?, ?, ?, ?)')
           .run(user.id, username, hash, new Date().toISOString());
       } catch (error) {
-        if (db.prepare('SELECT id FROM users WHERE username = ?').get(username)) return reply.code(409).send({ error: 'Этот логин уже занят.' });
+        if (db.prepare('SELECT id FROM users WHERE username = ?').get(username)) return reply.code(409).send(apiError('api.usernameTaken'));
         throw error;
       }
       setSession(db, request, reply, user, secure);
@@ -79,7 +76,7 @@ export function createApp(options: { databasePath?: string; serveStatic?: boolea
     authRoutes.post('/api/auth/login', authLimit, async (request, reply) => {
       const { username, password } = credentials.parse(request.body);
       const row = db.prepare('SELECT id, username, password_hash FROM users WHERE username = ?').get(username) as unknown as UserRow | undefined;
-      if (!await verifyPassword(password, row?.password_hash) || !row) return reply.code(401).send({ error: 'Неверный логин или пароль.' });
+      if (!await verifyPassword(password, row?.password_hash) || !row) return reply.code(401).send(apiError('api.invalidCredentials'));
       const user: User = { id: row.id, username: row.username };
       setSession(db, request, reply, user, secure);
       return { user };
@@ -95,7 +92,7 @@ export function createApp(options: { databasePath?: string; serveStatic?: boolea
     const singular = kind === 'profiles' ? 'profile' : 'plan';
     app.register(async routes => {
       routes.addHook('preHandler', async (request, reply) => {
-        if (!request.user) return reply.code(401).send({ error: 'Войдите, чтобы сохранить или загрузить данные.' });
+        if (!request.user) return reply.code(401).send(apiError('api.loginRequired'));
       });
       routes.get(`/api/${kind}`, async request => {
         const rows = db.prepare('SELECT id, name, revision, updated_at, data FROM documents WHERE user_id = ? AND kind = ? ORDER BY updated_at DESC, id')
@@ -105,7 +102,7 @@ export function createApp(options: { databasePath?: string; serveStatic?: boolea
       routes.post(`/api/${kind}`, async (request, reply) => {
         const body = documentBody.parse(request.body);
         let data;
-        try { data = parsePlannerPlan(body.data); } catch (error) { throw invalid(error instanceof Error ? error.message : 'Некорректные данные плана.'); }
+        try { data = parsePlannerPlan(body.data); } catch (error) { return reply.code(400).send(rejection(error, 'api.invalidPlan')); }
         const row: SavedRow = { id: randomUUID(), name: body.name, revision: 1, updated_at: new Date().toISOString(), data: JSON.stringify(data) };
         db.prepare('INSERT INTO documents (id, user_id, kind, name, revision, updated_at, data) VALUES (?, ?, ?, ?, ?, ?, ?)')
           .run(row.id, request.user!.id, kind, row.name, row.revision, row.updated_at, row.data);
@@ -115,27 +112,27 @@ export function createApp(options: { databasePath?: string; serveStatic?: boolea
         const { id } = params.parse(request.params);
         const row = db.prepare('SELECT id, name, revision, updated_at, data FROM documents WHERE id = ? AND user_id = ? AND kind = ?')
           .get(id, request.user!.id, kind) as unknown as SavedRow | undefined;
-        if (!row) return reply.code(404).send({ error: 'Запись не найдена.' });
+        if (!row) return reply.code(404).send(apiError('api.notFound'));
         return { [singular]: savedDocument(row) };
       });
       routes.put(`/api/${kind}/:id`, async (request, reply) => {
         const { id } = params.parse(request.params);
         const body = updateBody.parse(request.body);
         let data;
-        try { data = parsePlannerPlan(body.data); } catch (error) { throw invalid(error instanceof Error ? error.message : 'Некорректные данные плана.'); }
+        try { data = parsePlannerPlan(body.data); } catch (error) { return reply.code(400).send(rejection(error, 'api.invalidPlan')); }
         const row = db.prepare(`UPDATE documents SET name = ?, data = ?, updated_at = ?, revision = revision + 1
           WHERE id = ? AND user_id = ? AND kind = ? AND revision = ? RETURNING id, name, revision, updated_at, data`)
           .get(body.name, JSON.stringify(data), new Date().toISOString(), id, request.user!.id, kind, body.revision) as unknown as SavedRow | undefined;
         if (!row) {
           const exists = db.prepare('SELECT id FROM documents WHERE id = ? AND user_id = ? AND kind = ?').get(id, request.user!.id, kind);
-          return reply.code(exists ? 409 : 404).send({ error: exists ? 'Запись изменена в другой вкладке. Загрузите актуальную версию.' : 'Запись не найдена.' });
+          return reply.code(exists ? 409 : 404).send(apiError(exists ? 'api.revisionConflict' : 'api.notFound'));
         }
         return { [singular]: savedDocument(row) };
       });
       routes.delete(`/api/${kind}/:id`, async (request, reply) => {
         const { id } = params.parse(request.params);
         const deleted = db.prepare('DELETE FROM documents WHERE id = ? AND user_id = ? AND kind = ?').run(id, request.user!.id, kind);
-        if (!deleted.changes) return reply.code(404).send({ error: 'Запись не найдена.' });
+        if (!deleted.changes) return reply.code(404).send(apiError('api.notFound'));
         return reply.code(204).send();
       });
     });
@@ -146,11 +143,11 @@ export function createApp(options: { databasePath?: string; serveStatic?: boolea
   if (options.serveStatic && existsSync(join(staticRoot, 'index.html'))) {
     app.register(fastifyStatic, { root: staticRoot, prefix: '/' });
     app.setNotFoundHandler((request, reply) => {
-      if (request.url.startsWith('/api/') || !['GET', 'HEAD'].includes(request.method)) return reply.code(404).send({ error: 'Адрес не найден.' });
+      if (request.url.startsWith('/api/') || !['GET', 'HEAD'].includes(request.method)) return reply.code(404).send(apiError('api.routeNotFound'));
       return reply.sendFile('index.html');
     });
   } else {
-    app.setNotFoundHandler((_request, reply) => reply.code(404).send({ error: 'Адрес не найден.' }));
+    app.setNotFoundHandler((_request, reply) => reply.code(404).send(apiError('api.routeNotFound')));
   }
   return app;
 }

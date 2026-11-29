@@ -9,6 +9,7 @@ import { add, dot, type Expression } from './model';
 import { addBeltNetwork, type SymbolicBeltEndpoint } from './beltNetwork';
 import { tryBeltTemplate } from './beltTemplate';
 import type { buildModel } from './build';
+import { DomainError, msg } from '../domain/messages';
 
 export interface RoutingAttempt {
   reference?: { production: Record<string, number>; sources: Record<string, number>; products: Record<string, number>; exports: Record<string, number>; surplus: Record<string, number> };
@@ -39,7 +40,7 @@ export function solveWithBeltRouting(catalog: Catalog, input: Plan, deadline: nu
   const seed = baseSolve(unrestrained, performance.now() + Math.max(0, deadline - performance.now()) * .5);
   if (!hasSolution(seed)) {
     delete seed.feasibleAlternative;
-    if (seed.status === 'unbounded') { seed.status = 'timeout'; seed.message = 'Свободная модель не ограничена; допустимая конвейерная схема не найдена. Ограничьте источники или мощность.'; }
+    if (seed.status === 'unbounded') { seed.status = 'timeout'; seed.message = msg('beltRouting.unboundedSeed'); }
     return seed;
   }
   const capacity = catalog.belts.find(b => b.id === plan.settings.beltId)!.rate;
@@ -103,7 +104,7 @@ export function solveWithBeltRouting(catalog: Catalog, input: Plan, deadline: nu
       for (; expanded < end && performance.now() < phaseOneEnd - 50; expanded++) expand(attempts[expanded]);
     }
   }
-  if (!best) return { status: 'timeout', message: 'Поиск допустимой конвейерной схемы не завершён. Невыполнимость заказа не доказана. Увеличьте глубину, сократите фабрику или отключите учёт схем.', products: [], steps: [], resources: [], surplus: [], power: 0, productionPower: 0, extractionPower: 0, sinkPower: 0, installedPower: 0, objectiveValue: 0, maxBalanceError: 0, warnings: [], diagnostics: ['Перебор составов машин и физических лент не исчерпан.'] };
+  if (!best) return { status: 'timeout', message: msg('beltRouting.searchIncomplete'), products: [], steps: [], resources: [], surplus: [], power: 0, productionPower: 0, extractionPower: 0, sinkPower: 0, installedPower: 0, objectiveValue: 0, maxBalanceError: 0, warnings: [], diagnostics: [msg('beltRouting.compositionsNotExhausted')] };
   if (refining) {
     // One common routed output baseline for every composition. Never apply loss
     // independently to a weaker composition or to the unrestricted LP optimum.
@@ -136,10 +137,10 @@ export function solveWithBeltRouting(catalog: Catalog, input: Plan, deadline: nu
     if (extra !== undefined) best.machineBudget = { minimum, limit, used: physicalMachines(best, plan, catalog) };
   }
   best.status = 'approximate';
-  best.message = 'Найдена допустимая фабрика с проверенной конвейерной схемой. Поиск состава машин и оптимизация энергии приближённые.';
+  best.message = msg('beltRouting.found');
   best.beltRouting!.searchedConfigurations = searched;
-  best.warnings.push('Разводка проверена для каждой физической машины. Поиск проверяет исходный состав и соседние варианты; при отсутствии решения расширяет поиск до истечения срока. Глобальные максимум выпуска и минимум машин с учётом логистики не доказаны.');
-  if (best.resources.some(r => r.rate > 0 && !catalog.items.find(i => i.id === r.itemId)?.fluid && (plan.sources.find(s => s.id === r.sourceId)?.kind ?? 'flow') === 'flow')) best.warnings.push('Внешняя поставка представлена указанным в схеме числом независимых лент с равной подачей. Обеспечьте эти входные потоки отдельно; разделение до границы фабрики не рассчитано.');
+  best.warnings.push(msg('beltRouting.routingChecked'));
+  if (best.resources.some(r => r.rate > 0 && !catalog.items.find(i => i.id === r.itemId)?.fluid && (plan.sources.find(s => s.id === r.sourceId)?.kind ?? 'flow') === 'flow')) best.warnings.push(msg('beltRouting.externalLanes'));
   return best;
 }
 function outputScore(result: Result, plan: Plan): number[] {
@@ -199,7 +200,7 @@ export function configureBeltRouting(built: Built, catalog: Catalog, plan: Plan,
   }
   const addEndpoint = (itemId: string, direction: 'supply' | 'demand', group: string, count: number, variable: string, coefficient = 1) => {
     if (catalog.items.find(i => i.id === itemId)?.fluid) return;
-    if (!Number.isSafeInteger(count) || count < 1 || count > 100000) throw new Error('Слишком много физических концов конвейеров.');
+    if (!Number.isSafeInteger(count) || count < 1 || count > 100000) throw new DomainError('beltRouting.tooManyEndpoints');
     const entries = endpoints.get(itemId) ?? [];
     for (let i = 0; i < count; i++) entries.push({ id: beltEndpointId(direction, group, i, itemId), direction, expression: new Map([[variable, coefficient / count]]) });
     endpoints.set(itemId, entries);

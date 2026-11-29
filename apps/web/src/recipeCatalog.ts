@@ -3,6 +3,7 @@ import type { Catalog, Plan, Recipe } from '../../../packages/domain/types';
 import { recipeResearchReasons } from '../../../packages/domain/research';
 import type { Messages } from './i18n';
 import { gameName, searchNames } from './i18n/gameNames';
+import { renderMessage } from './i18n/renderMessage';
 import { normalize } from './controls';
 
 export type SearchScope = 'all' | 'produces' | 'uses';
@@ -25,7 +26,7 @@ export function recipeAvailability(catalog: Catalog, plan: Plan, recipe: Recipe,
   const reasons: string[] = [];
   if (!opened) reasons.push(unlocks.length ? t.recipeCatalog.openInWorld(unlocks.map(u => gameName('schematic', u.id, u.name))) : t.recipeCatalog.recipeNotOpened);
   if (!opened && catalog.researchTrees?.length) {
-    reasons.push(...recipeResearchReasons(catalog, recipe.id, plan.world?.unlockedMilestoneIds ?? []));
+    reasons.push(...recipeResearchReasons(catalog, recipe.id, plan.world?.unlockedMilestoneIds ?? []).map(reason => renderMessage(reason, t)));
     reasons.push(t.recipeCatalog.referenceChain);
   }
   if (!buildingOpened) reasons.push(t.recipeCatalog.buildingNotOpened(buildingName));

@@ -10,18 +10,19 @@ import type { useSolver } from './useSolver';
 import { sourceLabel } from '../../../packages/domain/sourceLabel';
 import { useT, type Messages } from './i18n';
 import { gameName } from './i18n/gameNames';
+import { renderMessage } from './i18n/renderMessage';
 
 const metric = (value: number, digits = 2) => value !== 0 && Math.abs(value) < 10 ** -digits ? value.toExponential(3) : format(value, digits);
 const weightedResources = (plan: Plan, result: Result) => result.resources.reduce((sum, r) => sum + r.rate * (plan.settings.resourceWeights[r.itemId] ?? 1), 0);
 type Variant = NonNullable<ReturnType<typeof useSolver>['report']>['variants'][number];
-const title = (v: Variant, t: Messages) => v.result.searchProgress ? t.productionVariants.refinement(v.label) : v.label;
+const title = (v: Variant, t: Messages) => v.result.searchProgress ? t.productionVariants.refinement(renderMessage(v.label, t)) : renderMessage(v.label, t);
 type MetricRow = { key: string; label: string; value: (variant: Variant) => ReactNode };
 /** Строки карточки вне таблицы метрик: статус, название, описание, кнопка выбора. */
 const CARD_ROWS = 4;
 const difference = (value: number, baseline: number) => baseline > 0 ? `${value >= baseline ? '+' : '−'}${format(Math.abs(value / baseline - 1) * 100)}%` : '—';
 const hint = (variant: ProductionVariant, plan: Plan, t: Messages) => {
   const text = t.productionVariants;
-  if (variant.result.searchProgress) return variant.result.message;
+  if (variant.result.searchProgress) return renderMessage(variant.result.message, t);
   const loss = plan.mode === 'maximize' && !plan.batch ? text.lossAllowed(format(variant.plan.settings.outputSlack)) : text.orderKept;
   if (variant.id === 'maximum') return text.hintMaximum;
   if (variant.id === 'economy') return text.hintEconomy(variant.plan.settings.smoothPowerExtraMachines ?? 0, loss);
@@ -38,7 +39,10 @@ export function ProductionVariants({ catalog, plan, setPlan, solver, constructio
   const showCards = report !== null && choosing;
   const baseline = report?.variants[0];
   const variants = report?.variants.filter(v => !v.sameAs);
-  const merged = report?.variants.filter(v => v.sameAs).map(v => text.merged(v.label, report.variants.find(o => o.id === v.sameAs)?.label)) ?? [];
+  const merged = report?.variants.filter(v => v.sameAs).map(v => {
+    const other = report.variants.find(o => o.id === v.sameAs);
+    return text.merged(renderMessage(v.label, t), other && renderMessage(other.label, t));
+  }) ?? [];
   const focusHeading = () => requestAnimationFrame(() => heading.current?.focus());
   const solvedVariants = variants?.filter(v => hasSolution(v.result)) ?? [];
   const autoShown = useRef<object | null>(null);
@@ -74,7 +78,7 @@ export function ProductionVariants({ catalog, plan, setPlan, solver, constructio
     } },
     { key: 'weighted', label: text.rows.weighted, value: v => <>{metric(weightedResources(v.plan, v.result))}{baseResult && baseline && versus(v, weightedResources(v.plan, v.result), weightedResources(baseline.plan, baseResult))}</> },
     ...(solved.some(v => v.result.machineBudget) ? [{ key: 'budget', label: text.rows.budget, value: (v: Variant) => v.result.machineBudget ? <>{v.result.machineBudget.used} / {v.result.machineBudget.limit}<small>{text.budgetNote(v.result.machineBudget.minimum)}</small></> : '—' }] : []),
-    ...[...sources].map(([id, itemId]) => ({ key: `source:${id}`, label: sourceLabel(catalog, plan, id, itemId), value: (v: Variant) => {
+    ...[...sources].map(([id, itemId]) => ({ key: `source:${id}`, label: renderMessage(sourceLabel(catalog, plan, id, itemId), t), value: (v: Variant) => {
       const source = v.result.resources.find(r => r.sourceId === id);
       return source ? `${metric(source.rate)} ${unit(item(itemId))}` : '—';
     } })),
@@ -88,7 +92,7 @@ export function ProductionVariants({ catalog, plan, setPlan, solver, constructio
       {!!report?.workingPlans?.length && <section className="panel" aria-label={text.workingPlansLabel}>
         <h3>{text.workingPlansTitle}</h3>
         <p>{text.workingPlansHint}</p>
-        {report.workingPlans.map(v => <p key={v.id}><strong>{v.label}</strong>{text.workingPlanLine(v.result.steps.reduce((n, s) => n + s.installedMachines, 0), metric(v.result.power))}{' '}
+        {report.workingPlans.map(v => <p key={v.id}><strong>{renderMessage(v.label, t)}</strong>{text.workingPlanLine(v.result.steps.reduce((n, s) => n + s.installedMachines, 0), metric(v.result.power))}{' '}
           <button className="secondary-button" disabled={stale} onClick={() => { const next = solver.choose(v.id); if (next) { setPlan(next); focusHeading(); } }}>{text.openWorkingPlan}</button></p>)}
       </section>}
       {!running && (pending.length > 0 || report?.variants.some(v => v.result.searchProgress || v.result.status === 'timeout')) && <button className="secondary-button" disabled={stale} onClick={() => solver.calculate(true)}>{text.continueOptimization}</button>}
@@ -104,7 +108,7 @@ export function ProductionVariants({ catalog, plan, setPlan, solver, constructio
           {unsolved ? <p className="hint">{running ? text.stillSolving : error ?? text.calcStopped}</p> : valid ? <>
             <dl className="variant-metrics" style={{ gridRow: `span ${rows.length}` }}>{rows.map(row => <div key={row.key}><dt>{row.label}</dt><dd>{row.value(variant)}</dd></div>)}</dl>
             <button className="secondary-button variant-choose" disabled={stale} onClick={() => { const next = solver.choose(variant.id); if (next) { setPlan(next); focusHeading(); } }}>{text.useVariant}</button>
-          </> : <div className="alert error" role="alert"><div><strong>{text.statuses[result.status]}</strong><p>{result.message}</p><p>{text.cannotChoose(hasVariants)}</p></div></div>}
+          </> : <div className="alert error" role="alert"><div><strong>{text.statuses[result.status]}</strong><p>{renderMessage(result.message, t)}</p><p>{text.cannotChoose(hasVariants)}</p></div></div>}
         </article>;
       })}</div>
       {hasVariants && <ModelNotes notes={[text.noteFrequencies, text.noteHiddenResources]} />}
@@ -112,11 +116,11 @@ export function ProductionVariants({ catalog, plan, setPlan, solver, constructio
     </section> : <>
       {selected && <div className="variant-bar">
         {solvedVariants.length > 1 && <div className="segmented variant-switch" role="group" aria-label={text.shownVariant}>
-          {solvedVariants.map(v => <button key={v.id} type="button" aria-pressed={v.id === selected.id} disabled={stale} onClick={() => solver.preview(v.id)}>{v.label}</button>)}
+          {solvedVariants.map(v => <button key={v.id} type="button" aria-pressed={v.id === selected.id} disabled={stale} onClick={() => solver.preview(v.id)}>{renderMessage(v.label, t)}</button>)}
         </div>}
         {!solver.accepted && <button className="secondary-button" disabled={stale} onClick={() => { const next = solver.choose(selected.id); if (next) setPlan(next); }}>{text.acceptVariant}</button>}
       </div>}
-      {selected?.result.searchProgress && <p role="status">{selected.result.message}</p>}
+      {selected?.result.searchProgress && <p role="status">{renderMessage(selected.result.message, t)}</p>}
       <Results constructionScope={constructionScope} key={selected?.id ?? 'pending'} catalog={catalog} plan={selected?.plan ?? plan} result={solver.result} stale={stale} running={running && !selected} error={selected ? null : error} onEnableRecipe={id => setPlan({ ...plan, settings: { ...plan.settings, enabledRecipeIds: [...plan.settings.enabledRecipeIds, id] } })} />
     </>}
   </>;

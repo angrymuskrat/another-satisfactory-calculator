@@ -1,5 +1,6 @@
 import type { Catalog, Plan } from './types';
 import { validatePlanSharedResources } from './sharedResources';
+import { DomainError } from './messages';
 
 /** A world snapshot only restricts local choices; it cannot silently unlock them. */
 export function effectivePlan(catalog: Catalog, plan: Plan): Plan {
@@ -9,17 +10,17 @@ export function effectivePlan(catalog: Catalog, plan: Plan): Plan {
   const transport = (kind: 'belts' | 'pipes', localId: string, worldId: string) => {
     const local = catalog[kind].find(t => t.id === localId);
     const unlocked = catalog[kind].find(t => t.id === worldId);
-    if (!local || !unlocked) throw new Error('Транспорт мира отсутствует в каталоге.');
+    if (!local || !unlocked) throw new DomainError('availability.transportMissing');
     return local.rate <= unlocked.rate ? local.id : unlocked.id;
   };
   if (!world.overclockUnlocked && (plan.settings.clock > 100 || plan.sources.some(s => s.kind !== 'flow' && s.clock > 100) || (plan.expansion !== 'rebuild' && plan.lines?.some(l => l.clock > 100)))) {
-    throw new Error('Разгон не открыт в мире. Откройте исследование или установите частоты не выше 100%.');
+    throw new DomainError('availability.overclockLocked');
   }
-  if (plan.sources.some(s => s.kind === 'well') && !world.unlockedMilestoneIds.includes('p2:resource-wells')) throw new Error('Отметьте доступность скважин в мире.');
-  if (((plan.somersloopBudget ?? 0) > 0 || (plan.expansion !== 'rebuild' && plan.lines?.some(l => l.somersloops > 0))) && !world.unlockedMilestoneIds.includes('p2:production-amplifier')) throw new Error('Отметьте открытие усилителей производства в мире.');
+  if (plan.sources.some(s => s.kind === 'well') && !world.unlockedMilestoneIds.includes('p2:resource-wells')) throw new DomainError('availability.wellsLocked');
+  if (((plan.somersloopBudget ?? 0) > 0 || (plan.expansion !== 'rebuild' && plan.lines?.some(l => l.somersloops > 0))) && !world.unlockedMilestoneIds.includes('p2:production-amplifier')) throw new DomainError('availability.amplifiersLocked');
   if (world.unlockedRecipeIds.some(id => !catalog.recipes.some(r => r.id === id))
     || world.unlockedBuildingIds.some(id => !catalog.buildings.some(b => b.id === id) && !catalog.miners.some(m => m.id === id))) {
-    throw new Error('Открытия мира отсутствуют в каталоге. Проверьте совместимость.');
+    throw new DomainError('availability.unknownUnlocks');
   }
   return { ...plan,
     sources: plan.sources.map(s => s.kind === 'node' && !world.unlockedBuildingIds.includes(s.minerId) ? { ...s, limit: 0 } : s),

@@ -10,6 +10,7 @@ import { format, ItemIcon, unit } from './controls';
 import { usedResources } from './resultResources';
 import { useT } from './i18n';
 import { gameName } from './i18n/gameNames';
+import { renderMessage } from './i18n/renderMessage';
 
 export type BuildEntry = { id: string; parts: MachineSpan[]; group?: ConstructionGroup; node?: SchematicNode };
 /** Order of the construction instruction: suppliers first, so readiness can advance from the top.
@@ -38,7 +39,8 @@ export function ResultBoard({ catalog, plan, result, model, order, built, progre
   progress: ReturnType<typeof constructionDependencies> | null; step: NextBuildStep | null;
   onMark: (parts: MachineSpan[]) => void; onShow: (id: string) => void;
 }) {
-  const text = useT().resultBoard;
+  const t = useT();
+  const text = t.resultBoard;
   const item = (id: string) => catalog.items.find(i => i.id === id);
   const name = (id: string) => gameName('item', id, item(id)?.name ?? id);
   const batch = batchEstimate(plan, result);
@@ -87,10 +89,10 @@ export function ResultBoard({ catalog, plan, result, model, order, built, progre
       {!step ? <p className="board-next-note">{text.orderUnverified}</p>
         : step.kind === 'done' ? <><p className="board-next-name">{text.factoryBuilt}</p><p className="board-next-note">{text.allMarked}</p></>
           : !entry ? null : <>
-            <p className="board-next-name">{node ? node.label : gameName(current!.kind === 'extraction' ? 'miner' : 'building', current!.buildingId, machine?.name ?? current!.buildingId)}{current && step.kind === 'ready' && <span className="board-number"> ×{step.ready}</span>}</p>
-            <p className="board-next-recipe">{supply ? text.supplyInstruction : node ? text.logisticsInstruction : current!.name}</p>
+            <p className="board-next-name">{node ? renderMessage(node.label, t) : gameName(current!.kind === 'extraction' ? 'miner' : 'building', current!.buildingId, machine?.name ?? current!.buildingId)}{current && step.kind === 'ready' && <span className="board-number"> ×{step.ready}</span>}</p>
+            <p className="board-next-recipe">{supply ? text.supplyInstruction : node ? text.logisticsInstruction : renderMessage(current!.name, t)}</p>
             {step.kind === 'waiting' ? <><p className="board-next-note">{text.waitingSuppliers(!!step.missing.length)}</p>
-              {!!step.missing.length && <ul className="board-missing">{step.missing.slice(0, SHOWN_ROWS).map(m => <li key={JSON.stringify([m.id, m.index, m.itemId])}>{m.itemId ? name(m.itemId) : text.wellLink} — {m.label}</li>)}</ul>}</>
+              {!!step.missing.length && <ul className="board-missing">{step.missing.slice(0, SHOWN_ROWS).map(m => <li key={JSON.stringify([m.id, m.index, m.itemId])}>{m.itemId ? name(m.itemId) : text.wellLink} — {renderMessage(m.label, t)}</li>)}</ul>}</>
               : <>
                 {current ? <><dl className="board-specs">
                   <div><dt>{text.readyToBuild}</dt><dd className="board-number">{step.ready}<small>{text.ofRemaining(step.remaining)}</small></dd></div>
@@ -119,9 +121,9 @@ export function ResultBoard({ catalog, plan, result, model, order, built, progre
       </div>
       <div className="board-panel board-raw"><h3>{text.raw}</h3>
         {resources.slice(0, SHOWN_ROWS).map(source => <div className="board-raw-row" key={source.sourceId}>
-          <div><span><ItemIcon item={item(source.itemId)} size={18} />{sourceLabel(catalog, plan, source.sourceId, source.itemId)}</span>
+          <div><span><ItemIcon item={item(source.itemId)} size={18} />{renderMessage(sourceLabel(catalog, plan, source.sourceId, source.itemId), t)}</span>
             <span className="board-number">{rate(source.rate)}{source.limit !== null && ` / ${format(source.limit)}`} {unit(item(source.itemId))}</span></div>
-          {source.limit === null ? <p className="board-versus">{text.noLimit}</p> : <Meter value={source.rate} limit={source.limit} label={text.rateMeter(sourceLabel(catalog, plan, source.sourceId, source.itemId))} />}
+          {source.limit === null ? <p className="board-versus">{text.noLimit}</p> : <Meter value={source.rate} limit={source.limit} label={text.rateMeter(renderMessage(sourceLabel(catalog, plan, source.sourceId, source.itemId), t))} />}
         </div>)}
         {!resources.length && <p className="board-more">{text.noExternal}</p>}
         {resources.length > SHOWN_ROWS && <p className="board-more">{text.moreSources(resources.length - SHOWN_ROWS)}</p>}

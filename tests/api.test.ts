@@ -5,6 +5,9 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { FastifyInstance } from 'fastify';
 import { createApp } from '../apps/api/app';
+import { API_ERRORS } from '../apps/api/errors';
+import { renderMessage } from '../apps/web/src/i18n/renderMessage';
+import { ru } from '../apps/web/src/i18n/ru';
 import type { Catalog, Plan } from '../packages/domain/types';
 import catalogJson from '../packages/game-data/catalog.json';
 import { createDefaultPlan } from '../packages/domain/defaults';
@@ -141,9 +144,17 @@ describe('API миров и фабрик', () => {
     const missing = structuredClone(workspace); missing.worlds = [];
     const stale = structuredClone(workspace); stale.worlds[0].revision++;
     const badRecipe = structuredClone(workspace); badRecipe.factories[0].plan.settings.enabledRecipeIds.push('unknown-recipe');
-    for (const bad of [missing, stale, badRecipe, { ...workspace, catalogVersion: 'unknown' }]) {
+    const expected = [
+      ['worlds.factoryWorldMissing', 'Мир фабрики отсутствует.'],
+      ['worlds.snapshotMismatch', 'Snapshot фабрики не совпадает с действующим миром.'],
+      ['worldPlanValidation.unknownIds', 'В плане есть неизвестные предметы, рецепты, здания или веса сырья.'],
+      ['worlds.worldCatalogsDiffer', 'Версии каталогов миров отличаются.'],
+    ];
+    for (const [index, bad] of [missing, stale, badRecipe, { ...workspace, catalogVersion: 'unknown' }].entries()) {
       const response = await instance.inject({ method: 'PUT', url: '/api/workspace', headers: { cookie }, payload: { ...payload, revision: 1, workspace: bad } });
       expect(response.statusCode).toBe(400);
+      expect(response.json()).toEqual({ code: expected[index][0], error: 'Некорректное рабочее пространство.' });
+      expect(renderMessage(response.json(), ru)).toBe(expected[index][1]);
     }
     expect((await instance.inject({ url: '/api/workspace', headers: { cookie } })).json().workspace).toEqual(workspace);
   });
@@ -287,6 +298,9 @@ describe('API пользователей и сохранённых конфиг�
       expect(response.statusCode).toBe(400);
       expect(response.json().error).toEqual(expect.any(String));
     }
+    const clock = await instance.inject({ method: 'POST', url: '/api/profiles', headers: { cookie }, payload: { name: 'X', data: { ...plan, settings: { ...plan.settings, clock: 0 } } } });
+    expect(clock.json()).toEqual({ code: 'validation.invalidPlan', params: { path: 'settings.clock', detail: 'Too small: expected number to be >=1' }, error: 'Некорректные данные плана.' });
+    expect(renderMessage(clock.json(), ru)).toBe('Некорректный план: settings.clock. Too small: expected number to be >=1');
     const zero = { ...plan, sources: [{ ...plan.sources[0], limit: 0 }], settings: { ...plan.settings, powerLimit: 0 } };
     expect((await instance.inject({ method: 'POST', url: '/api/profiles', headers: { cookie }, payload: { name: 'Ноль', data: zero } })).statusCode).toBe(201);
   });
@@ -306,6 +320,46 @@ describe('API пользователей и сохранённых конфиг�
     const responses = [];
     for (let i = 0; i < 21; i++) responses.push(await instance.inject({ method: 'POST', url: '/api/auth/login', payload: { username: 'alice', password: '' } }));
     expect(responses.some(response => response.statusCode === 429)).toBe(true);
+  });
+
+  it('собственные ошибки API несут стабильный код и прежний текст', async () => {
+    const instance = app();
+    const { cookie, user } = await register(instance);
+    const missingId = '00000000-0000-4000-8000-000000000000';
+    const created = (await instance.inject({ method: 'POST', url: '/api/profiles', headers: { cookie }, payload: { name: 'A', data: plan } })).json().profile;
+    await instance.inject({ method: 'PUT', url: '/api/workspace', headers: { cookie }, payload: { expectedOwnerId: user.id, revision: 0, workspace: worldFixture() } });
+    const cases = [
+      [403, 'api.originForbidden', { method: 'POST', url: '/api/auth/login', headers: { origin: 'https://evil.example' }, payload: {} }],
+      [400, 'api.invalidFields', { method: 'POST', url: '/api/auth/login', payload: { username: 'a' } }],
+      [409, 'api.usernameTaken', { method: 'POST', url: '/api/auth/register', payload: { username: 'ALICE', password: 'correct-horse-battery' } }],
+      [401, 'api.invalidCredentials', { method: 'POST', url: '/api/auth/login', payload: { username: 'alice', password: 'wrong-password' } }],
+      [401, 'api.loginRequired', { url: '/api/profiles' }],
+      [401, 'api.worldsLoginRequired', { url: '/api/workspace' }],
+      [404, 'api.notFound', { url: `/api/profiles/${missingId}`, headers: { cookie } }],
+      [404, 'api.notFound', { method: 'DELETE', url: `/api/plans/${missingId}`, headers: { cookie } }],
+      [409, 'api.revisionConflict', { method: 'PUT', url: `/api/profiles/${created.id}`, headers: { cookie }, payload: { name: 'A', data: plan, revision: 5 } }],
+      [404, 'api.routeNotFound', { url: '/api/nothing' }],
+      [409, 'api.ownerChanged', { method: 'PUT', url: '/api/workspace', headers: { cookie }, payload: { expectedOwnerId: missingId, revision: 1, workspace: worldFixture() } }],
+      [409, 'api.workspaceConflict', { method: 'PUT', url: '/api/workspace', headers: { cookie }, payload: { expectedOwnerId: user.id, revision: 7, workspace: worldFixture() } }],
+    ] as const;
+    for (const [status, code, request] of cases) {
+      const response = await instance.inject(request);
+      expect(response.statusCode).toBe(status);
+      expect(response.json()).toEqual({ code, error: API_ERRORS[code] });
+      expect(renderMessage(response.json(), ru)).toBe(API_ERRORS[code]);
+    }
+    let limited;
+    for (let i = 0; i < 21 && limited?.statusCode !== 429; i++) limited = await instance.inject({ method: 'POST', url: '/api/auth/login', payload: { username: 'alice', password: 'wrong-password' } });
+    expect(limited!.statusCode).toBe(429);
+    expect(limited!.json()).toEqual({ code: 'api.rateLimited', error: 'Слишком много попыток. Повторите позже.' });
+    const malformed = await instance.inject({ method: 'POST', url: '/api/profiles', headers: { cookie, 'content-type': 'application/json' }, payload: '{bad' });
+    expect(malformed.statusCode).toBe(400);
+    expect(malformed.json()).toEqual({ error: expect.any(String) });
+  });
+
+  it('тексты собственных ошибок API совпадают с языковым пакетом', () => {
+    expect(Object.keys(API_ERRORS)).toHaveLength(15);
+    for (const [code, error] of Object.entries(API_ERRORS)) expect(renderMessage({ code: code as keyof typeof API_ERRORS }, ru)).toBe(error);
   });
 
   it('хранит планы отдельно от профилей с теми же правилами владения', async () => {

@@ -4,6 +4,7 @@ import { add, Model, type Expression } from './model';
 import { canOptimizeClock, productionConfigurations, wellConfiguration, type ProductionConfiguration } from '../domain/production';
 import { clockPower } from './clockPower';
 import { buildFuelProvenance } from './fuelProvenance';
+import { DomainError } from '../domain/messages';
 export interface RecipeVariable { configuration: ProductionConfiguration; recipe: Recipe; variable: string; countVariable: string | null; capacity: number; cyclesAtClock: number; power: number; powerMax: number; powerPerCycle: number; minimumPowerPerCycle: number; autoClock: boolean }
 export interface SourceVariable { source: Source; variable: string; countVariable: string | null; capacity: number; limit: number | null; powerPerUnit: number; installedPower: number }
 
@@ -27,12 +28,12 @@ export function buildModel(catalog: Catalog, plan: Plan) {
   const buildings = new Map(catalog.buildings.map(b => [b.id, b]));
   const belt = catalog.belts.find(b => b.id === plan.settings.beltId);
   const pipe = catalog.pipes.find(p => p.id === plan.settings.pipeId);
-  if (!belt || !pipe) throw new Error('Выбранный транспорт отсутствует в каталоге.');
-  const check = (id: string) => { if (!items.has(id)) throw new Error(`Предмет ${id} отсутствует в каталоге.`); };
+  if (!belt || !pipe) throw new DomainError('build.transportMissing');
+  const check = (id: string) => { if (!items.has(id)) throw new DomainError('build.itemMissing', { id }); };
   plan.targets.forEach(t => check(t.itemId)); plan.sources.forEach(s => check(s.itemId));
-  if (plan.catalogVersion !== catalog.version) throw new Error('Версия плана отличается от каталога. Импортируйте настройки с проверкой совместимости.');
+  if (plan.catalogVersion !== catalog.version) throw new DomainError('build.catalogVersionMismatch');
   const knownRecipes = new Set(catalog.recipes.map(r => r.id));
-  if (plan.settings.enabledRecipeIds.some(id => !knownRecipes.has(id)) || plan.settings.enabledBuildingIds.some(id => !buildings.has(id))) throw new Error('Сохранённые рецепты или здания отсутствуют в каталоге. Обновите конфигурацию.');
+  if (plan.settings.enabledRecipeIds.some(id => !knownRecipes.has(id)) || plan.settings.enabledBuildingIds.some(id => !buildings.has(id))) throw new DomainError('build.unknownRecipesOrBuildings');
   const enabledRecipes = new Set(plan.settings.enabledRecipeIds);
   const enabledBuildings = new Set(plan.settings.enabledBuildingIds);
   const recipeVariables: RecipeVariable[] = [];
@@ -41,17 +42,17 @@ export function buildModel(catalog: Catalog, plan: Plan) {
     const clock = configuration.clock / 100;
     if (!enabledRecipes.has(recipe.id) || !enabledBuildings.has(recipe.buildingId)) continue;
     const building = buildings.get(recipe.buildingId);
-    if (!building || recipe.seconds <= 0 || (!recipe.generation && recipe.outputs.length === 0)) throw new Error(`Некорректный рецепт ${recipe.id}.`);
+    if (!building || recipe.seconds <= 0 || (!recipe.generation && recipe.outputs.length === 0)) throw new DomainError('build.invalidRecipe', { id: recipe.id });
     const cyclesAtClock = 60 / recipe.seconds * clock;
     const machinePower = (recipe.power ?? building.power) * clock ** CLOCK_POWER_EXPONENT * configuration.boost ** BOOST_POWER_EXPONENT;
     const machineMax = (recipe.powerMax ?? building.powerMax ?? recipe.power ?? building.power) * clock ** CLOCK_POWER_EXPONENT * configuration.boost ** BOOST_POWER_EXPONENT;
-    if (!Number.isFinite(machinePower) || machinePower < 0) throw new Error(`Неизвестная мощность рецепта ${recipe.id}.`);
+    if (!Number.isFinite(machinePower) || machinePower < 0) throw new DomainError('build.unknownRecipePower', { id: recipe.id });
     let capacity = cyclesAtClock;
     const variable = model.variable();
     for (const [sign, ingredients] of [[-1, recipe.inputs], [1, recipe.outputs]] as const) {
       for (const ingredient of ingredients) {
         const item = items.get(ingredient.itemId);
-        if (!item || !(ingredient.amount > 0) || !Number.isFinite(ingredient.amount)) throw new Error(`Некорректный состав рецепта ${recipe.id}.`);
+        if (!item || !(ingredient.amount > 0) || !Number.isFinite(ingredient.amount)) throw new DomainError('build.invalidRecipeIngredients', { id: recipe.id });
         add(balance.get(item.id)!, variable, sign * ingredient.amount);
         capacity = Math.min(capacity, (item.fluid ? pipe.rate : belt.rate) / ingredient.amount);
       }
@@ -89,8 +90,8 @@ export function buildModel(catalog: Catalog, plan: Plan) {
     let limit = source.limit; let powerPerUnit = source.kind === 'flow' ? source.importPower ?? 0 : 0; let installedPower = 0; let perMachineCapacity = 0;
     if (source.kind === 'node') {
       const miner = catalog.miners.find(m => m.id === source.minerId);
-      if (!miner || !miner.resourceIds.includes(source.itemId)) throw new Error('Выбранный добытчик не добывает ресурс этого месторождения.');
-      if (miner.id === 'water-extractor' && source.purity !== 1) throw new Error('Для водозабора чистота всегда равна 1.');
+      if (!miner || !miner.resourceIds.includes(source.itemId)) throw new DomainError('build.minerMismatch');
+      if (miner.id === 'water-extractor' && source.purity !== 1) throw new DomainError('build.waterPurity');
       const c = source.clock / 100;
       const rate = miner.rate * source.purity * c;
       const perNodePower = miner.power * c ** CLOCK_POWER_EXPONENT;
@@ -105,7 +106,7 @@ export function buildModel(catalog: Catalog, plan: Plan) {
       perMachineCapacity = well.capacity; installedPower = well.power;
       limit = limit === null ? well.capacity : Math.min(limit, well.capacity);
     }
-    if (limit === null && (source.reserve ?? 0) > 0) throw new Error('Для резерва задайте конечную мощность источника.');
+    if (limit === null && (source.reserve ?? 0) > 0) throw new DomainError('build.reserveNeedsLimit');
     if (limit !== null) limit = Math.max(0, limit - (source.reserve ?? 0));
     const variable = model.variable(limit);
     const countVariable = source.kind === 'well' ? countFor('resource-well-pressurizer', 1) : needsCounts && source.kind === 'node' ? countFor(source.minerId, source.count) : null;
@@ -131,7 +132,7 @@ export function buildModel(catalog: Catalog, plan: Plan) {
   if (plan.mode === 'maximize' && plan.policy === 'proportional') {
     ratio = model.variable();
     const scale = Math.max(...plan.targets.map(t => t.rate));
-    if (Math.min(...plan.targets.map(t => t.rate)) / scale < 1e-8) throw new Error('Пропорции отличаются более чем в 100 миллионов раз. Уменьшите диапазон для устойчивого расчёта.');
+    if (Math.min(...plan.targets.map(t => t.rate)) / scale < 1e-8) throw new DomainError('build.ratioRange');
     for (const { target, variable } of targets) model.constrain(new Map([[variable, 1], [ratio, -target.rate / scale]]), '=', 0);
   }
   const disposal: { itemId: string; variable: string }[] = [];
@@ -161,8 +162,8 @@ export function buildModel(catalog: Catalog, plan: Plan) {
   }
   if (plan.settings.selfSupply) {
     const nonRaw = plan.sources.filter(s => !items.get(s.itemId)?.raw);
-    if (nonRaw.length) throw new Error(`Самообеспечение допускает только первичное сырьё. Измените источники: ${nonRaw.map(s => s.name || s.itemId).join(', ')}.`);
-    if (!generation.size) throw new Error('Нет доступного генератора выбранного энергетического семейства. Проверьте технологии, рецепты и мир.');
+    if (nonRaw.length) throw new DomainError('build.selfSupplyRawOnly', { sources: nonRaw.map(s => s.name || s.itemId).join(', ') });
+    if (!generation.size) throw new DomainError('build.noGenerator');
     const coverage = new Map(generation);
     for (const [v, c] of peakPower) add(coverage, v, -c);
     for (const [v, c] of importedPower) add(coverage, v, c);
@@ -172,7 +173,7 @@ export function buildModel(catalog: Catalog, plan: Plan) {
   if (plan.settings.powerLimit !== null) model.constrain(power, '<=', plan.settings.powerLimit);
   if (plan.settings.peakPowerLimit != null) model.constrain(peakPower, '<=', plan.settings.peakPowerLimit - (plan.settings.powerReserve ?? 0));
   for (const [id, limit] of Object.entries(plan.settings.buildingLimits ?? {})) {
-    if (!buildings.has(id) && !catalog.miners.some(m => m.id === id) && id !== 'resource-well-pressurizer') throw new Error('Тип здания для лимита отсутствует в каталоге.');
+    if (!buildings.has(id) && !catalog.miners.some(m => m.id === id) && id !== 'resource-well-pressurizer') throw new DomainError('build.buildingLimitUnknown');
     model.constrain(countsByBuilding.get(id) ?? new Map(), '<=', limit);
   }
   const fuelProvenance = buildFuelProvenance(catalog, plan, model, recipeVariables, sourceVariables);
