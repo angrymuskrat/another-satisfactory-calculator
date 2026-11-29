@@ -8,6 +8,9 @@ import { parsePlan } from '../packages/domain/validation';
 import { createDefaultPlan } from '../packages/domain/defaults';
 import { compareFactories } from '../apps/web/src/paretoComparison';
 import type { Catalog } from '../packages/domain/types';
+import { plainText } from '../packages/domain/messages';
+import { renderMessage } from '../apps/web/src/i18n/renderMessage';
+import { ru } from '../apps/web/src/i18n/ru';
 let highs: Awaited<ReturnType<typeof createHighs>>;
 beforeAll(async () => { highs = await createHighs(); });
 export function fixture() {
@@ -35,7 +38,7 @@ it('смешивает ветки и ограничивает сумму ист�
   expect(result.resources.filter(s => s.itemId === 'copper').reduce((n, s) => n + s.rate, 0)).toBeCloseTo(4, 5);
   expect(result.steps.reduce((n, s) => n + s.installedMachines, 0)).toBeGreaterThan(10);
   expect(validateResult(catalog, plan, result).errors).toEqual([]);
-  plan.settings.inputLimits.copper = 3; expect(validateResult(catalog, plan, result).errors.join()).toContain('суммарный');
+  plan.settings.inputLimits.copper = 3; expect(validateResult(catalog, plan, result).errors.map(e => renderMessage(e, ru)).join()).toContain('суммарный');
 });
 it('обзор содержит крайние и смешанные недоминируемые точки', () => {
   const { catalog, plan } = fixture();
@@ -57,9 +60,9 @@ it('сравнение сохраняет удалённый источник с
   const { catalog, plan } = fixture(); plan.sources = [plan.sources[1]];
   plan.settings.pareto = false;
   catalog.recipes[0].seconds = 120;
-  const before = { id: 'before', label: 'before', plan: structuredClone(plan), result: solve(catalog, plan, highs) };
+  const before = { id: 'before', label: plainText('before'), plan: structuredClone(plan), result: solve(catalog, plan, highs) };
   plan.sources = [{ ...plan.sources[0], id: 'iron', itemId: 'iron' }];
-  const after = { id: 'after', label: 'after', plan, result: solve(catalog, plan, highs) };
+  const after = { id: 'after', label: plainText('after'), plan, result: solve(catalog, plan, highs) };
   const comparison = compareFactories(catalog, before, after);
   expect(comparison.resources.find(r => r.itemId === 'copper')).toMatchObject({ before: 10, after: 0, delta: -10 });
   expect(comparison.added).toEqual(['iron']); expect(comparison.removed).toEqual(['copper']);

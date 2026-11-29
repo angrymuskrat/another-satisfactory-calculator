@@ -4,6 +4,7 @@ import { hasSolution, type Catalog, type Plan, type ProductionVariant } from '..
 import { buildModel } from './build';
 import { solve } from './solve';
 import { validateResult } from './validate';
+import { msg } from '../domain/messages';
 
 /** Relaxation only selects recipes. Every published machine and flow comes from the integer model. */
 export function findWorkingPlans(catalog: Catalog, input: Plan, highs: Parameters<typeof solve>[2],
@@ -26,10 +27,10 @@ export function findWorkingPlans(catalog: Catalog, input: Plan, highs: Parameter
   const seen = new Set<string>();
   const firstInput = built.inputResources.keys().next().value;
   const resourceSeed = input.settings.pareto && firstInput
-    ? { objective: built.inputResources.get(firstInput)!, label: `Рабочий план · ${catalog.items.find(i => i.id === firstInput)?.name ?? firstInput}` }
-    : { objective: built.resources, label: 'Рабочий план по расходу сырья' };
+    ? { objective: built.inputResources.get(firstInput)!, label: msg('workingPlans.resourceItem', { item: { ref: 'item', id: firstInput } }) }
+    : { objective: built.resources, label: msg('workingPlans.resources') };
   const seeds = [
-    { id: 'machines', objective: built.machineCount, label: 'Рабочий план по числу машин' },
+    { id: 'machines', objective: built.machineCount, label: msg('workingPlans.machines') },
     { id: 'resources', ...resourceSeed },
   ];
   for (const [i, seed] of seeds.entries()) {
@@ -56,7 +57,7 @@ export function findWorkingPlans(catalog: Catalog, input: Plan, highs: Parameter
     if (checked.errors.length) continue;
     result.maxBalanceError = checked.maxBalanceError;
     result.status = 'approximate';
-    result.message = 'Рабочий план проверен со всеми исходными рецептами и ограничениями. Оптимизация по полному набору рецептов выполняется отдельно.';
+    result.message = msg('workingPlans.verified');
     result.modelNotes = [result.message];
     publish({ id: `working-${seed.id}`, label: seed.label, plan: structuredClone(input), result });
   }

@@ -2,12 +2,13 @@ import type { Catalog, Plan } from '../../../packages/domain/types';
 import { effectivePlan } from '../../../packages/domain/availability';
 import { format } from './controls';
 import { useT } from './i18n';
+import { errorText } from './i18n/errorText';
 import { gameName } from './i18n/gameNames';
 
 export function ConstraintSummary({ catalog, plan }: { catalog: Catalog; plan: Plan }) {
   const t = useT();
   let active: Plan;
-  try { active = effectivePlan(catalog, plan); } catch (error) { return <p className="alert error" role="alert">{error instanceof Error ? error.message : t.constraintSummary.checkTechnologies}</p>; }
+  try { active = effectivePlan(catalog, plan); } catch (error) { return <p className="alert error" role="alert">{errorText(error, t, t.constraintSummary.checkTechnologies)}</p>; }
   const s = active.settings;
   const transportName = (kind: 'belt' | 'pipe', id: string) => {
     const found = (kind === 'belt' ? catalog.belts : catalog.pipes).find(entry => entry.id === id);

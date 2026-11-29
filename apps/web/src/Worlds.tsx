@@ -8,7 +8,10 @@ import { ResearchGuide, ResearchChainView } from './Research';
 import { researchDescription } from '../../../packages/domain/research';
 import { downloadJson as download, normalize } from './controls';
 import { useT } from './i18n';
+import { errorText } from './i18n/errorText';
 import { gameName, searchNames, type GameKind } from './i18n/gameNames';
+import { renderMessage } from './i18n/renderMessage';
+import type { Message } from '../../../packages/domain/messages';
 
 type Store = ReturnType<typeof useWorldWorkspace>;
 interface Props {
@@ -20,6 +23,10 @@ const gameNameOf = (kind: GameKind, entry: { id: string; name: string } | undefi
 
 export function Worlds({ catalog, plan, setPlan, store, activeFactoryId, setActiveFactoryId }: Props) {
   const t = useT();
+  const hubPhaseLine = (lines: Message[]) => {
+    const line = lines.find(entry => entry.code === 'research.hubPhase');
+    return line && renderMessage(line, t);
+  };
   const { workspace, ready, busy } = store;
   const [draft, setDraft] = useState<World | null>(null);
   const [preview, setPreview] = useState<ReturnType<typeof previewWorldUpdate> | null>(null);
@@ -40,7 +47,7 @@ export function Worlds({ catalog, plan, setPlan, store, activeFactoryId, setActi
   const locked = !ready || busy;
   const run = async (action: () => Promise<void>) => {
     setError(''); setMessage('');
-    try { await action(); } catch (e) { setError(e instanceof Error ? e.message : t.worlds.saveFailed); }
+    try { await action(); } catch (e) { setError(errorText(e, t, t.worlds.saveFailed)); }
   };
   const edit = (next: World) => { setDraft(next); setPreview(null); };
   const world = workspace.worlds.find(w => w.id === selectedWorld);
@@ -53,7 +60,7 @@ export function Worlds({ catalog, plan, setPlan, store, activeFactoryId, setActi
     setSelectedWorld(created.id);
   };
   const addFactory = async (copyCurrent: boolean) => {
-    let source = copyCurrent ? plan : createDefaultPlan(catalog);
+    let source = copyCurrent ? plan : createDefaultPlan(catalog, t.app.firstPlanName);
     // В новой фабрике локальные исключения пусты: доступность задаёт snapshot мира.
     if (!copyCurrent && world) source = { ...source, settings: { ...source.settings,
       enabledRecipeIds: catalog.recipes.map(r => r.id), enabledBuildingIds: catalog.buildings.map(b => b.id),
@@ -74,7 +81,7 @@ export function Worlds({ catalog, plan, setPlan, store, activeFactoryId, setActi
   const grant = (unlock: Unlock) => {
     if (!draft) return;
     try { edit(grantWorldUnlocks(catalog, draft, [unlock.id])); }
-    catch (e) { setError(e instanceof Error ? e.message : t.worlds.unlockFailed); }
+    catch (e) { setError(errorText(e, t, t.worlds.unlockFailed)); }
   };
   const importWorkspace = async (file?: File) => {
     if (!file) return;
@@ -138,12 +145,12 @@ export function Worlds({ catalog, plan, setPlan, store, activeFactoryId, setActi
           <label>{t.worlds.hubTier}<select aria-label={t.worlds.hubTier} value={tier} onChange={e => { setTier(Number(e.target.value)); setPresetIds(null); }}>{[...new Set(catalog.unlocks.filter(u => u.kind === 'hub' && u.tier !== undefined).map(u => u.tier!))].sort((a, b) => a - b).map(t => <option key={t} value={t}>{t}</option>)}</select></label>
           <button className="secondary-button" onClick={() => setPresetIds(catalog.unlocks!.filter(u => u.kind === 'hub' && u.tier !== undefined && u.tier <= tier).map(u => u.id))}>{t.worlds.prepareUpToTier(tier)}</button>
           {presetIds && <><p>{t.worlds.refineStages}</p>{catalog.unlocks.filter(u => u.kind === 'hub' && u.tier !== undefined && u.tier <= tier).map(u => <div key={u.id}><label><input type="checkbox" checked={presetIds.includes(u.id)} onChange={() => setPresetIds(toggle(presetIds, u.id))} />{t.worlds.hubStageLabel(u.name || u.id, u.tier!)}</label></div>)}
-            <button className="secondary-button" onClick={() => { try { edit(grantWorldUnlocks(catalog, draft, presetIds)); setPresetIds(null); } catch (e) { setError(e instanceof Error ? e.message : t.worlds.unlockSchemesFailed); } }}>{t.worlds.addSelectedStages}</button></>}
+            <button className="secondary-button" onClick={() => { try { edit(grantWorldUnlocks(catalog, draft, presetIds)); setPresetIds(null); } catch (e) { setError(errorText(e, t, t.worlds.unlockSchemesFailed)); } }}>{t.worlds.addSelectedStages}</button></>}
         </details>}
         {(['hub', 'mam', 'other'] as const).map(kind => <details key={kind}><summary>{t.worlds.kindSummary[kind]}</summary>{catalog.unlocks?.filter(u => u.kind === kind && matches(`${u.name} ${u.id} ${searchNames('schematic', u.id, u.name)}`)).map(u => <article key={u.id} className="saved-profile"><div><h3>{u.name || u.id}</h3><p>{t.worlds.kindLabel[kind]}{u.tier !== undefined && u.kind === 'hub' ? t.worlds.tierSuffix(u.tier) : ''}</p>
           {(u.prerequisiteGroups?.length ?? 0) > 0 ? <p>{t.worlds.knownConditions(u.prerequisiteGroups!.map(group => `(${group.map(unlockName).join(` ${t.worlds.or} `)})`).join(` ${t.worlds.and} `))}</p> : u.prerequisiteIds.length > 0 && <p>{t.worlds.knownPrerequisites(u.prerequisiteIds.map(unlockName).join(` ${t.worlds.and} `))}</p>}
           {!!u.schematicIds?.length && <p>{t.worlds.childSchematics(u.schematicIds.map(unlockName).join(', '))}</p>}</div>
-          {u.kind === 'hub' && catalog.gamePhases?.length && <p className="hint">{researchDescription(catalog, u.id, draft.unlockedMilestoneIds).find(line => line.startsWith('Уровень HUB'))}</p>}
+          {u.kind === 'hub' && catalog.gamePhases?.length && <p className="hint">{hubPhaseLine(researchDescription(catalog, u.id, draft.unlockedMilestoneIds))}</p>}
           {catalog.researchTrees?.length && <ResearchChainView catalog={catalog} roots={[u.id]} completed={draft.unlockedMilestoneIds} />}
           <button className="secondary-button" disabled={draft.unlockedMilestoneIds.includes(u.id)} onClick={() => grant(u)}>{draft.unlockedMilestoneIds.includes(u.id) ? t.worlds.markedOpen : t.worlds.addDiscoveries}</button>
           {draft.unlockedMilestoneIds.includes(u.id) && <button className="text-button" onClick={() => edit({ ...draft, unlockedMilestoneIds: draft.unlockedMilestoneIds.filter(id => id !== u.id) })}>{t.worlds.removeMark}</button>}
@@ -184,7 +191,7 @@ export function Worlds({ catalog, plan, setPlan, store, activeFactoryId, setActi
       <label>{t.worlds.maxBelt}<select aria-label={t.worlds.maxBelt} value={draft.beltId} onChange={e => edit({ ...draft, beltId: e.target.value })}>{catalog.belts.map(belt => <option key={belt.id} value={belt.id}>{gameName('belt', belt.id, belt.name)}</option>)}</select></label>
       <label>{t.worlds.maxPipe}<select aria-label={t.worlds.maxPipe} value={draft.pipeId} onChange={e => edit({ ...draft, pipeId: e.target.value })}>{catalog.pipes.map(pipe => <option key={pipe.id} value={pipe.id}>{gameName('pipe', pipe.id, pipe.name)}</option>)}</select></label>
       <label><input type="checkbox" checked={draft.overclockUnlocked} onChange={e => edit({ ...draft, overclockUnlocked: e.target.checked })} />{t.worlds.overclockOpen}</label>
-      <div className="toolbar-actions" style={{ flexWrap: 'wrap' }}><button className="primary-button" disabled={!draft.name.trim()} onClick={() => { try { setPreview(previewWorldUpdate(workspace, draft)); setError(''); } catch (e) { setError(e instanceof Error ? e.message : t.worlds.previewFailed); } }}>{t.worlds.previewChanges}</button><button className="secondary-button" onClick={() => { setDraft(null); setPreview(null); }}>{t.worlds.cancelDraft}</button></div>
+      <div className="toolbar-actions" style={{ flexWrap: 'wrap' }}><button className="primary-button" disabled={!draft.name.trim()} onClick={() => { try { setPreview(previewWorldUpdate(workspace, draft)); setError(''); } catch (e) { setError(errorText(e, t, t.worlds.previewFailed)); } }}>{t.worlds.previewChanges}</button><button className="secondary-button" onClick={() => { setDraft(null); setPreview(null); }}>{t.worlds.cancelDraft}</button></div>
     </fieldset>
     {preview && <section ref={previewRegion} tabIndex={-1} aria-label={t.worlds.previewRegion}><h3>{t.worlds.previewTitle}</h3>
       <p>{preview.before.name} → {preview.after.name}. {t.worlds.revisionChange(preview.before.revision, preview.after.revision)}</p>

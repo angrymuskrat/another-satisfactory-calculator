@@ -8,6 +8,9 @@ import { createDefaultPlan } from '../packages/domain/defaults';
 import { buildConstruction } from '../packages/domain/construction';
 import type { Catalog, Plan, Result } from '../packages/domain/types';
 import gameCatalog from '../packages/game-data/catalog.json';
+import { renderMessage } from '../apps/web/src/i18n/renderMessage';
+import { ru } from '../apps/web/src/i18n/ru';
+import { plainText } from '../packages/domain/messages';
 
 let highs: Awaited<ReturnType<typeof createHighs>>;
 beforeAll(async () => { highs = await createHighs(); });
@@ -25,7 +28,7 @@ function fixture(depth: 1 | 2 = 1): { catalog: Catalog; plan: Plan } {
   return { catalog, plan };
 }
 function checked(catalog: Catalog, plan: Plan, result: Result) {
-  expect(result.status, result.message).toBe('approximate');
+  expect(result.status, renderMessage(result.message, ru)).toBe('approximate');
   expect(validateResult(catalog, plan, result).errors).toEqual([]);
   expect(result.beltRouting?.depth).toBe(plan.settings.beltRouting!.maxDepth);
   expect(result.beltRouting!.networks.length).toBeGreaterThan(0);
@@ -132,6 +135,6 @@ it('медленный расчёт без учёта схем не обрыва
   const { catalog, plan } = fixture();
   const span = 5000, deadline = performance.now() + span;
   const result = solveWithBeltRouting(catalog, plan, deadline, (candidate, limit, attempt) =>
-    !attempt && limit - performance.now() < span * .3 ? emptyResult('timeout', 'Свободная модель не успела.') : solve(catalog, candidate, highs, limit, { routingAttempt: attempt }));
+    !attempt && limit - performance.now() < span * .3 ? emptyResult('timeout', plainText('Свободная модель не успела.')) : solve(catalog, candidate, highs, limit, { routingAttempt: attempt }));
   checked(catalog, plan, result);
 }, 10000);

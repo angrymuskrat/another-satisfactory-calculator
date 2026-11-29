@@ -6,7 +6,9 @@ import { buildSchematic, filterSchematicFlows, SCHEMATIC_MIN_FLOW_SHARE, type Ma
 import { constructionDependencies, type BuiltRanges } from '../../../packages/domain/constructionProgress';
 import { unit } from './controls';
 import { useT } from './i18n';
+import { errorText } from './i18n/errorText';
 import { gameName } from './i18n/gameNames';
+import { renderMessage } from './i18n/renderMessage';
 import { useSchematicNavigation, type ZoomScroll } from './useSchematicNavigation';
 import { placeFlowLabels, placeSchematicNodes, routeSchematicEdges, toCloseCoordinates, zoomAnchor, type Point } from './schematicLayout';
 import type { MediumLayout } from './schematicElk';
@@ -112,6 +114,7 @@ function SchematicView({ catalog, graph, built, mark, dependencies, manual, tran
   const itemName = (id: string) => gameName('item', id, item(id)?.name ?? id);
   const active = graph.nodes.find(n => n.id === selected);
   const byId = useMemo(() => new Map(graph.nodes.map(n => [n.id, n])), [graph]);
+  const nodeLabel = (id: string) => renderMessage(byId.get(id)!.label, t);
   const progress = useMemo(() => new Map(graph.nodes.filter(n => n.parts?.length).map(n => [n.id, dependencies(n.parts!, built)])), [graph, built, dependencies]);
   const incident = graph.edges.filter(e => e.from === selected || e.to === selected);
   const neighbors = new Set(incident.flatMap(e => [e.from, e.to]));
@@ -148,7 +151,7 @@ function SchematicView({ catalog, graph, built, mark, dependencies, manual, tran
     const left = label && label.x - ((icon ? 20 : 4) + labelText(edge).length * 7 + 4) / 2;
     return <g key={edge.id} data-rate={edge.rate} data-item-id={edge.itemId} style={style}
       className={`${edge.kind} ${fluid ? 'fluid' : ''} ${back ? 'back' : ''} ${highlight(edge) ? '' : 'dim'} ${selectedEdge === edge.id ? 'picked' : ''}`}>
-      <path d={points.map((p, i) => `${i ? 'L' : 'M'} ${p.x} ${p.y}`).join(' ')} markerEnd={`url(#${marker})`} onClick={() => { select(edge.from); setSelectedEdge(edge.id); }}><title>{byId.get(edge.from)!.label} → {byId.get(edge.to)!.label} · {edgeText(edge)}</title></path>
+      <path d={points.map((p, i) => `${i ? 'L' : 'M'} ${p.x} ${p.y}`).join(' ')} markerEnd={`url(#${marker})`} onClick={() => { select(edge.from); setSelectedEdge(edge.id); }}><title>{nodeLabel(edge.from)} → {nodeLabel(edge.to)} · {edgeText(edge)}</title></path>
       {label && left !== undefined && <>
         {icon && <image href={icon} x={left + 2} y={label.y - 13} width="16" height="16" />}
         <text x={left + (icon ? 20 : 4)} y={label.y}>{labelText(edge)}</text>
@@ -200,7 +203,7 @@ function SchematicView({ catalog, graph, built, mark, dependencies, manual, tran
     {actions}
     <details className="schematic-help"><summary aria-label={t.schematic.helpLabel} title={t.schematic.helpLabel}>?</summary><p className="hint">{help}</p></details></div>
     {manual.error && <p className="hint" role="alert">{manual.error}</p>}
-    {readyOnly && <div className="schematic-ready-list" aria-label={t.schematic.readyBlocks}>{[...progress].filter(([, p]) => p.ready).map(([id, p]) => <button type="button" className="text-button" key={id} onClick={() => goTo(p.firstReady!)}>{byId.get(id)!.label} · {p.ready}</button>)}{![...progress.values()].some(p => p.ready) && t.schematic.allBuilt}</div>}
+    {readyOnly && <div className="schematic-ready-list" aria-label={t.schematic.readyBlocks}>{[...progress].filter(([, p]) => p.ready).map(([id, p]) => <button type="button" className="text-button" key={id} onClick={() => goTo(p.firstReady!)}>{nodeLabel(id)} · {p.ready}</button>)}{![...progress.values()].some(p => p.ready) && t.schematic.allBuilt}</div>}
     <div className="schematic-stage"><div className="schematic-frame"><div className={`schematic-viewport${dragging ? ' is-dragging' : ''}`} ref={viewport} {...bindings} tabIndex={0} role="group" aria-label={t.schematic.canvasLabel} aria-description={t.schematic.canvasDescription}>
       <div className="schematic-scaled" style={{ width: layout.width * zoom, height: layout.height * zoom }}>
         <div className="schematic-canvas" data-layout="elk" data-level={level} style={{ transform: `scale(${zoom})`, width: layout.width, height: layout.height }}>
@@ -213,7 +216,7 @@ function SchematicView({ catalog, graph, built, mark, dependencies, manual, tran
               selected={selected === node.id} next={holds(node, nextId)} simple={simple} muted={!!selected && !neighbors.has(node.id) || readyOnly && !status?.ready} detailId={detailId}
               buttonRef={el => { if (el) buttons.current.set(node.id, el); else buttons.current.delete(node.id); }}
               onSelect={() => select(node.id)} onGoTo={goTo}>
-              <MoveNode name={node.label} position={rect} zoom={zoom}
+              <MoveNode name={renderMessage(node.label, t)} position={rect} zoom={zoom}
                 preview={point => setPreview(point ? { id: node.id, point: toMedium(point) } : null)} save={p => manual.save(node.id, toMedium(p))} />
             </SchematicNodeCard>;
           })}
@@ -222,7 +225,7 @@ function SchematicView({ catalog, graph, built, mark, dependencies, manual, tran
     </div>
     <SchematicMinimap layout={layout} viewport={viewport} zoom={zoom} onMove={scroll => { const element = viewport.current; if (element) { element.scrollLeft = scroll.scrollLeft; element.scrollTop = scroll.scrollTop; } }} /></div>
     <div id={detailId} className={`schematic-details${active ? ' is-open' : ''}`} role="region" aria-label={t.schematic.detailsLabel}>
-      {active ? <><div className="section-heading"><h3>{active.label}{active.count > 0 && ` ×${active.count}`}</h3><button type="button" className="text-button" onClick={() => { setSelected(null); setSelectedEdge(null); }}>{t.schematic.clearSelection}</button></div>
+      {active ? <><div className="section-heading"><h3>{renderMessage(active.label, t)}{active.count > 0 && ` ×${active.count}`}</h3><button type="button" className="text-button" onClick={() => { setSelected(null); setSelectedEdge(null); }}>{t.schematic.clearSelection}</button></div>
         {active.routingDepth !== undefined && <p className="schematic-summary">{t.schematic.routing(active.kind === 'split', active.routingDepth)}</p>}
         {sink && <p className="schematic-summary">{t.schematic.sinkSummary}</p>}
         {active.configurations.length > 0 && <p className="schematic-summary">{t.schematic.settings(differentClocks, number(active.clock!), differentDuties, number(duty! * 100), differentClocks || differentDuties, active.existing, active.count - active.existing)}</p>}
@@ -230,16 +233,16 @@ function SchematicView({ catalog, graph, built, mark, dependencies, manual, tran
         {progress.has(active.id) && <BuildMark node={active} progress={progress.get(active.id)!} built={built} mark={mark} items={items} onGoTo={goTo} adjustable />}
         {residueLinks?.map(id => <p key={id}><a href={'#residue-' + encodeURIComponent(id)} onClick={() => closeForResidue(id)}>{t.schematic.fixResidue(item(id) ? itemName(id) : undefined)}</a></p>)}
         {!!progress.get(active.id)?.missing.length && <div className="schematic-blockers"><h4>{t.schematic.suppliersNeeded}</h4>{progress.get(active.id)!.missing.map(m =>
-          <button type="button" className="text-button" key={JSON.stringify([m.id, m.index, m.itemId])} onClick={() => goTo(m)}>{(m.itemId !== undefined && item(m.itemId)) ? itemName(m.itemId) : t.schematic.wellLink} ← {m.label}</button>)}</div>}
-        {active.configurations.length > 0 && <div className="schematic-configurations">{active.configurations.map(g => <div key={g.id}><strong>{t.schematic.configuration(g.name, g.count)}</strong>{g.recipeId && <span>{t.schematic.recipe(gameName('recipe', g.recipeId, catalog.recipes.find(r => r.id === g.recipeId)?.name ?? g.recipeId))}</span>}<span>{t.schematic.configurationSettings(number(g.clock), number(g.activeDuty * 100), g.somersloops ?? 0)}</span><span>{t.schematic.configurationPower(number(g.activePower), number(g.averagePower), number(g.peakPower))}</span>{g.powerEstimated && <span>{t.schematic.powerEstimated}</span>}</div>)}</div>}
+          <button type="button" className="text-button" key={JSON.stringify([m.id, m.index, m.itemId])} onClick={() => goTo(m)}>{(m.itemId !== undefined && item(m.itemId)) ? itemName(m.itemId) : t.schematic.wellLink} ← {renderMessage(m.label, t)}</button>)}</div>}
+        {active.configurations.length > 0 && <div className="schematic-configurations">{active.configurations.map(g => <div key={g.id}><strong>{t.schematic.configuration(renderMessage(g.name, t), g.count)}</strong>{g.recipeId && <span>{t.schematic.recipe(gameName('recipe', g.recipeId, catalog.recipes.find(r => r.id === g.recipeId)?.name ?? g.recipeId))}</span>}<span>{t.schematic.configurationSettings(number(g.clock), number(g.activeDuty * 100), g.somersloops ?? 0)}</span><span>{t.schematic.configurationPower(number(g.activePower), number(g.averagePower), number(g.peakPower))}</span>{g.powerEstimated && <span>{t.schematic.powerEstimated}</span>}</div>)}</div>}
         <h4>{t.schematic.connectionsTitle}</h4>
         {!!incident.length && <label>{t.schematic.selectEdge} <select value={selectedEdge ?? ''} onChange={e => setSelectedEdge(e.target.value || null)}><option value="">{t.schematic.allConnections}</option>{incident.map(e =>
-          <option key={e.id} value={e.id}>{byId.get(e.from)!.label} → {byId.get(e.to)!.label} · {edgeText(e)}</option>)}</select></label>}
-        {selectedLink && <p role="status">{byId.get(selectedLink.from)!.label} → {byId.get(selectedLink.to)!.label} · {isReturn(selectedLink) && t.schematic.returnFlow}{edgeText(selectedLink)}
+          <option key={e.id} value={e.id}>{nodeLabel(e.from)} → {nodeLabel(e.to)} · {edgeText(e)}</option>)}</select></label>}
+        {selectedLink && <p role="status">{nodeLabel(selectedLink.from)} → {nodeLabel(selectedLink.to)} · {isReturn(selectedLink) && t.schematic.returnFlow}{edgeText(selectedLink)}
           {selectedLink.kind === 'flow' && ` · ${capacityName(selectedLink)}, ${selectedLink.parallel} × ${number(capacity(selectedLink).rate)} ${unit(item(selectedLink.itemId))}`}</p>}
         <ul className="schematic-connections">{incident.map(e => {
           const other = graph.nodes.find(n => n.id === (e.from === active.id ? e.to : e.from))!;
-          return <li key={e.id}><button type="button" onClick={() => select(other.id, true)}><span>{e.from === active.id ? t.schematic.connectionTo : t.schematic.connectionFrom}{other.label}</span><strong>{edgeText(e)}</strong>{e.kind === 'flow' && <small>{e.physicalRouting ? t.schematic.physicalBelt : t.schematic.parallelLines(e.parallel, !!item(e.itemId)?.fluid)}</small>}</button></li>;
+          return <li key={e.id}><button type="button" onClick={() => select(other.id, true)}><span>{e.from === active.id ? t.schematic.connectionTo : t.schematic.connectionFrom}{renderMessage(other.label, t)}</span><strong>{edgeText(e)}</strong>{e.kind === 'flow' && <small>{e.physicalRouting ? t.schematic.physicalBelt : t.schematic.parallelLines(e.parallel, !!item(e.itemId)?.fluid)}</small>}</button></li>;
         })}</ul>{!incident.length && <p>{t.schematic.noConnections}</p>}</> : <p className="hint">{t.schematic.selectNode}</p>}
     </div>
   </div>
@@ -257,12 +260,12 @@ export function Schematic({ catalog, model, destinations, mode, scope, built, ma
   const stable = useMemo(() => destinations, [destinationsKey]);
   const tracking = useMemo(() => {
     try { return { dependencies: constructionDependencies(buildSchematic(catalog, model, stable, 'configurations')), error: '' }; }
-    catch (e) { return { error: e instanceof Error ? e.message : null }; }
-  }, [catalog, model, stable]);
+    catch (e) { return { error: e instanceof Error ? errorText(e, t, '') : null }; }
+  }, [catalog, model, stable, t]);
   const computed = useMemo(() => {
     try { return { graph: filterSchematicFlows(buildSchematic(catalog, model, stable, mode)), error: '' }; }
-    catch (e) { return { graph: null, error: e instanceof Error ? e.message : null }; }
-  }, [catalog, model, stable, mode]);
+    catch (e) { return { graph: null, error: e instanceof Error ? errorText(e, t, '') : null }; }
+  }, [catalog, model, stable, mode, t]);
   useEffect(() => { if (expanded) dialog.current?.showModal(); }, [expanded]);
   const graph = computed.graph;
   const dependencies = tracking.dependencies;
@@ -275,8 +278,8 @@ export function Schematic({ catalog, model, destinations, mode, scope, built, ma
       actions={full ? <button type="button" className="secondary-button schematic-screen" onClick={() => dialog.current?.close()}><X size={17} />{t.schematic.closeSchematic}</button>
         : <button type="button" className="secondary-button schematic-screen" ref={expandButton} onClick={() => setExpanded(true)}><Maximize2 size={17} />{t.schematic.fullscreen}</button>} />
     <div className="schematic-notes-row">
-      <details className="schematic-notes"><summary>{t.schematic.howToRead(graph.cycles.length)}</summary><p>{t.schematic.readClock}</p><p>{t.schematic.readRouting(!!graph.physicalRouting)}</p><p>{t.schematic.readPower}</p>{graph.cycles.map(c => <div className="alert warning" key={c.recipeIds.join('|')}><div><strong>{t.schematic.cycleTitle(c.names.join(' → '))}</strong><p>{t.schematic.cycleBody}</p>{c.internalFlows.map(f => <p key={f.itemId}>{t.schematic.cycleFlow(gameName('item', f.itemId, catalog.items.find(i => i.id === f.itemId)?.name ?? f.itemId), number(f.produced), number(f.consumed), unit(catalog.items.find(i => i.id === f.itemId)))}</p>)}</div></div>)}<p>{t.schematic.separateNodes}</p></details>
-      {graph.warnings.length > 0 && <details className="schematic-notes"><summary>{t.schematic.residuals(graph.warnings.length)}</summary>{graph.warnings.map(w => <p key={w}>{w}</p>)}</details>}
+      <details className="schematic-notes"><summary>{t.schematic.howToRead(graph.cycles.length)}</summary><p>{t.schematic.readClock}</p><p>{t.schematic.readRouting(!!graph.physicalRouting)}</p><p>{t.schematic.readPower}</p>{graph.cycles.map(c => <div className="alert warning" key={c.recipeIds.join('|')}><div><strong>{t.schematic.cycleTitle(c.names.map(name => renderMessage(name, t)).join(' → '))}</strong><p>{t.schematic.cycleBody}</p>{c.internalFlows.map(f => <p key={f.itemId}>{t.schematic.cycleFlow(gameName('item', f.itemId, catalog.items.find(i => i.id === f.itemId)?.name ?? f.itemId), number(f.produced), number(f.consumed), unit(catalog.items.find(i => i.id === f.itemId)))}</p>)}</div></div>)}<p>{t.schematic.separateNodes}</p></details>
+      {graph.warnings.length > 0 && <details className="schematic-notes"><summary>{t.schematic.residuals(graph.warnings.length)}</summary>{graph.warnings.map(w => renderMessage(w, t)).map(w => <p key={w}>{w}</p>)}</details>}
     </div>
   </>;
   return <><section className="panel schematic-panel" role="region" aria-label={t.schematic.title}>{content(false)}</section><dialog className="schematic-dialog" aria-label={t.schematic.title} ref={dialog} onClose={() => {

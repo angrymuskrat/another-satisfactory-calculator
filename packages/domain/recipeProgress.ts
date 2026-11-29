@@ -1,13 +1,14 @@
 import type { Catalog, Plan, Unlock } from './types';
 import { applyWorldUpdate, createWorld, grantWorldUnlocks, previewWorldUpdate, selectedUnlocks, snapshotWorld, type Workspace } from './worlds';
 import { phaseForTier } from './research';
+import { DomainError, msg, type Message } from './messages';
 
 export type RecipeOrigin = 'hub' | 'mam' | 'hard-drive' | 'other';
 export type AlternativeMode = 'none' | 'keep' | 'all';
 export type SetupOperation = 'replace' | 'add';
 export interface RecipeProgress {
   sources: RecipeOrigin[]; treeIds: string[]; unlockIds: string[];
-  section: string; groupKey: string; tier?: number; step: string; rank: number; order: number;
+  section: Message; groupKey: string; tier?: number; step: Message; rank: number; order: number;
 }
 const unique = <T,>(values: T[]) => [...new Set(values)];
 export const unlockOrigin = (u: Unlock): RecipeOrigin => u.sourceType === 'EST_Alternate' ? 'hard-drive' : u.id === 'Schematic_StartingRecipes_C' ? 'hub' : u.kind;
@@ -56,28 +57,41 @@ export function buildRecipeProgress(catalog: Catalog): Map<string, RecipeProgres
       const source = origin(route.root), tier = earliestTier(route.root.id);
       const tree = catalog.researchTrees?.find(t => route.treeIds.includes(t.id));
       const hub = Number.isFinite(tier);
-      const phase = hub ? phaseForTier(catalog, tier)?.name ?? 'Начало прохождения' : '';
-      const section = hub ? `${phase} · уровень HUB ${tier}` : tree ? `MAM · ${tree.name}` : source === 'hard-drive' ? 'Жёсткие диски · независимые или неизвестные условия' : 'Другие открытия';
-      return { ...route, source, tier: hub ? tier : undefined, section, rank: hub ? 0 : tree ? 1 : 2 };
-    }).sort((a, b) => a.rank - b.rank || (a.tier ?? 0) - (b.tier ?? 0) || a.section.localeCompare(b.section, 'ru') || a.order - b.order || a.root.name.localeCompare(b.root.name, 'ru'));
+      const phase = hub ? phaseForTier(catalog, tier) : undefined;
+      const section = hub ? msg('recipeProgress.hubSection', { phase: phase ? { ref: 'gamePhase', id: phase.id } : msg('recipeProgress.gameStart'), tier })
+        : tree ? msg('recipeProgress.mamSection', { tree: { ref: 'researchTree', id: tree.id } })
+        : msg(source === 'hard-drive' ? 'recipeProgress.hardDriveSection' : 'recipeProgress.otherSection');
+      const sectionKey = hub ? `hub:${tier}` : tree ? `mam:${tree.id}` : source === 'hard-drive' ? 'hard-drive' : 'other';
+      return { ...route, source, tier: hub ? tier : undefined, section, sectionKey, treeName: tree?.name ?? '', rank: hub ? 0 : tree ? 1 : 2 };
+    }).sort((a, b) => a.rank - b.rank || (a.tier ?? 0) - (b.tier ?? 0) || sameRankSections(a, b) || a.order - b.order || a.root.name.localeCompare(b.root.name, 'ru'));
     const first = candidates[0];
-    const step = first?.root.name ?? 'Источник открытия не сопоставлен';
-    const section = first?.section ?? 'Неизвестное место в прогрессе';
+    const step = first ? msg('recipeProgress.step', { unlock: { ref: 'schematic', id: first.root.id } }) : msg('recipeProgress.unknownStep');
+    const section = first?.section ?? msg('recipeProgress.unknownSection');
     return [recipe.id, { sources: unique(candidates.map(c => c.source)), treeIds: unique(candidates.flatMap(c => c.treeIds)),
-      unlockIds: unique(candidates.map(c => c.root.id)), section, step, groupKey: `${section}\u0000${first?.root.id ?? 'unknown'}`,
+      unlockIds: unique(candidates.map(c => c.root.id)), section, step, groupKey: `${first?.sectionKey ?? 'unknown'}\u0000${first?.root.id ?? 'unknown'}`,
       tier: first?.tier, rank: first?.rank ?? 3, order: first?.order ?? 0 }];
   }));
 }
-export function compareRecipeProgress(a: RecipeProgress, b: RecipeProgress): number {
-  return a.rank - b.rank || (a.tier ?? 0) - (b.tier ?? 0) || a.section.localeCompare(b.section, 'ru') || a.order - b.order || a.step.localeCompare(b.step, 'ru') || a.groupKey.localeCompare(b.groupKey);
+/**
+ * Within one rank the shown section differs only by the MAM tree name or, among other unlocks,
+ * by «Другие открытия» before «Жёсткие диски»; the first route stays the same in every language.
+ */
+function sameRankSections(a: { rank: number; treeName: string; sectionKey: string }, b: typeof a) {
+  if (a.rank === 1) return a.treeName.localeCompare(b.treeName, 'ru');
+  return a.rank === 2 ? Number(a.sectionKey === 'hard-drive') - Number(b.sectionKey === 'hard-drive') : 0;
+}
+/** `text` renders the section and step as shown: recipes are ordered by the visible text. */
+export function compareRecipeProgress(a: RecipeProgress, b: RecipeProgress, text: (message: Message) => string): number {
+  return a.rank - b.rank || (a.tier ?? 0) - (b.tier ?? 0) || text(a.section).localeCompare(text(b.section), 'ru') || a.order - b.order || text(a.step).localeCompare(text(b.step), 'ru') || a.groupKey.localeCompare(b.groupKey);
 }
 
 export function prepareRecipeSetup(catalog: Catalog, plan: Plan, ids: string[], operation: SetupOperation, alternatives: AlternativeMode) {
   const previousIds = plan.world?.unlockedMilestoneIds ?? plan.recipeProgress?.unlockIds ?? [];
   const selectable = new Set(catalog.unlocks?.filter(u => origin(u) === 'hub' || u.kind === 'mam').map(u => u.id));
-  if (ids.some(id => !selectable.has(id))) throw new Error('Выберите этапы HUB или исследования MAM из текущего каталога.');
+  if (ids.some(id => !selectable.has(id))) throw new DomainError('recipeProgress.invalidSelection');
   const unlockIds = unique([...(operation === 'add' ? previousIds.filter(id => selectable.has(id)) : []), ...ids]);
-  const base = createWorld(catalog, 'Прогресс', plan.world?.id ?? 'recipe-progress');
+  // Only the granted unlocks of this scratch world are read; its name is never shown or saved.
+  const base = createWorld(catalog, 'recipe-progress', plan.world?.id ?? 'recipe-progress');
   const granted = grantWorldUnlocks(catalog, base, unlockIds);
   const completed = new Set(granted.unlockedMilestoneIds);
   const diskSchemes = catalog.unlocks?.filter(u => origin(u) === 'hard-drive') ?? [];
@@ -118,7 +132,7 @@ export function prepareDiskSetup(catalog: Catalog, plan: Plan, ids: string[]): R
   return { ...setup, plan: next };
 }
 export function applyRecipeSetup(current: Plan, setup: RecipeSetup): Plan {
-  if (JSON.stringify(current) !== JSON.stringify(setup.before)) throw new Error('План изменился. Просмотр устарел; подготовьте его заново.');
+  if (JSON.stringify(current) !== JSON.stringify(setup.before)) throw new DomainError('recipeProgress.planChanged');
   return structuredClone(setup.plan);
 }
 
@@ -126,7 +140,7 @@ export function applyRecipeSetup(current: Plan, setup: RecipeSetup): Plan {
 export function prepareWorkspaceRecipeSetup(workspace: Workspace, current: Plan, setup: RecipeSetup, activeFactoryId: string | null) {
   const nextPlan = applyRecipeSetup(current, setup);
   const world = workspace.worlds.find(w => w.id === current.world?.id);
-  if (!world || JSON.stringify(snapshotWorld(world)) !== JSON.stringify(current.world)) throw new Error('Снимок мира устарел или мир отсутствует в этом аккаунте. Откройте актуальную фабрику в разделе миров.');
+  if (!world || JSON.stringify(snapshotWorld(world)) !== JSON.stringify(current.world)) throw new DomainError('recipeProgress.worldStale');
   const preview = previewWorldUpdate(workspace, { ...world, ...nextPlan.world });
   const next = applyWorldUpdate(workspace, preview);
   nextPlan.world = snapshotWorld(preview.after);

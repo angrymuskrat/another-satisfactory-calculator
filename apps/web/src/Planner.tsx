@@ -13,6 +13,7 @@ import { sourceCapacity } from '../../../packages/domain/sourceCapacity';
 import { mapResourceLimits, scarcityWeights } from '../../../packages/domain/mapResources';
 import { useT } from './i18n';
 import { gameName } from './i18n/gameNames';
+import { renderMessage } from './i18n/renderMessage';
 
 export interface PlanProps { catalog: Catalog; plan: Plan; setPlan: (plan: Plan) => void }
 export function Planner({ catalog, plan, setPlan }: PlanProps) {
@@ -47,5 +48,5 @@ export function Planner({ catalog, plan, setPlan }: PlanProps) {
 function SourcePreview({ catalog, plan, source }: { catalog: Catalog; plan: Plan; source: Source }) {
   const t = useT();
   const preview = sourceCapacity(catalog, plan, source);
-  return <p className="source-preview">{t.planner.available} <strong>{preview.limit === null ? t.planner.unlimited : format(preview.limit) + ' ' + unit(catalog.items.find(i => i.id === source.itemId))}</strong><br />{preview.explanation}</p>;
+  return <p className="source-preview">{t.planner.available} <strong>{preview.limit === null ? t.planner.unlimited : format(preview.limit) + ' ' + unit(catalog.items.find(i => i.id === source.itemId))}</strong><br />{renderMessage(preview.explanation, t)}</p>;
 }

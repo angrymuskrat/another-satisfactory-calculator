@@ -7,6 +7,7 @@ import type { Catalog } from '../packages/domain/types';
 import { createWorld, snapshotWorld } from '../packages/domain/worlds';
 import catalogJson from '../packages/game-data/catalog.json';
 import { largeOrder } from './largeOrderFixture';
+import { renderedAsync } from './renderError';
 
 const catalog = catalogJson as Catalog;
 const base = 'https://user:password@example.test/planner/?session=private#old';
@@ -64,12 +65,12 @@ it('отклоняет повреждённые данные, неизвестн
 it('проверяет версию каталога, его идентификаторы и совместимость цели на полученной ссылке', async () => {
   const plan = createDefaultPlan(catalog);
   const hash = new URL(await createOrderLink(plan, base, ru)).hash;
-  await expect(readOrderLink(hash, { ...catalog, version: 'other-build' }, ru)).rejects.toThrow(/версия каталога/i);
+  expect(await renderedAsync(readOrderLink(hash, { ...catalog, version: 'other-build' }, ru))).toMatch(/версия каталога/i);
   plan.targets[0].itemId = 'unknown-item';
-  await expect(readOrderLink(plainHash(plan), catalog, ru)).rejects.toThrow(/неизвестн/i);
+  expect(await renderedAsync(readOrderLink(plainHash(plan), catalog, ru))).toMatch(/неизвестн/i);
   plan.settings.objective = 'resources';
-  await expect(readOrderLink(plainHash(plan), catalog, ru)).rejects.toThrow(/прежнюю цель/i);
-  await expect(createOrderLink(plan, base, ru)).rejects.toThrow(/прежнюю цель/i);
+  expect(await renderedAsync(readOrderLink(plainHash(plan), catalog, ru))).toMatch(/прежнюю цель/i);
+  expect(await renderedAsync(createOrderLink(plan, base, ru))).toMatch(/прежнюю цель/i);
 });
 
 it('ограничивает размер фрагмента до декодирования и размер распаковываемого снимка', async () => {

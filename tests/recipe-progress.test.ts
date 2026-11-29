@@ -5,6 +5,7 @@ import { createDefaultPlan } from '../packages/domain/defaults';
 import { createWorld, snapshotWorld, createFactory, emptyWorkspace, parseWorkspace } from '../packages/domain/worlds';
 import { parsePlan } from '../packages/domain/validation';
 import { parseCatalogPlan } from '../packages/domain/worldPlanValidation';
+import { render, rendered } from './renderError';
 import { buildRecipeProgress, prepareRecipeSetup, prepareDiskSetup, applyRecipeSetup, prepareWorkspaceRecipeSetup } from '../packages/domain/recipeProgress';
 
 const catalog = catalogJson as Catalog;
@@ -74,7 +75,7 @@ describe('быстрая настройка рецептов', () => {
     const index = buildRecipeProgress(catalog);
     expect(index.get('alt-steel-screw')!.tier).toBeGreaterThan(index.get('screw')!.tier!);
     const fake = structuredClone(catalog); fake.recipes.push({ ...fake.recipes[0], id: 'unknown' });
-    expect(buildRecipeProgress(fake).get('unknown')!.section).toBe('Неизвестное место в прогрессе');
+    expect(render(buildRecipeProgress(fake).get('unknown')!.section)).toBe('Неизвестное место в прогрессе');
   });
   it('дочерние рецепты наследуют этап и источник, а режим всех дисков не сохраняет поздние при замене', () => {
     const index = buildRecipeProgress(catalog);
@@ -98,11 +99,11 @@ describe('быстрая настройка рецептов', () => {
     expect(update.plan.targets[0].rate).toBe(123);
     expect(update.plan.world!.revision).toBe(2);
     expect(parseWorkspace(JSON.parse(JSON.stringify(update.workspace)))).toEqual(update.workspace);
-    expect(() => prepareWorkspaceRecipeSetup(update.workspace, current, setup, 'a')).toThrow(/устарел|изменил/);
+    expect(rendered(() => prepareWorkspaceRecipeSetup(update.workspace, current, setup, 'a'))).toMatch(/устарел|изменил/);
   });
   it('устаревший просмотр не перезаписывает изменённый план', () => {
     const plan = createDefaultPlan(catalog), setup = prepareRecipeSetup(catalog, plan, hub(0), 'replace', 'none');
-    expect(() => applyRecipeSetup({ ...plan, name: 'Изменено' }, setup)).toThrow(/изменил|устарел/);
+    expect(rendered(() => applyRecipeSetup({ ...plan, name: 'Изменено' }, setup))).toMatch(/изменил|устарел/);
   });
   it('добавление только дисков не включает выключенные обычные рецепты и не меняет технологии', () => {
     const plan = createDefaultPlan(catalog); plan.settings.enabledRecipeIds = [];
@@ -115,7 +116,7 @@ describe('быстрая настройка рецептов', () => {
   });
   it('проверяет ссылки выбранного прогресса при загрузке каталога', () => {
     const plan = createDefaultPlan(catalog); plan.recipeProgress = { unlockIds: ['missing'] };
-    expect(() => parseCatalogPlan(plan, catalog)).toThrow(/неизвестные схемы/);
+    expect(rendered(() => parseCatalogPlan(plan, catalog))).toMatch(/неизвестные схемы/);
   });
   it('создание мира из настроенного плана сохраняет выбранный прогресс', () => {
     const plan = createDefaultPlan(catalog); plan.recipeProgress = { unlockIds: ['Research_Quartz_2_C'] };

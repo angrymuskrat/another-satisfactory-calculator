@@ -4,6 +4,7 @@ import { parsePlan } from '../packages/domain/validation';
 import { parseCatalogPlan } from '../apps/web/src/planStorage';
 import type { Catalog } from '../packages/domain/types';
 import catalogJson from '../packages/game-data/catalog.json';
+import { rendered } from './renderError';
 
 const catalog = catalogJson as Catalog;
 const withRouting = (beltRouting: unknown) => {
@@ -31,14 +32,14 @@ describe('настройки распределения конвейеров', (
   });
 
   it.each([0, 5, 1.5, '2', null, undefined, NaN, Infinity])('отклоняет глубину %s даже при выключенном учёте', maxDepth => {
-    expect(() => parsePlan(withRouting({ enabled: false, maxDepth }))).toThrow(/settings\.beltRouting/);
+    expect(rendered(() => parsePlan(withRouting({ enabled: false, maxDepth })))).toMatch(/settings\.beltRouting/);
   });
 
   it.each(['true', 1, null, undefined])('отклоняет enabled=%s без приведения типа', enabled => {
-    expect(() => parsePlan(withRouting({ enabled, maxDepth: 2 }))).toThrow(/settings\.beltRouting/);
+    expect(rendered(() => parsePlan(withRouting({ enabled, maxDepth: 2 })))).toMatch(/settings\.beltRouting/);
   });
 
   it.each([null, true, [], {}, { enabled: true, maxDepth: 2, extra: true }])('отклоняет неполный или нестрогий объект %j', routing => {
-    expect(() => parsePlan(withRouting(routing))).toThrow(/settings\.beltRouting/);
+    expect(rendered(() => parsePlan(withRouting(routing)))).toMatch(/settings\.beltRouting/);
   });
 });

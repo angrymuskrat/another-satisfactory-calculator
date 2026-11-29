@@ -8,11 +8,14 @@ import { residueCandidates } from '../packages/solver/residues';
 import { solve } from '../packages/solver/solve';
 import { validateResult } from '../packages/solver/validate';
 import { createHighs } from '../packages/solver/highs';
+import { renderMessage } from '../apps/web/src/i18n/renderMessage';
+import { ru } from '../apps/web/src/i18n/ru';
 
 const catalog = data as Catalog;
 let highs: Awaited<ReturnType<typeof createHighs>>;
 beforeAll(async () => { highs = await createHighs(); });
 const itemId = 'heavy-oil-residue';
+const conditionalReceiver = 'Условный получатель для проверки';
 function oil(mode: Plan['mode'] = 'target') {
   const plan = createDefaultPlan(catalog);
   plan.mode = mode;
@@ -23,7 +26,7 @@ function oil(mode: Plan['mode'] = 'target') {
   return plan;
 }
 function analyzeOil(plan: Plan, receiver = '') {
-  return analyze(catalog, plan, highs, { kind: 'residues', itemId, receiver, limit: 10 }).residues!;
+  return analyze(catalog, plan, highs, { kind: 'residues', itemId, receiver, conditionalReceiver, limit: 10 }).residues!;
 }
 
 it('переработка запрещает отгрузку лишней жидкости, сохраняет заказанную и отклоняет поддельный результат', () => {
@@ -35,7 +38,7 @@ it('переработка запрещает отгрузку лишней жи
   plan.settings.processFluidsOnSite = true;
   expect(parsePlan(plan).settings.processFluidsOnSite).toBe(true);
   expect(solve(catalog, plan, highs).status).toBe('infeasible');
-  expect(validateResult(catalog, plan, result).errors.join(' ')).toMatch(/получател/);
+  expect(validateResult(catalog, plan, result).errors.map(e => renderMessage(e, ru)).join(' ')).toMatch(/получател/);
   plan.targets.push({ itemId, rate: 10, scale: 1, weight: 1 });
   expect(solve(catalog, plan, highs).products[1].rate).toBeCloseTo(10);
   plan.targets.pop();
@@ -99,7 +102,7 @@ it('предлагает прямую утилизацию только для �
   const plan = oil();
   plan.targets[0].itemId = 'fuel';
   plan.settings.enabledRecipeIds = ['fuel'];
-  const request = { kind: 'residues' as const, itemId: 'polymer-resin', receiver: '', limit: 15 };
+  const request = { kind: 'residues' as const, itemId: 'polymer-resin', receiver: '', conditionalReceiver, limit: 15 };
   const compare = () => analyze(catalog, plan, highs, request).residues!;
   const route = compare().routes.find(r => r.id === 'sink')!;
   expect(route.result.surplus[0]).toEqual({ itemId: 'polymer-resin', rate: expect.closeTo(15) });

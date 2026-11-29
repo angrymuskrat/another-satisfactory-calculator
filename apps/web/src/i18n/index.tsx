@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { detectLocale, LOCALE_KEY, LOCALES, type LocaleId } from './locales';
+import { activeLocale, setActiveLocale } from './active';
 import { ru } from './ru';
 
 export type Messages = typeof ru;
@@ -12,10 +13,11 @@ interface LocaleValue {
   set(id: LocaleId): void;
 }
 
-const DEFAULT_ENTRY = LOCALES[0]!;
-let active: { id: LocaleId; tag: string } = { id: DEFAULT_ENTRY.id, tag: DEFAULT_ENTRY.tag };
+export { activeLocale };
 
-const LocaleContext = createContext<LocaleValue>({ ...active, set: () => {} });
+const DEFAULT_ENTRY = LOCALES[0]!;
+
+const LocaleContext = createContext<LocaleValue>({ ...activeLocale(), set: () => {} });
 
 function readStored(): string | null {
   try {
@@ -39,19 +41,15 @@ function initialLocale(): LocaleId {
   return LOCALES.find((l) => l.id === id)?.id ?? DEFAULT_ENTRY.id;
 }
 
-export function activeLocale(): { id: LocaleId; tag: string } {
-  return active;
-}
-
 export function messages(): Messages {
-  return PACKS[active.id];
+  return PACKS[activeLocale().id];
 }
 
 export function LocaleProvider({ children }: { children: ReactNode }) {
   const [id, setId] = useState<LocaleId>(initialLocale);
   const value = useMemo<LocaleValue>(() => {
     const entry = LOCALES.find((l) => l.id === id) ?? DEFAULT_ENTRY;
-    active = { id: entry.id, tag: entry.tag };
+    setActiveLocale({ id: entry.id, tag: entry.tag });
     return {
       id: entry.id,
       tag: entry.tag,

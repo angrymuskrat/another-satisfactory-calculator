@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { gameName, registerGameNames, type GameNames } from '../apps/web/src/i18n/gameNames';
+import { gameName, registerCatalogNames, registerGameNames, type GameNames } from '../apps/web/src/i18n/gameNames';
 
 const read = (path: string) => JSON.parse(readFileSync(`packages/game-data/${path}`, 'utf8'));
 const catalog = read('catalog.json');
@@ -114,6 +114,15 @@ describe('gameName', () => {
   it('служебные имена объекта не считаются названиями', () => {
     expect(gameName('item', 'constructor', 'Запасное')).toBe('Запасное');
     expect(gameName('item', 'toString', 'Запасное')).toBe('Запасное');
+  });
+
+  it('идентификатор вне словарей показывает название из каталога, а не сам идентификатор', () => {
+    registerCatalogNames({ items: [{ id: 'new-ore', name: 'Новая руда' }, { id: 'iron-plate', name: 'Имя из каталога' }] });
+    try {
+      expect(gameName('item', 'new-ore', 'new-ore')).toBe('Новая руда');
+      expect(gameName('item', 'iron-plate', 'iron-plate')).toBe(ru.item['iron-plate']);
+      expect(gameName('recipe', 'new-ore', 'запас')).toBe('запас');
+    } finally { registerCatalogNames({}); }
   });
 
   it('зарегистрированный словарь важнее английского', () => {

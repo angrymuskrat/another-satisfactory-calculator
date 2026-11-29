@@ -4,16 +4,9 @@ import { hasSolution } from '../../../packages/domain/types';
 import type { ProductionVariants, ProductionVariant } from '../../../packages/solver/variants';
 import { searchDuration } from '../../../packages/domain/searchDuration';
 import type { SolverMessage } from './solver.worker';
-import { useT, type Messages } from './i18n';
-function localize(message: SolverMessage, t: Messages): ProductionVariants {
-  const { labelKeys, resultKeys } = message;
-  if (!labelKeys && !resultKeys) return message.report;
-  return { ...message.report, variants: message.report.variants.map(variant => {
-    const labelKey = labelKeys?.[variant.id], resultKey = resultKeys?.[variant.id];
-    return { ...variant, label: labelKey ? t.solverWorker[labelKey] : variant.label,
-      result: resultKey ? { ...variant.result, message: t.solverWorker[resultKey] } : variant.result };
-  }) };
-}
+import { useT } from './i18n';
+import { renderMessage } from './i18n/renderMessage';
+import { errorText } from './i18n/errorText';
 export function useSolver(catalog: Catalog, plan: Plan, kind: 'variants' | 'order' = 'variants') {
   const t = useT();
   const [report, setReport] = useState<ProductionVariants | null>(null);
@@ -59,8 +52,8 @@ export function useSolver(catalog: Catalog, plan: Plan, kind: 'variants' | 'orde
         if (worker.current !== instance) return;
         if (event.data.requestId !== requestId) return;
         if (!live(currentInput.current)) { setError(t.useSolver.settingsChanged); setRunning(false); stop(); return; }
-        setReport(localize(event.data, t)); setPending(event.data.pending);
-        const failure = event.data.errorKey ? t.solverWorker[event.data.errorKey] : event.data.error;
+        setReport(event.data.report); setPending(event.data.pending);
+        const failure = event.data.error && renderMessage(event.data.error, t);
         if (failure) setError(failure);
         if (acceptedInput.current === null) setSolvedInput(fingerprint);
         if (event.data.done) { setRunning(false); stop(); }
@@ -71,7 +64,7 @@ export function useSolver(catalog: Catalog, plan: Plan, kind: 'variants' | 'orde
       };
       timer.current = setTimeout(() => { setError(t.useSolver.timedOut); setRunning(false); stop(); }, searchDuration(plan, previous) + 5000);
       instance.postMessage({ kind, catalog, plan, previous, requestId });
-    } catch (error) { setError(error instanceof Error ? error.message : t.useSolver.startFailed); setRunning(false); stop(); }
+    } catch (error) { setError(errorText(error, t, t.useSolver.startFailed)); setRunning(false); stop(); }
   }, [catalog, plan, kind, fingerprint, stop, report, selected, solvedInput, t]);
   const cancel = useCallback(() => { stop(); setRunning(false); setError(t.useSolver.cancelled); }, [stop, t]);
   const stale = report !== null && fingerprint !== solvedInput;

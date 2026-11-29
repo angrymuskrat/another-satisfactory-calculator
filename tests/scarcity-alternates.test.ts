@@ -9,6 +9,8 @@ import { parsePlan } from '../packages/domain/validation';
 import { mapResourceLimits, scarcityWeights, UNLIMITED_WEIGHT } from '../packages/domain/mapResources';
 import gameCatalog from '../packages/game-data/catalog.json';
 import type { Catalog, Plan } from '../packages/domain/types';
+import { renderMessage } from '../apps/web/src/i18n/renderMessage';
+import { ru } from '../apps/web/src/i18n/ru';
 
 const catalog = gameCatalog as Catalog;
 let highs: Awaited<ReturnType<typeof createHighs>>;
@@ -68,11 +70,11 @@ describe('вариант «Экономия редкого сырья»', () => 
   it('меняет рецепт на обычное сырьё, сохраняя заказ и баланс', () => {
     const { fixture, plan } = rareFixture();
     const compact = solve(fixture, plan, highs);
-    expect(compact.status, compact.message).toBe('approximate');
+    expect(compact.status, renderMessage(compact.message, ru)).toBe('approximate');
     expect(compact.steps.map(s => s.recipeId)).toEqual(['fast-rare']);
     const report = solveVariants(fixture, plan, highs);
     const resources = report.variants.find(v => v.id === 'resources')!;
-    expect(resources.result.status, resources.result.message).toBe('approximate');
+    expect(resources.result.status, renderMessage(resources.result.message, ru)).toBe('approximate');
     expect(resources.plan.settings.resourcesFirst).toBe(true);
     expect(resources.result.products[0].rate).toBeCloseTo(30, 6);
     expect(resources.result.steps.map(s => s.recipeId)).toEqual(['slow-common']);

@@ -4,10 +4,9 @@ import type { ConstructionGroup } from '../../../packages/domain/construction';
 import type { Catalog, Item, Plan } from '../../../packages/domain/types';
 
 export function quickOrderPlan(catalog: Catalog, product: Item, rate: number): Plan {
-  const defaults = createDefaultPlan(catalog);
+  const defaults = createDefaultPlan(catalog, product.name);
   return {
     ...defaults,
-    name: product.name,
     mode: 'target',
     targets: [{ itemId: product.id, rate, weight: 1, scale: 1 }],
     sources: [],

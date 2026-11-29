@@ -2,14 +2,15 @@ import { describe, expect, it } from 'vitest';
 import type { Catalog } from '../packages/domain/types';
 import type { SchematicModel, SchematicNode } from '../packages/domain/schematic';
 import { findNodes } from '../apps/web/src/schematicSearch';
+import { plainText } from '../packages/domain/messages';
 import gameCatalog from '../packages/game-data/catalog.json';
 
 const catalog = gameCatalog as Catalog;
 const flow = (itemId: string) => ({ itemId, rate: 10 });
 function node(id: string, buildingId: string, label: string, recipeId: string, configuration: string, inputs: string[], outputs: string[]) {
-  return { id, kind: 'building', label, buildingId, count: 1, existing: 0, clock: 100, averagePower: 1, peakPower: 1, stage: 1,
+  return { id, kind: 'building', label: plainText(label), buildingId, count: 1, existing: 0, clock: 100, averagePower: 1, peakPower: 1, stage: 1,
     inputs: inputs.map(flow), outputs: outputs.map(flow),
-    configurations: [{ id: recipeId, kind: 'production', buildingId, name: configuration, recipeId }] } as unknown as SchematicNode;
+    configurations: [{ id: recipeId, kind: 'production', buildingId, name: plainText(configuration), recipeId }] } as unknown as SchematicNode;
 }
 const graph = { nodes: [
   node('steel', 'foundry', 'Литейная', 'steel-ingot', 'Сталь основная', ['iron-ore', 'coal'], ['steel-ingot']),

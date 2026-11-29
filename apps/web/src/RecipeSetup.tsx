@@ -7,6 +7,7 @@ import { downloadJson } from './controls';
 import type { useWorldWorkspace } from './useWorldWorkspace';
 import { HubBoard, MamBoard, type HubPhase } from './ProgressBoard';
 import { useT } from './i18n';
+import { errorText } from './i18n/errorText';
 import { gameName, nameCollator } from './i18n/gameNames';
 
 export interface RecipeSetupProps {
@@ -53,7 +54,7 @@ export function RecipeSetup({ catalog, plan, setPlan, store, activeFactoryId }: 
       const next = build();
       if (world) prepareWorkspaceRecipeSetup(store.workspace, plan, next, activeFactoryId);
       previewWorkspace.current = workspaceSignature; setPreview(next);
-    } catch (e) { setError(e instanceof Error ? e.message : t.recipeSetup.prepareFailed); }
+    } catch (e) { setError(errorText(e, t, t.recipeSetup.prepareFailed)); }
   };
   const prepare = (operation: SetupOperation, button: HTMLButtonElement, disksOnly = false) =>
     preparePreview(() => disksOnly ? prepareDiskSetup(catalog, plan, ids) : prepareRecipeSetup(catalog, plan, ids, operation, alternatives), button);
@@ -69,7 +70,7 @@ export function RecipeSetup({ catalog, plan, setPlan, store, activeFactoryId }: 
     try {
       if (file.size > 2_000_000) throw new Error(t.app.importTooLarge);
       value = JSON.parse(await file.text());
-    } catch (e) { setMessage(''); setError(e instanceof SyntaxError ? t.recipeSetup.notJson : e instanceof Error ? e.message : t.recipeSetup.readFailed); return; }
+    } catch (e) { setMessage(''); setError(e instanceof SyntaxError ? t.recipeSetup.notJson : errorText(e, t, t.recipeSetup.readFailed)); return; }
     preparePreview(() => prepareRecipeSettingsImport(catalog, plan, parseRecipeSettings(value, catalog)), importButton.current);
   };
   const stale = !!preview && (JSON.stringify(plan) !== JSON.stringify(preview.before) || previewWorkspace.current !== workspaceSignature);
@@ -88,7 +89,7 @@ export function RecipeSetup({ catalog, plan, setPlan, store, activeFactoryId }: 
         : current.world?.id === next.world?.id && next.world ? { ...current, world: next.world } : current);
       setPreview(null); setMessage(preview.importedFrom ? (world ? t.recipeSetup.importedSavedInWorld : t.recipeSetup.importedApplied) : world ? t.recipeSetup.savedInWorld : t.recipeSetup.applied);
       trigger.current?.focus();
-    } catch (e) { setError(e instanceof Error ? e.message : t.recipeSetup.applyFailed); }
+    } catch (e) { setError(errorText(e, t, t.recipeSetup.applyFailed)); }
     finally { inFlight.current = false; setSaving(false); }
   };
   const recipeName = (id: string) => { const found = catalog.recipes.find(r => r.id === id); return found ? gameName('recipe', found.id, found.name) : id; };

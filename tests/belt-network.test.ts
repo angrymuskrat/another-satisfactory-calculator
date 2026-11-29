@@ -3,12 +3,15 @@ import { createHighs } from '../packages/solver/highs';
 import { Model } from '../packages/solver/model';
 import { addBeltNetwork, validateBeltNetwork } from '../packages/solver/beltNetwork';
 import { DistributionSearch } from '../packages/domain/beltRouting';
+import { renderMessage } from '../apps/web/src/i18n/renderMessage';
+import { ru } from '../apps/web/src/i18n/ru';
+import { DomainError, messageOf, plainText } from '../packages/domain/messages';
 
 let highs: Awaited<ReturnType<typeof createHighs>>;
 beforeAll(async () => { highs = await createHighs(); });
 it('does not accept disappearing positive endpoints or unequal microscopic splits', () => {
   expect(validateBeltNetwork({ itemId: 'ore', nodes: [{ id: 's', kind: 'supply' }], edges: [] }, [{ id: 's', direction: 'supply', rate: 1e-12 }], 1, 120).length).toBeGreaterThan(0);
-  expect(validateBeltNetwork({ itemId: 'ore', nodes: [{ id: 's', kind: 'supply' }, { id: 'split', kind: 'split' }, { id: 'a', kind: 'demand' }, { id: 'b', kind: 'demand' }], edges: [{ from: 's', to: 'split', rate: 1e-8 }, { from: 'split', to: 'a', rate: 9e-9 }, { from: 'split', to: 'b', rate: 1e-9 }] }, [{ id: 's', direction: 'supply', rate: 1e-8 }, { id: 'a', direction: 'demand', rate: 9e-9 }, { id: 'b', direction: 'demand', rate: 1e-9 }], 1, 120)).toContain('Разделитель не делит поток поровну.');
+  expect(validateBeltNetwork({ itemId: 'ore', nodes: [{ id: 's', kind: 'supply' }, { id: 'split', kind: 'split' }, { id: 'a', kind: 'demand' }, { id: 'b', kind: 'demand' }], edges: [{ from: 's', to: 'split', rate: 1e-8 }, { from: 'split', to: 'a', rate: 9e-9 }, { from: 'split', to: 'b', rate: 1e-9 }] }, [{ id: 's', direction: 'supply', rate: 1e-8 }, { id: 'a', direction: 'demand', rate: 9e-9 }, { id: 'b', direction: 'demand', rate: 1e-9 }], 1, 120).map(m => renderMessage(m, ru))).toContain('Разделитель не делит поток поровну.');
 });
 function network(depth: 1 | 2 | 3 | 4, supply: number[], demand: number[], capacity = 120) {
   const model = new Model();
@@ -82,10 +85,15 @@ it('checks the deadline before allocating device slots', () => {
   const model = new Model();
   const variable = model.variable(120);
   const initialVariables = model.variables.size;
-  expect(() => addBeltNetwork(model, 'ore', [
-    { id: 's', direction: 'supply', expression: new Map([[variable, 1]]) },
-    { id: 't', direction: 'demand', expression: new Map([[variable, 1]]) },
-  ], 4, 120, -Infinity)).toThrow(/срок/);
+  let thrown: unknown;
+  try {
+    addBeltNetwork(model, 'ore', [
+      { id: 's', direction: 'supply', expression: new Map([[variable, 1]]) },
+      { id: 't', direction: 'demand', expression: new Map([[variable, 1]]) },
+    ], 4, 120, -Infinity);
+  } catch (error) { thrown = error; }
+  expect(thrown).toBeInstanceOf(DomainError);
+  expect(renderMessage(messageOf(thrown, plainText('')), ru)).toMatch(/срок/);
   // Initial model plus two endpoint flow/activation pairs; no device slots.
   expect(model.variables.size).toBe(initialVariables + 4);
 });

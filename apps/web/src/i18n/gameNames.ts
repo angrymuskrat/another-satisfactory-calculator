@@ -13,6 +13,17 @@ export function registerGameNames(locale: string, names: GameNames): void {
   dictionaries.set(locale, names);
 }
 
+type Named = { id: string; name: string };
+const catalogNames = new Map<GameKind, Map<string, string>>();
+
+/** Last resort after the dictionaries: an id newer than them still shows its catalog name, not the bare id. */
+export function registerCatalogNames(catalog: Partial<Record<'items' | 'recipes' | 'buildings' | 'miners' | 'belts' | 'pipes' | 'unlocks' | 'researchTrees' | 'gamePhases', Named[]>> & { researchNames?: Record<string, string> }): void {
+  const schematics = [...Object.entries(catalog.researchNames ?? {}).map(([id, name]) => ({ id, name })), ...(catalog.unlocks ?? [])];
+  const kinds: [GameKind, Named[] | undefined][] = [['item', catalog.items], ['recipe', catalog.recipes], ['building', catalog.buildings], ['miner', catalog.miners], ['belt', catalog.belts], ['pipe', catalog.pipes],
+    ['schematic', schematics], ['researchTree', catalog.researchTrees], ['gamePhase', catalog.gamePhases]];
+  for (const [kind, entries] of kinds) catalogNames.set(kind, new Map((entries ?? []).map(entry => [entry.id, entry.name])));
+}
+
 registerGameNames('ru', ru as GameNames);
 registerGameNames(FALLBACK_LOCALE, en as GameNames);
 
@@ -24,7 +35,7 @@ function lookup(locale: string, kind: GameKind, id: string): string | undefined 
 }
 
 export function gameName(kind: GameKind, id: string, fallback: string, locale: string = activeLocale().id): string {
-  return lookup(locale, kind, id) ?? lookup(FALLBACK_LOCALE, kind, id) ?? fallback;
+  return lookup(locale, kind, id) ?? lookup(FALLBACK_LOCALE, kind, id) ?? catalogNames.get(kind)?.get(id) ?? fallback;
 }
 
 export function searchNames(kind: GameKind, id: string, fallback: string): string {

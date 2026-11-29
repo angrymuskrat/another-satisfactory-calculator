@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 import { DistributionSearch, validateDistribution } from '../../../packages/domain/beltRouting';
 import type { Distribution } from '../../../packages/domain/beltRouting';
+import { messageOf, plainText, type Message } from '../../../packages/domain/messages';
 
 export type CatalogErrorKey = 'searchNotStarted' | 'unverifiedDistribution' | 'searchFailed';
 
@@ -8,7 +9,7 @@ export interface CatalogResponse {
   results: Distribution[];
   complete: boolean;
   visited: number;
-  error?: string;
+  error?: Message;
   errorKey?: CatalogErrorKey;
 }
 
@@ -31,7 +32,7 @@ self.onmessage = (event: MessageEvent<{ maxDepth?: 1 | 2 | 3 | 4 }>) => {
     }
     self.postMessage(batch satisfies CatalogResponse);
   } catch (error) {
-    const failure = error instanceof CatalogError ? { errorKey: error.key } : error instanceof Error ? { error: error.message } : { errorKey: 'searchFailed' as const };
+    const failure = error instanceof CatalogError ? { errorKey: error.key } : error instanceof Error ? { error: messageOf(error, plainText(error.message)) } : { errorKey: 'searchFailed' as const };
     self.postMessage({ results: [], complete: false, visited: 0, ...failure } satisfies CatalogResponse);
   }
 };

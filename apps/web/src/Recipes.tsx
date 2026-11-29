@@ -9,6 +9,8 @@ import { AnalysisFeedback } from './AnalysisPanel';
 import { useAnalysis } from './useAnalysis';
 import { useT } from './i18n';
 import { gameName, nameCollator } from './i18n/gameNames';
+import { renderMessage } from './i18n/renderMessage';
+import type { Message } from '../../../packages/domain/messages';
 
 export function Recipes({ catalog, plan, setPlan, store, activeFactoryId }: RecipeSetupProps) {
   const t = useT();
@@ -38,13 +40,14 @@ export function Recipes({ catalog, plan, setPlan, store, activeFactoryId }: Reci
   const groups = useMemo(() => {
     if (sort === 'category') return groupRecipes(filtered);
     const collator = nameCollator();
-    const sorted = [...filtered].sort((a, b) => (sort === 'progress' ? compareRecipeProgress(progress.get(a.id)!, progress.get(b.id)!) : 0) || collator.compare(gameName('recipe', a.id, a.name), gameName('recipe', b.id, b.name)) || a.id.localeCompare(b.id));
+    const text = (message: Message) => renderMessage(message, t);
+    const sorted = [...filtered].sort((a, b) => (sort === 'progress' ? compareRecipeProgress(progress.get(a.id)!, progress.get(b.id)!, text) : 0) || collator.compare(gameName('recipe', a.id, a.name), gameName('recipe', b.id, b.name)) || a.id.localeCompare(b.id));
     const sections = new Map<string, { category: string; products: { itemId: string; recipes: Recipe[] }[] }>();
     for (const recipe of sorted) {
       const p = progress.get(recipe.id)!;
       const key = sort === 'name' ? 'name' : p.groupKey;
       let group = sections.get(key);
-      if (!group) { group = { category: sort === 'name' ? t.recipes.byNameGroup : `${p.section} · ${p.step}`, products: [{ itemId: key, recipes: [] }] }; sections.set(key, group); }
+      if (!group) { group = { category: sort === 'name' ? t.recipes.byNameGroup : `${text(p.section)} · ${text(p.step)}`, products: [{ itemId: key, recipes: [] }] }; sections.set(key, group); }
       group.products[0].recipes.push(recipe);
     }
     return [...sections.values()];
@@ -128,7 +131,7 @@ function ManufacturingRecipeCard({ catalog, plan, recipe, mode, clock, toggle, c
     </div>
     <details className="recipe-more"><summary>{t.recipes.moreAndCompare}</summary>
       <div className="recipe-tags"><span>{gameName('category', recipe.category, recipe.category)}</span>{plan.world && <span>{a.opened ? t.recipes.openedInWorld : t.recipes.tagClosed}</span>}<span>{a.enabled ? t.recipes.enabledInPlan : t.recipes.disabledInPlan}</span></div>
-      {showProgress && <p className="hint">{progress.section} · {progress.step}</p>}
+      {showProgress && <p className="hint">{renderMessage(progress.section, t)} · {renderMessage(progress.step, t)}</p>}
       {progress.unlockIds.length > 1 && <details><summary>{t.recipes.allUnlockPaths}</summary><ul>{progress.unlockIds.map(id => { const unlock = catalog.unlocks?.find(u => u.id === id); return <li key={id}>{unlock ? gameName('schematic', unlock.id, unlock.name) : id}</li>; })}</ul></details>}
       {a.reasons.length > 0 && <ul className="muted">{a.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>}
       {recipe.outputs.length > 1 && <label>{t.recipes.normalizeBy}<select aria-label={t.recipes.normalizeLabel(gameName('recipe', recipe.id, recipe.name))} value={outputId} onChange={e => setOutputId(e.target.value)}>{recipe.outputs.map(o => <option key={o.itemId} value={o.itemId}>{itemName(o.itemId) ?? o.itemId}</option>)}</select></label>}

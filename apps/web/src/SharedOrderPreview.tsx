@@ -8,6 +8,7 @@ import { OrderCalculation } from './QuickOrder';
 import { format, unit } from './controls';
 import { gameName } from './i18n/gameNames';
 import { useT } from './i18n';
+import { errorText } from './i18n/errorText';
 import { readOrderLink } from './orderLink';
 import './sharedOrderPreview.css';
 
@@ -27,7 +28,7 @@ export function SharedOrderPreview({ catalog, hash, onAdvanced, onClose }: Props
     readOrderLink(hash, catalog, t).then(next => {
       if (current) setPlan(next);
     }, cause => {
-      if (current) setError(cause instanceof Error ? cause.message : t.sharedOrderPreview.openFailed);
+      if (current) setError(errorText(cause, t, t.sharedOrderPreview.openFailed));
     });
     return () => { current = false; };
   }, [hash, catalog, t]);

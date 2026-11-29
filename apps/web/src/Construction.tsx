@@ -5,6 +5,7 @@ import { orderDependencies } from '../../../packages/domain/dependencies';
 import { format, ItemIcon, unit } from './controls';
 import { useT } from './i18n';
 import { gameName } from './i18n/gameNames';
+import { renderMessage } from './i18n/renderMessage';
 import mechanics from '../../../packages/game-data/p2-mechanics.json' with { type: 'json' };
 import { Schematic } from './Schematic';
 import type { SchematicDestinations, SchematicMode } from '../../../packages/domain/schematic';
@@ -38,17 +39,18 @@ export function Construction({ catalog, model, destinations, scope = defaultScop
   const renderGroup = (group: ConstructionGroup, index: string) => {
     const parts = [{ id: group.id, first: 0, count: group.count }];
     const done = builtCount(saved.ranges, parts);
+    const groupName = renderMessage(group.name, t);
     const machine = group.kind === 'extraction' ? catalog.miners.find(b => b.id === group.buildingId) : catalog.buildings.find(b => b.id === group.buildingId);
     return <details className="production-step" key={group.id} open>
-      <summary><span className="step-title"><span className="step-number">{index}</span><ItemIcon item={item(group.averageOutputs[0]?.itemId ?? group.averageInputs[0]?.itemId ?? '')} size={32} /><span><strong>{group.name}</strong><small>{machine ? gameName(group.kind === 'extraction' ? 'miner' : 'building', machine.id, machine.name) : undefined}</small></span></span><span>{group.count}</span><span>{format(group.averagePower)}</span></summary>
+      <summary><span className="step-title"><span className="step-number">{index}</span><ItemIcon item={item(group.averageOutputs[0]?.itemId ?? group.averageInputs[0]?.itemId ?? '')} size={32} /><span><strong>{groupName}</strong><small>{machine ? gameName(group.kind === 'extraction' ? 'miner' : 'building', machine.id, machine.name) : undefined}</small></span></span><span>{group.count}</span><span>{format(group.averagePower)}</span></summary>
       <div className="step-details">{group.generatedPower !== undefined && <p>{t.construction.generatedPower(format(group.generatedPower))}</p>}
-        <div className="full-width"><p>{t.construction.machinesAndClock(<CopyNumber value={group.count} label={t.construction.machineCountLabel(group.name)} />, <CopyNumber value={group.clock} label={t.construction.clockLabel(group.name)} suffix="%" />)}</p>
-          <p>{t.construction.existingLine(group.existing ?? 0, group.count - (group.existing ?? 0), group.somersloops ?? 0)}</p><p>{t.construction.dutyLine(<CopyNumber value={group.activeDuty * 100} label={t.construction.dutyLabel(group.name)} suffix="%" />)}</p>
+        <div className="full-width"><p>{t.construction.machinesAndClock(<CopyNumber value={group.count} label={t.construction.machineCountLabel(groupName)} />, <CopyNumber value={group.clock} label={t.construction.clockLabel(groupName)} suffix="%" />)}</p>
+          <p>{t.construction.existingLine(group.existing ?? 0, group.count - (group.existing ?? 0), group.somersloops ?? 0)}</p><p>{t.construction.dutyLine(<CopyNumber value={group.activeDuty * 100} label={t.construction.dutyLabel(groupName)} suffix="%" />)}</p>
           {group.kind === 'sink' && <p className="hint">{t.construction.sinkHint}</p>}
-          <label><input type="checkbox" aria-label={t.construction.builtLabel(group.name)} checked={done === group.count} ref={el => { if (el) el.indeterminate = done > 0 && done < group.count; }} onChange={e => mark(parts, e.target.checked ? group.count : 0)} /> {t.construction.builtLine(group.name, done, group.count)}</label>
+          <label><input type="checkbox" aria-label={t.construction.builtLabel(groupName)} checked={done === group.count} ref={el => { if (el) el.indeterminate = done > 0 && done < group.count; }} onChange={e => mark(parts, e.target.checked ? group.count : 0)} /> {t.construction.builtLine(groupName, done, group.count)}</label>
         </div>
-        {([['inputs', group.activeInputs, group.averageInputs], ['outputs', group.activeOutputs, group.averageOutputs]] as const).map(([direction, active, average]) => { const title = direction === 'inputs' ? t.construction.input : t.construction.output; return <div key={direction}><h4>{title}</h4>{!active.length && <p className="hint">{group.kind === 'sink' && direction === 'outputs' ? t.construction.sinkNoOutputs : t.construction.noFlows}</p>}{active.map((flow, index) => <div key={flow.itemId}><strong>{name(flow.itemId)}</strong><p>{t.construction.oneMachine(<CopyNumber value={flow.rate} label={t.construction.oneMachineLabel(group.name, title, name(flow.itemId))} suffix={unit(item(flow.itemId))} />)}</p><p>{t.construction.groupAverage(<CopyNumber value={average[index].rate} label={t.construction.groupAverageLabel(group.name, title, name(flow.itemId))} suffix={unit(item(flow.itemId))} />)}</p></div>)}</div>; })}
-        <div className="full-width"><p>{t.construction.activePower(<CopyNumber value={group.activePower} label={t.construction.activePowerLabel(group.name)} suffix={t.construction.megawatt} />)}</p><p>{t.construction.averageAndPeak(<CopyNumber value={group.averagePower} label={t.construction.averagePowerLabel(group.name)} suffix={t.construction.megawatt} />, <CopyNumber value={group.peakPower} label={t.construction.peakPowerLabel(group.name)} suffix={t.construction.megawatt} />)}</p>{group.powerEstimated && <p className="hint">{t.construction.powerEstimated}</p>}</div>
+        {([['inputs', group.activeInputs, group.averageInputs], ['outputs', group.activeOutputs, group.averageOutputs]] as const).map(([direction, active, average]) => { const title = direction === 'inputs' ? t.construction.input : t.construction.output; return <div key={direction}><h4>{title}</h4>{!active.length && <p className="hint">{group.kind === 'sink' && direction === 'outputs' ? t.construction.sinkNoOutputs : t.construction.noFlows}</p>}{active.map((flow, index) => <div key={flow.itemId}><strong>{name(flow.itemId)}</strong><p>{t.construction.oneMachine(<CopyNumber value={flow.rate} label={t.construction.oneMachineLabel(groupName, title, name(flow.itemId))} suffix={unit(item(flow.itemId))} />)}</p><p>{t.construction.groupAverage(<CopyNumber value={average[index].rate} label={t.construction.groupAverageLabel(groupName, title, name(flow.itemId))} suffix={unit(item(flow.itemId))} />)}</p></div>)}</div>; })}
+        <div className="full-width"><p>{t.construction.activePower(<CopyNumber value={group.activePower} label={t.construction.activePowerLabel(groupName)} suffix={t.construction.megawatt} />)}</p><p>{t.construction.averageAndPeak(<CopyNumber value={group.averagePower} label={t.construction.averagePowerLabel(groupName)} suffix={t.construction.megawatt} />, <CopyNumber value={group.peakPower} label={t.construction.peakPowerLabel(groupName)} suffix={t.construction.megawatt} />)}</p>{group.powerEstimated && <p className="hint">{t.construction.powerEstimated}</p>}</div>
       </div>
     </details>;
   };
@@ -72,7 +74,7 @@ export function Construction({ catalog, model, destinations, scope = defaultScop
         const added = model.addedMaterials.items.find(a => a.itemId === i.itemId)?.amount ?? 0;
         return <tr key={i.itemId}><th scope="row">{itemName}</th><td><CopyNumber value={added} label={t.construction.newMaterialLabel(itemName)} suffix={suffix} /></td><td><CopyNumber value={i.amount} label={t.construction.materialLabel(itemName)} suffix={suffix} /></td></tr>;
       })}</tbody></table></div>
-      {model.materials.complete ? <p className="hint">{t.construction.allCounted}</p> : <p className="hint">{t.construction.incompleteList}</p>}{model.materials.unknown.map(b => <p key={b.buildingId}>{t.construction.unknownCost(b.name, b.count)}</p>)}<p className="hint">{t.construction.notIncluded}</p></section>
+      {model.materials.complete ? <p className="hint">{t.construction.allCounted}</p> : <p className="hint">{t.construction.incompleteList}</p>}{model.materials.unknown.map(b => <p key={b.buildingId}>{t.construction.unknownCost(renderMessage(b.name, t), b.count)}</p>)}<p className="hint">{t.construction.notIncluded}</p></section>
     </>}
   </div>;
 }
