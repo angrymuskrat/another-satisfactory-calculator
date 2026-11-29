@@ -7,6 +7,7 @@ import { applyBatch } from '../domain/batch';
 import { productionConfigurations } from '../domain/production';
 import { sourceCapacity } from '../domain/sourceCapacity';
 import { Model, add, type Expression } from './model';
+import { msg } from '../domain/messages';
 
 /** Necessary material conditions. Free disposal and fractional, unbounded production
  * deliberately relax the factory: a positive individual lower bound is a real shortage,
@@ -71,10 +72,10 @@ export function attachSupplyDiagnosis(catalog: Catalog, plan: Plan, highs: Await
   if (!plan.batch && plan.mode !== 'target') return;
   const required = gaps.filter(g => (g.minimumExtra ?? 0) > 1e-7);
   const message = required.length
-    ? 'Для заданного выпуска недостаточно сырья: ' + required.map(g => catalog.items.find(i => i.id === g.itemId)?.name ?? g.itemId).join(', ') + '.'
-    : 'Для заданного выпуска требуется дополнительное снабжение. Возможный набор источников показан выше.';
+    ? msg('diagnoseSupply.missingRaw', { items: msg('diagnoseSupply.itemList', Object.fromEntries(required.map((g, i) => [i, { ref: 'item' as const, id: g.itemId }]))) })
+    : msg('diagnoseSupply.extraSupply');
   for (const result of [...report.variants.map(v => v.result), ...report.pareto?.failures ?? []]) {
-    if (result.status === 'infeasible' || result.status === 'timeout' || result.message.startsWith('В консервативной модели')) {
+    if (result.status === 'infeasible' || result.status === 'timeout' || result.message.code === 'solve.autoClockInfeasible') {
       result.status = 'infeasible';
       result.message = message;
     }

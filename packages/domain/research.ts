@@ -1,4 +1,5 @@
 import type { Catalog } from './types';
+import { msg, plainText, type Message, type MessageCode, type MessageParam } from './messages';
 
 export const researchName = (catalog: Catalog, id: string) => catalog.researchNames?.[id]
   ?? catalog.unlocks?.find(u => u.id === id)?.name
@@ -15,31 +16,37 @@ function researchRecord(catalog: Catalog, id: string) {
   const grants = catalog.unlocks?.filter(u => u.schematicIds?.includes(id)).map(u => u.id) ?? [];
   return { tree, node, unlock, grants, groups: node?.prerequisiteGroups ?? unlock?.prerequisiteGroups ?? [] };
 }
-export function researchDescription(catalog: Catalog, id: string, completed: readonly string[]): string[] {
+const list = (code: MessageCode, values: MessageParam[]) => msg(code, Object.fromEntries(values.map((value, i) => [i, value])));
+const alternatives = (ids: (string | null)[], unknown: MessageCode) =>
+  list('research.alternatives', ids.map(id => id === null ? msg(unknown) : { ref: 'schematic' as const, id }));
+const stateCodes = { satisfied: 'research.stateSatisfied', pending: 'research.statePending', unknown: 'research.stateUnknown' } as const;
+
+/** Lines describing a research or a scheme; `code` tells the lines apart, catalog conditions keep their own text. */
+export function researchDescription(catalog: Catalog, id: string, completed: readonly string[]): Message[] {
   const { tree, node, unlock, grants, groups } = researchRecord(catalog, id);
-  const names = (ids: (string | null)[]) => ids.map(ref => ref === null ? 'неизвестная связь в данных игры' : researchName(catalog, ref)).join(' ИЛИ ');
-  const state = (ids: (string | null)[]) => ({ satisfied: 'отмечено выполнение условия', pending: 'не отмечено', unknown: 'есть неизвестная связь' })[prerequisiteState(ids, completed)];
-  const lines: string[] = [];
-  if (tree) lines.push(`Ветка MAM: ${tree.name}${tree.seasonal ? ' (сезонная, исключена из расчётного каталога)' : ''}.`);
-  if (node?.parents.length) lines.push(`Родители — достаточно любого: ${names(node.parents)}; ${state(node.parents)}.`);
-  if (node?.unhiddenBy.length) lines.push(`Показ узла после любого: ${names(node.unhiddenBy)}; ${state(node.unhiddenBy)}.`);
-  groups.forEach((group, i) => lines.push(`Условие схемы ${i + 1} (обязательно каждое условие): ${names(group)}; ${state(group)}.`));
-  if (grants.length) lines.push(`Схему открывает: ${names(grants)}.`);
+  const names = (ids: (string | null)[]) => alternatives(ids, 'research.unknownLink');
+  const state = (ids: (string | null)[]) => msg(stateCodes[prerequisiteState(ids, completed)]);
+  const lines: Message[] = [];
+  if (tree) lines.push(msg(tree.seasonal ? 'research.mamBranchSeasonal' : 'research.mamBranch', { tree: { ref: 'researchTree', id: tree.id } }));
+  if (node?.parents.length) lines.push(msg('research.parents', { names: names(node.parents), state: state(node.parents) }));
+  if (node?.unhiddenBy.length) lines.push(msg('research.unhiddenBy', { names: names(node.unhiddenBy), state: state(node.unhiddenBy) }));
+  groups.forEach((group, i) => lines.push(msg('research.schemeCondition', { number: i + 1, names: names(group), state: state(group) })));
+  if (grants.length) lines.push(msg('research.grantedBy', { names: names(grants) }));
   if (unlock?.kind === 'hub' && unlock.tier !== undefined) {
     const phase = phaseForTier(catalog, unlock.tier);
-    if (phase) lines.push(`Уровень HUB ${unlock.tier}: фаза проекта «${phase.name}» (верхний уровень фазы ${phase.lastTier}). Достижение фазы не отслеживается.`);
+    if (phase) lines.push(msg('research.hubPhase', { tier: unlock.tier, phase: { ref: 'gamePhase', id: phase.id }, lastTier: phase.lastTier }));
   }
-  if (node?.unresolvedCoordinates.length) lines.push(`Не найдены узлы по координатам ${node.unresolvedCoordinates.map(c => c.join(',')).join('; ')}. Они не считаются выполненными.`);
-  lines.push(...(node?.conditions ?? []));
-  if (!node && unlock && unlock.prerequisiteGroups === undefined) lines.push('Другие условия схемы не спроецированы; отсутствие списка не означает отсутствие требований.');
-  lines.push(...(tree?.conditions ?? []));
-  lines.push('Список связей не подтверждает доступность: внешние события и выполнение исследований отмечаются пользователем.');
+  if (node?.unresolvedCoordinates.length) lines.push(msg('research.unresolvedCoordinates', { coordinates: list('research.coordinates', node.unresolvedCoordinates.map(c => list('research.coordinate', c))) }));
+  lines.push(...(node?.conditions ?? []).map(plainText));
+  if (!node && unlock && unlock.prerequisiteGroups === undefined) lines.push(msg('research.notProjected'));
+  lines.push(...(tree?.conditions ?? []).map(plainText));
+  lines.push(msg('research.disclaimer'));
   return lines;
 }
 /** All alternatives remain visible; this is a reference graph, never a purchase order. */
 export function researchChain(catalog: Catalog, roots: string[], completed: readonly string[]) {
   const visited = new Set<string>(), visiting = new Set<string>(), cycles = new Set<string>();
-  const steps: { id: string; name: string; completed: boolean; conditions: string[] }[] = [];
+  const steps: { id: string; completed: boolean; conditions: Message[] }[] = [];
   const visit = (id: string) => {
     if (visiting.has(id)) { cycles.add(id); return; }
     if (visited.has(id)) return;
@@ -50,24 +57,26 @@ export function researchChain(catalog: Catalog, roots: string[], completed: read
       for (const ref of refs) if (ref !== null) visit(ref);
     }
     visiting.delete(id); visited.add(id);
-    steps.push({ id, name: researchName(catalog, id), completed: completed.includes(id), conditions: researchDescription(catalog, id, completed) });
+    steps.push({ id, completed: completed.includes(id), conditions: researchDescription(catalog, id, completed) });
   };
   roots.forEach(visit);
   return { steps, cycles: [...cycles] };
 }
-export function recipeResearchReasons(catalog: Catalog, recipeId: string, completed: readonly string[]): string[] {
+export function recipeResearchReasons(catalog: Catalog, recipeId: string, completed: readonly string[]): Message[] {
   const roots = catalog.unlocks?.filter(u => u.recipeIds.includes(recipeId)).map(u => u.id) ?? [];
   if (!roots.length) return [];
   const chain = researchChain(catalog, roots, completed);
   return chain.steps.map(step => {
     const { node, groups, grants, unlock } = researchRecord(catalog, step.id);
-    const refs = (ids: (string | null)[]) => ids.map(id => id === null ? 'неизвестная связь' : researchName(catalog, id)).join(' ИЛИ ');
+    const refs = (ids: (string | null)[]) => alternatives(ids, 'research.unknownLinkShort');
+    const phase = unlock?.kind === 'hub' && unlock.tier !== undefined ? phaseForTier(catalog, unlock.tier) : undefined;
     const requirements = [
-      node?.parents.length ? `родители: ${refs(node.parents)}` : '',
-      ...groups.map(group => `обязательное условие: ${refs(group)}`),
-      grants.length ? `открывающая схема: ${refs(grants)}` : '',
-      unlock?.kind === 'hub' && unlock.tier !== undefined && phaseForTier(catalog, unlock.tier) ? `фаза: ${phaseForTier(catalog, unlock.tier)!.name}` : '',
-    ].filter(Boolean);
-    return `Исследование «${step.name}»${step.completed ? ' — отмечено' : ''}${requirements.length ? ': ' + requirements.join('; ') : ''}.`;
-  }).concat(chain.cycles.length ? ['В справочных связях обнаружен цикл; автоматическая последовательность покупки не определена.'] : []);
+      ...node?.parents.length ? [msg('research.reasonParents', { names: refs(node.parents) })] : [],
+      ...groups.map(group => msg('research.reasonRequired', { names: refs(group) })),
+      ...grants.length ? [msg('research.reasonGrantedBy', { names: refs(grants) })] : [],
+      ...phase ? [msg('research.reasonPhase', { phase: { ref: 'gamePhase', id: phase.id } })] : [],
+    ];
+    return msg(step.completed ? 'research.reasonCompleted' : 'research.reason', { name: { ref: 'schematic', id: step.id },
+      ...requirements.length ? { requirements: list('research.requirements', requirements) } : {} });
+  }).concat(chain.cycles.length ? [msg('research.reasonCycle')] : []);
 }

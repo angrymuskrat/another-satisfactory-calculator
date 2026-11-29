@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { Catalog, Plan, Unlock, WorldSnapshot } from './types';
 import { parsePlan, worldSnapshotSchema } from './validation';
 import { validateWorkspaceSharedResources } from './sharedResources';
+import { DomainError } from './messages';
 
 const id = z.string().min(1).max(200);
 const revision = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER - 1);
@@ -39,7 +40,7 @@ export function validateWorldCatalog(world: WorldSnapshot, catalog: Catalog) {
       world.unlockedBuildingIds.some(id => !catalog.buildings.some(b => b.id === id) && !catalog.miners.some(m => m.id === id)) ||
       world.resourceNodes?.some(node => !catalog.items.some(item => item.id === node.itemId)) ||
       !catalog.belts.some(b => b.id === world.beltId) || !catalog.pipes.some(p => p.id === world.pipeId)) {
-    throw new Error('Мир содержит неизвестные ресурсы, рецепты, здания или транспорт.');
+    throw new DomainError('worlds.unknownContent');
   }
 }
 
@@ -49,7 +50,7 @@ export function selectedUnlocks(catalog: Catalog, ids: string[]): Unlock[] {
   const visit = (id: string) => {
     if (seen.has(id)) return;
     const u = byId.get(id);
-    if (!u) throw new Error(`Схема открытия отсутствует в каталоге: ${id}`);
+    if (!u) throw new DomainError('worlds.unknownUnlock', { id });
     seen.add(id); u.schematicIds?.forEach(visit);
   };
   ids.forEach(visit);
@@ -77,14 +78,14 @@ const workspaceSchema = z.strictObject({ schemaVersion: z.literal(1), catalogVer
 // Валидация графа обязательна и для API, и для импорта: ссылка никогда не указывает на чужой/отсутствующий мир.
 export function parseWorkspace(value: unknown, parse: (value: unknown) => Plan = parsePlan): Workspace {
   const data = workspaceSchema.parse(value);
-  if (new Set(data.worlds.map(w => w.id)).size !== data.worlds.length || new Set(data.factories.map(f => f.id)).size !== data.factories.length) throw new Error('Повторяющиеся миры или фабрики.');
-  if (data.worlds.some(w => w.catalogVersion !== data.catalogVersion)) throw new Error('Версии каталогов миров отличаются.');
+  if (new Set(data.worlds.map(w => w.id)).size !== data.worlds.length || new Set(data.factories.map(f => f.id)).size !== data.factories.length) throw new DomainError('worlds.duplicateIds');
+  if (data.worlds.some(w => w.catalogVersion !== data.catalogVersion)) throw new DomainError('worlds.worldCatalogsDiffer');
   const factories = data.factories.map(f => {
     const plan = parse(f.plan);
-    if (plan.catalogVersion !== data.catalogVersion || plan.name !== f.name) throw new Error('Название или каталог фабрики не совпадает с планом.');
+    if (plan.catalogVersion !== data.catalogVersion || plan.name !== f.name) throw new DomainError('worlds.factoryMismatch');
     const world = data.worlds.find(w => w.id === f.worldId);
-    if (f.worldId !== null && !world) throw new Error('Мир фабрики отсутствует.');
-    if (world ? JSON.stringify(worldSnapshotSchema.parse(plan.world)) !== JSON.stringify(worldSnapshotSchema.parse(snapshotWorld(world))) : plan.world !== undefined) throw new Error('Snapshot фабрики не совпадает с действующим миром.');
+    if (f.worldId !== null && !world) throw new DomainError('worlds.factoryWorldMissing');
+    if (world ? JSON.stringify(worldSnapshotSchema.parse(plan.world)) !== JSON.stringify(worldSnapshotSchema.parse(snapshotWorld(world))) : plan.world !== undefined) throw new DomainError('worlds.snapshotMismatch');
     return { ...f, plan };
   });
   const workspace = { ...data, factories };
@@ -92,14 +93,14 @@ export function parseWorkspace(value: unknown, parse: (value: unknown) => Plan =
   return workspace;
 }
 export function validateWorkspaceCatalog(workspace: Workspace, catalog: Catalog) {
-  if (workspace.catalogVersion !== catalog.version) throw new Error('Версия каталога рабочего пространства отличается. Исходный файл не изменён.');
+  if (workspace.catalogVersion !== catalog.version) throw new DomainError('worlds.workspaceCatalogVersion');
   workspace.worlds.forEach(w => validateWorldCatalog(w, catalog));
 }
 const changes = (before: string[], after: string[]) => ({ added: after.filter(id => !before.includes(id)), removed: before.filter(id => !after.includes(id)) });
 export function previewWorldUpdate(workspace: Workspace, draft: World) {
   const before = workspace.worlds.find(w => w.id === draft.id);
-  if (!before || before.revision !== draft.revision) throw new Error('Мир изменился. Загрузите актуальную версию и повторите просмотр изменений.');
-  if (before.catalogVersion !== draft.catalogVersion) throw new Error('Нельзя менять каталог мира без миграции.');
+  if (!before || before.revision !== draft.revision) throw new DomainError('worlds.worldChanged');
+  if (before.catalogVersion !== draft.catalogVersion) throw new DomainError('worlds.catalogChange');
   const after = worldSchema.parse({ ...draft, revision: before.revision + 1 });
   const beforeNodes = before.resourceNodes ?? [], afterNodes = after.resourceNodes ?? [];
   return {
@@ -120,8 +121,8 @@ export function previewWorldUpdate(workspace: Workspace, draft: World) {
 }
 export function applyWorldUpdate(workspace: Workspace, preview: ReturnType<typeof previewWorldUpdate>): Workspace {
   const current = workspace.worlds.find(w => w.id === preview.before.id);
-  if (!current || JSON.stringify(current) !== JSON.stringify(preview.before)) throw new Error('Просмотр изменений устарел. Повторите просмотр изменений.');
-  if (JSON.stringify(workspace.factories.filter(f => f.worldId === current.id).map(f => ({ id: f.id, name: f.name }))) !== JSON.stringify(preview.factories)) throw new Error('Список фабрик изменился. Повторите просмотр изменений.');
+  if (!current || JSON.stringify(current) !== JSON.stringify(preview.before)) throw new DomainError('worlds.previewStale');
+  if (JSON.stringify(workspace.factories.filter(f => f.worldId === current.id).map(f => ({ id: f.id, name: f.name }))) !== JSON.stringify(preview.factories)) throw new DomainError('worlds.factoriesChanged');
   return parseWorkspace({ ...workspace,
     worlds: workspace.worlds.map(w => w.id === current.id ? structuredClone(preview.after) : w),
     factories: workspace.factories.map(f => f.worldId === current.id ? { ...f, plan: { ...f.plan, world: snapshotWorld(preview.after) } } : f),
@@ -129,7 +130,7 @@ export function applyWorldUpdate(workspace: Workspace, preview: ReturnType<typeo
 }
 // Импорт добавляет копии с новыми ID, поэтому коллизия не перезаписывает ни один существующий план.
 export function mergeWorkspace(workspace: Workspace, imported: Workspace, newId: () => string): Workspace {
-  if (workspace.catalogVersion !== imported.catalogVersion) throw new Error('Каталоги рабочих пространств отличаются.');
+  if (workspace.catalogVersion !== imported.catalogVersion) throw new DomainError('worlds.workspaceCatalogsDiffer');
   const ids = new Map(imported.worlds.map(w => [w.id, newId()]));
   const nodeIds = new Map<string, string>();
   const worlds = imported.worlds.map(w => {

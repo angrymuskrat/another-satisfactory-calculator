@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Catalog, Plan } from './types';
-import { planSchema } from './validation';
+import { firstIssueParams, planSchema } from './validation';
+import { DomainError, msg } from './messages';
 import { prepareRecipeSetup, unlockOrigin, type RecipeSetup } from './recipeProgress';
 
 export const RECIPE_SETTINGS_FORMAT = 'ficsit-recipe-settings';
@@ -39,28 +40,28 @@ export function exportRecipeSettings(catalog: Catalog, plan: Plan, exportedAt = 
 /** Идентификаторы стабильны между версиями каталога, поэтому другая версия допустима, но неизвестные ID отклоняются целиком. */
 export function parseRecipeSettings(value: unknown, catalog: Catalog): RecipeSettingsFile {
   if (typeof value !== 'object' || value === null || (value as { format?: unknown }).format !== RECIPE_SETTINGS_FORMAT) {
-    throw new Error('Это не файл настройки рецептов. Файл плана или рабочего пространства импортируется в другом разделе.');
+    throw new DomainError('recipeSettingsFile.notRecipeSettings');
   }
   const parsed = recipeSettingsSchema.safeParse(value);
-  if (!parsed.success) {
-    const first = parsed.error.issues[0];
-    throw new Error(`Некорректный файл настройки рецептов: ${first.path.join('.') || 'структура файла'}. ${first.message}`);
-  }
+  if (!parsed.success) throw new DomainError('recipeSettingsFile.invalidFile', firstIssueParams(parsed.error));
   const file = parsed.data;
   const unknown = (ids: string[], known: Set<string>) => ids.filter(id => !known.has(id));
   const recipes = new Set(catalog.recipes.map(r => r.id)), buildings = new Set(catalog.buildings.map(b => b.id));
   const limited = new Set([...buildings, ...catalog.miners.map(m => m.id)]);
   const problems = [
-    [unknown(file.progress.unlockIds, selectableProgress(catalog)), 'этапы HUB или исследования MAM'],
-    [unknown(file.recipes.enabledRecipeIds, recipes), 'рецепты'],
-    [unknown(file.technologies.enabledBuildingIds, buildings), 'здания'],
-    [unknown(Object.keys(file.technologies.buildingLimits ?? {}), limited), 'лимиты зданий'],
-    [unknown([file.technologies.beltId], new Set(catalog.belts.map(t => t.id))), 'конвейер'],
-    [unknown([file.technologies.pipeId], new Set(catalog.pipes.map(t => t.id))), 'труба'],
+    [unknown(file.progress.unlockIds, selectableProgress(catalog)), 'recipeSettingsFile.kindProgress'],
+    [unknown(file.recipes.enabledRecipeIds, recipes), 'recipeSettingsFile.kindRecipes'],
+    [unknown(file.technologies.enabledBuildingIds, buildings), 'recipeSettingsFile.kindBuildings'],
+    [unknown(Object.keys(file.technologies.buildingLimits ?? {}), limited), 'recipeSettingsFile.kindBuildingLimits'],
+    [unknown([file.technologies.beltId], new Set(catalog.belts.map(t => t.id))), 'recipeSettingsFile.kindBelt'],
+    [unknown([file.technologies.pipeId], new Set(catalog.pipes.map(t => t.id))), 'recipeSettingsFile.kindPipe'],
   ] as const;
   const found = problems.filter(([ids]) => ids.length);
   if (found.length) {
-    throw new Error(`Файл содержит неизвестные для каталога ${catalog.version} ${found.map(([ids, what]) => `${what} (${ids.slice(0, 3).join(', ')}${ids.length > 3 ? ` и ещё ${ids.length - 3}` : ''})`).join('; ')}. Настройка не изменена.`);
+    const groups = found.map(([ids, kind]) => msg('recipeSettingsFile.unknownGroup', {
+      kind: msg(kind), ids: ids.slice(0, 3).join(', '), ...(ids.length > 3 ? { more: ids.length - 3 } : {}),
+    }));
+    throw new DomainError('recipeSettingsFile.unknownIds', { catalogVersion: catalog.version, groups: msg('recipeSettingsFile.groupList', Object.fromEntries(groups.map((group, i) => [i, group]))) });
   }
   return file;
 }

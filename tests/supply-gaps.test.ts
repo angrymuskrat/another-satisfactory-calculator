@@ -8,6 +8,7 @@ import { attachSupplyDiagnosis, diagnoseSupply } from '../packages/solver/diagno
 import { emptyResult, solve } from '../packages/solver/solve';
 import type { ProductionVariants } from '../packages/domain/types';
 import { largeOrder } from './largeOrderFixture';
+import { msg, plainText } from '../packages/domain/messages';
 
 const catalog = catalogData as Catalog;
 let highs: Awaited<ReturnType<typeof createHighs>>;
@@ -24,9 +25,9 @@ describe('предпросмотр недостающего снабжения',
   it('объясняет недостающий катерий во всех представлениях заказа на 14 продуктов', () => {
     const plan = largeOrder(catalog);
     plan.sources = plan.sources.filter(s => s.itemId !== 'caterium-ore');
-    const result = emptyResult('error', 'В консервативной модели автоподбора частот допустимый план не найден.');
-    const report: ProductionVariants = { equivalent: false, variants: [{ id: 'maximum', label: '', plan, result }],
-      pareto: { pass: 1, attempted: 1, covered: [], pending: [], complete: false, failures: [{ label: '', message: '', status: 'timeout' }] } };
+    const result = emptyResult('error', msg('solve.autoClockInfeasible'));
+    const report: ProductionVariants = { equivalent: false, variants: [{ id: 'maximum', label: plainText(''), plan, result }],
+      pareto: { pass: 1, attempted: 1, covered: [], pending: [], complete: false, failures: [{ label: plainText(''), message: plainText(''), status: 'timeout' }] } };
     attachSupplyDiagnosis(catalog, plan, highs, report);
     expect(report.supplyGaps).toHaveLength(1);
     expect(report.supplyGaps![0]).toMatchObject({ itemId: 'caterium-ore', available: 0 });

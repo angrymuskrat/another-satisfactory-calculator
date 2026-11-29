@@ -3,6 +3,8 @@ import catalogJson from '../packages/game-data/catalog.json';
 import type { Catalog } from '../packages/domain/types';
 import { createDefaultPlan } from '../packages/domain/defaults';
 import { applyWorldUpdate, createFactory, createWorld, emptyWorkspace, grantWorldUnlocks, mergeWorkspace, parseWorkspace, previewWorldUpdate } from '../packages/domain/worlds';
+import { ru } from '../apps/web/src/i18n/ru';
+import { rendered } from './renderError';
 import { parseCatalogPlan, parseCatalogWorkspace, saveGuestWorkspace, WORKSPACE_KEY } from '../apps/web/src/planStorage';
 
 const catalog = catalogJson as Catalog;
@@ -32,7 +34,7 @@ describe('миры и фабрики', () => {
       { ...oil, id: 'b', schematicIds: ['a'], prerequisiteIds: [] },
     ] };
     expect(grantWorldUnlocks(custom, world, ['a']).unlockedMilestoneIds).toEqual(['a', 'b']);
-    expect(() => grantWorldUnlocks(catalog, world, ['unknown'])).toThrow('отсутствует');
+    expect(rendered(() => grantWorldUnlocks(catalog, world, ['unknown']))).toContain('отсутствует');
   });
   it('копирует полный legacy план без изменения источника и открывает две независимые фабрики', () => {
     const original = JSON.stringify(plan);
@@ -59,20 +61,20 @@ describe('миры и фабрики', () => {
       expect(next.factories[i].plan.settings).toEqual(original.factories[i].plan.settings);
       expect(next.factories[i].plan.sources).toEqual(original.factories[i].plan.sources);
     }
-    expect(() => applyWorldUpdate(next, preview)).toThrow('устарел');
+    expect(rendered(() => applyWorldUpdate(next, preview))).toContain('устарел');
     expect(parseCatalogWorkspace(next, catalog)).toEqual(next);
   });
   it('отклоняет отсутствующий мир, устаревший snapshot, повторяющийся ID и другой каталог', () => {
     const a = fixture(); a.factories[0].worldId = 'missing';
-    expect(() => parseWorkspace(a)).toThrow('отсутствует');
+    expect(rendered(() => parseWorkspace(a))).toContain('отсутствует');
     const b = fixture(); b.factories[0].plan.world!.revision++;
-    expect(() => parseWorkspace(b)).toThrow('Snapshot');
+    expect(rendered(() => parseWorkspace(b))).toContain('Snapshot');
     const c = fixture(); c.factories.push(c.factories[0]);
-    expect(() => parseWorkspace(c)).toThrow('Повторяющиеся');
-    expect(() => parseCatalogWorkspace({ ...emptyWorkspace('other') }, catalog)).toThrow('каталога');
+    expect(rendered(() => parseWorkspace(c))).toContain('Повторяющиеся');
+    expect(rendered(() => parseCatalogWorkspace({ ...emptyWorkspace('other') }, catalog))).toContain('каталога');
     const d = fixture(); d.worlds[0].unlockedRecipeIds.push('missing');
     d.factories.forEach(f => f.plan.world!.unlockedRecipeIds.push('missing'));
-    expect(() => parseCatalogWorkspace(d, catalog)).toThrow('неизвестные');
+    expect(rendered(() => parseCatalogWorkspace(d, catalog))).toContain('неизвестные');
   });
   it('JSON round-trip сохраняет все фабрики; повторный импорт добавляет копии с независимыми ссылками', () => {
     const workspace = fixture();
@@ -91,11 +93,11 @@ describe('миры и фабрики', () => {
     const values = new Map([['ficsit-plan-v1', JSON.stringify(plan)]]);
     const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } };
     const workspace = fixture();
-    const raw = saveGuestWorkspace(storage, workspace, null);
+    const raw = saveGuestWorkspace(storage, workspace, null, ru);
     expect(parseCatalogWorkspace(JSON.parse(raw), catalog)).toEqual(workspace);
     expect(storage.getItem('ficsit-plan-v1')).toBe(JSON.stringify(plan));
     storage.setItem(WORKSPACE_KEY, '{corrupt but preserved');
-    expect(() => saveGuestWorkspace(storage, workspace, raw)).toThrow('другой вкладке');
+    expect(() => saveGuestWorkspace(storage, workspace, raw, ru)).toThrow('другой вкладке');
     expect(storage.getItem(WORKSPACE_KEY)).toBe('{corrupt but preserved');
   });
 });

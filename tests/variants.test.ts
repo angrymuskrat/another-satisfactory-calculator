@@ -8,6 +8,9 @@ import gameCatalog from '../packages/game-data/catalog.json';
 import type { Catalog, Plan } from '../packages/domain/types';
 import { solveVariants } from '../packages/solver/variants';
 import { prepareRecipeSetup } from '../packages/domain/recipeProgress';
+import { renderMessage } from '../apps/web/src/i18n/renderMessage';
+import { ru } from '../apps/web/src/i18n/ru';
+import { rendered } from './renderError';
 
 const catalog = gameCatalog as Catalog;
 let highs: Awaited<ReturnType<typeof createHighs>>;
@@ -27,10 +30,10 @@ describe('бюджет машин вариантов', () => {
   it('снижает энергию за счёт одной дополнительной физической плавильни', () => {
     const plan = ingots();
     const compact = solve(catalog, plan, highs);
-    expect(compact.status, compact.message).toBe('approximate');
+    expect(compact.status, renderMessage(compact.message, ru)).toBe('approximate');
     Object.assign(plan.settings, { smoothPowerExtraMachines: 1 });
     const economy = solve(catalog, plan, highs);
-    expect(economy.status, economy.message).toBe('approximate');
+    expect(economy.status, renderMessage(economy.message, ru)).toBe('approximate');
     expect(economy.products[0].rate).toBeCloseTo(30, 5);
     expect(economy.steps[0].installedMachines).toBe(2);
     expect(economy.steps[0].clock).toBeCloseTo(50, 5);
@@ -52,7 +55,7 @@ describe('бюджет машин вариантов', () => {
     { smoothPowerExtraMachines: -1 }, { smoothPowerExtraMachines: 0.5 }, { smoothPowerExtraMachines: 1001 },
   ])('отклоняет недопустимые настройки %j', settings => {
     const plan = ingots(); Object.assign(plan.settings, settings);
-    expect(() => parsePlan(plan)).toThrow('Некорректный план');
+    expect(rendered(() => parsePlan(plan))).toContain('Некорректный план');
   });
   it('возвращает конечный бюджет с целыми количествами', () => {
     const plan = ingots(); plan.settings.smoothPowerExtraMachines = 1;
@@ -64,7 +67,7 @@ describe('бюджет машин вариантов', () => {
     const plan = ingots(); plan.sources[0].kind = 'node'; plan.settings.allowSink = true;
     plan.settings.smoothPowerExtraMachines = 1;
     const result = solve(local, plan, highs);
-    expect(result.status, result.message).toBe('approximate');
+    expect(result.status, renderMessage(result.message, ru)).toBe('approximate');
     expect(result.machineBudget).toEqual({ minimum: 3, limit: 4, used: 4 });
     expect(result.resources[0].installedMachines).toBe(1);
     expect(result.sinkPower).toBe(30);
@@ -75,7 +78,7 @@ describe('бюджет машин вариантов', () => {
     const plan = ingots(); plan.settings.smoothPowerExtraMachines = 1;
     const result = solve(catalog, plan, highs);
     for (const budget of [{ minimum: 1, limit: 100, used: 2 }, { minimum: 1, limit: 2, used: 1 }, { minimum: 0, limit: 1, used: 2 }]) {
-      expect(validateResult(catalog, plan, { ...result, machineBudget: budget }).errors.join(' ')).toContain('бюджет');
+      expect(validateResult(catalog, plan, { ...result, machineBudget: budget }).errors.map(e => renderMessage(e, ru)).join(' ')).toContain('бюджет');
     }
   });
   it('бюджет скважины включает компенсатор и все настроенные спутники', () => {
@@ -85,7 +88,7 @@ describe('бюджет машин вариантов', () => {
       minerId: '', clock: 100, well: { satellites: [{ purity: 1, count: 2 }] } }];
     plan.settings.smoothPowerExtraMachines = 0;
     const result = solve(catalog, plan, highs);
-    expect(['optimal', 'approximate'], result.message).toContain(result.status);
+    expect(['optimal', 'approximate'], renderMessage(result.message, ru)).toContain(result.status);
     expect(result.machineBudget).toEqual({ minimum: 3, limit: 3, used: 3 });
     expect(result.resources[0].installedMachines).toBe(1);
     expect(result.power).toBeCloseTo(150, 5);
@@ -102,7 +105,7 @@ describe('два проверенных варианта', () => {
     plan = prepareRecipeSetup(catalog, plan, milestones, 'replace', 'all').plan;
     const { variants } = solveVariants(catalog, plan, highs);
     for (const variant of variants) {
-      expect(variant.result.status, variant.result.message).toBe('approximate');
+      expect(variant.result.status, renderMessage(variant.result.message, ru)).toBe('approximate');
       expect(validateResult(catalog, variant.plan, variant.result).errors).toEqual([]);
     }
     const [maximum, economy] = variants.map(v => v.result);
@@ -134,7 +137,7 @@ describe('два проверенных варианта', () => {
       { itemId: 'iron-plate', rate: 1, weight: 1, scale: 1, minRate: 10, maxRate: 40 }];
     plan.settings.variantOptions = { outputLoss: 20, extraMachines: 1 };
     for (const variant of solveVariants(catalog, plan, highs).variants) {
-      expect(variant.result.status, variant.result.message).toBe('approximate');
+      expect(variant.result.status, renderMessage(variant.result.message, ru)).toBe('approximate');
       expect(validateResult(catalog, variant.plan, variant.result).errors).toEqual([]);
       expect(variant.plan.policy).toBe(policy);
       expect(variant.result.products[0].rate).toBeGreaterThanOrEqual(30 - 1e-6);
@@ -149,7 +152,7 @@ describe('два проверенных варианта', () => {
     plan.settings.variantOptions = { outputLoss: 99, extraMachines: 1 };
     const result = solveVariants(catalog, plan, highs);
     for (const variant of result.variants) {
-      expect(variant.result.status, variant.result.message).toBe('approximate');
+      expect(variant.result.status, renderMessage(variant.result.message, ru)).toBe('approximate');
       expect(variant.result.products[0].rate).toBeCloseTo(30, 5);
       expect(variant.plan.settings.outputSlack).toBe(0);
       expect(variant.plan.batch).toEqual(plan.batch);
@@ -165,7 +168,7 @@ describe('два проверенных варианта', () => {
   it('не объединяет разные малые потоки из-за абсолютного допуска', () => {
     const plan = ingots(); plan.mode = 'maximize'; plan.sources[0].limit = 0.000001;
     const result = solveVariants(catalog, plan, highs);
-    for (const variant of result.variants) expect(variant.result.status, variant.result.message).toBe('approximate');
+    for (const variant of result.variants) expect(variant.result.status, renderMessage(variant.result.message, ru)).toBe('approximate');
     expect(result.variants[0].result.products[0].rate).toBeGreaterThan(result.variants[1].result.products[0].rate * 1.05);
     expect(result.equivalent).toBe(false);
   });

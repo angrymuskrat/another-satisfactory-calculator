@@ -5,6 +5,8 @@ import { hasSolution, type Catalog } from '../packages/domain/types';
 import gameCatalog from '../packages/game-data/catalog.json';
 import { createHighs } from '../packages/solver/highs';
 import { solve } from '../packages/solver/solve';
+import { renderMessage } from '../apps/web/src/i18n/renderMessage';
+import { ru } from '../apps/web/src/i18n/ru';
 
 const catalog = gameCatalog as Catalog;
 const product = (id: string) => catalog.items.find(item => item.id === id)!;
@@ -26,7 +28,7 @@ it('начинает с фиксированного выпуска, обычн�
 it('для 20 пластин показывает 30 руды и первой строит плавильню, пропуская простаивающие линии', () => {
   const plan = quickOrderPlan(smallCatalog, product('iron-plate'), 20);
   const result = solve(smallCatalog, plan, highs);
-  expect(hasSolution(result), result.message).toBe(true);
+  expect(hasSolution(result), renderMessage(result.message, ru)).toBe(true);
   expect(result.resources.find(row => row.itemId === 'iron-ore')?.rate).toBeCloseTo(30);
   const { production } = buildConstruction(smallCatalog, plan, result);
   const idle = { ...production[0], id: 'aaa', activeDuty: 0, averageInputs: [], averageOutputs: [] };
@@ -41,7 +43,7 @@ it('показывает обе части первого замкнутого �
     : { ...recipe, outputs: [...recipe.outputs, { itemId: 'water', amount: recipe.inputs[0].amount }] }) };
   const plan = quickOrderPlan(loopCatalog, product('iron-plate'), 20);
   const result = solve(loopCatalog, plan, highs);
-  expect(hasSolution(result), result.message).toBe(true);
+  expect(hasSolution(result), renderMessage(result.message, ru)).toBe(true);
   const block = firstProductionBlock(buildConstruction(loopCatalog, plan, result).production);
   expect(block?.cyclic).toBe(true);
   expect(block?.groups.map(group => group.recipeId).sort()).toEqual(['iron-ingot', 'iron-plate']);
@@ -50,7 +52,7 @@ it('показывает обе части первого замкнутого �
 it('для прямой подачи жидкости сохраняет рассчитанный поток без выдуманного производственного блока', () => {
   const plan = quickOrderPlan(smallCatalog, product('water'), 90);
   const result = solve(smallCatalog, plan, highs);
-  expect(hasSolution(result), result.message).toBe(true);
+  expect(hasSolution(result), renderMessage(result.message, ru)).toBe(true);
   expect(result.products).toEqual([{ itemId: 'water', rate: 90 }]);
   expect(result.resources.find(row => row.itemId === 'water')?.rate).toBeCloseTo(90);
   const model = buildConstruction(smallCatalog, plan, result);

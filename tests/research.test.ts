@@ -6,6 +6,7 @@ import type { Catalog, ResearchNode, Unlock } from '../packages/domain/types';
 import { createDefaultPlan } from '../packages/domain/defaults';
 import { createWorld, grantWorldUnlocks } from '../packages/domain/worlds';
 import { prerequisiteState, researchChain, researchDescription, recipeResearchReasons, phaseForTier } from '../packages/domain/research';
+import { registerFixtureNames, render } from './renderError';
 
 const base = catalogJson as Catalog;
 const node = (id: string, parents: (string | null)[] = [], groups: string[][] = []): ResearchNode => ({ schematicId: id, name: id, parents, unhiddenBy: [], unresolvedCoordinates: parents.includes(null) ? [[3, 1]] : [], prerequisiteGroups: groups });
@@ -22,7 +23,8 @@ describe('справочный граф исследований', () => {
   });
   it('объясняет отдельные AND-of-OR условия Docs и сохраняет неизвестность полного доступа', () => {
     const catalog = fixture(); catalog.researchTrees![0].nodes[2] = node('c', ['a', null], [['a', 'b'], ['other']]);
-    const description = researchDescription(catalog, 'c', ['b']);
+    registerFixtureNames(catalog);
+    const description = researchDescription(catalog, 'c', ['b']).map(render);
     expect(description.join(' ')).toContain('Начало ИЛИ Ветвь');
     expect(description.join(' ')).toContain('other');
     expect(description.join(' ')).toContain('неизвестная связь');
@@ -37,7 +39,8 @@ describe('справочный граф исследований', () => {
   });
   it('объясняет закрытый рецепт через предков без автоматической покупки исследований', () => {
     const catalog = fixture(); const world = createWorld(catalog, 'Мир', 'world');
-    const text = recipeResearchReasons(catalog, 'iron-ingot', []).join(' ');
+    registerFixtureNames(catalog);
+    const text = recipeResearchReasons(catalog, 'iron-ingot', []).map(render).join(' ');
     expect(text).toContain('Начало'); expect(text).toContain('Ветвь'); expect(text).toContain('Результат');
     const next = grantWorldUnlocks(catalog, world, ['c']);
     expect(next.unlockedMilestoneIds).toEqual(['c']);
@@ -74,7 +77,7 @@ describe('справочный граф исследований', () => {
     expect(catalog.researchTrees!.filter(t => t.seasonal).flatMap(t => t.nodes)).toHaveLength(13);
     expect(nodes.find(n => n.schematicId === 'Research_Quartz_2_C')!.parents).toContain(null);
     expect(catalog.unlocks!.some(u => u.prerequisitesKnown)).toBe(false);
-    expect(recipeResearchReasons(catalog, 'silica', []).join(' ')).toContain('Кремнезём');
+    expect(recipeResearchReasons(catalog, 'silica', []).map(render).join(' ')).toContain('Кремнезём');
     expect(report.notes).toEqual(catalog.provenance.notes);
     source.provenance.mappingVerification.verified = false;
     expect(() => importResearchAssets({ source, catalog, progression, report, en, ru, pinned })).toThrow('Сопоставление типов');

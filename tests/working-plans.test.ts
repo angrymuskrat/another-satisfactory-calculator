@@ -7,6 +7,8 @@ import { validateResult } from '../packages/solver/validate';
 import { solveVariants } from '../packages/solver/variants';
 import gameCatalog from '../packages/game-data/catalog.json';
 import { largeOrder } from './largeOrderFixture';
+import { renderMessage } from '../apps/web/src/i18n/renderMessage';
+import { ru } from '../apps/web/src/i18n/ru';
 
 const catalog = gameCatalog as Catalog;
 let highs: Awaited<ReturnType<typeof createHighs>>;
@@ -47,7 +49,7 @@ it('сохраняет подтверждённую ступень числа м
     return ++calls < 3 ? result : { Status: 'Time limit reached', Columns: {}, Rows: [], ObjectiveValue: NaN };
   } };
   const result = solve(catalog, plan, engine, undefined, { retainOnTimeout: true });
-  expect(result.status, result.message).toBe('approximate');
+  expect(result.status, renderMessage(result.message, ru)).toBe('approximate');
   expect(result.searchProgress).toMatchObject({ completedTiers: 1, machineMinimum: 2 });
   expect(validateResult(catalog, plan, result).errors).toEqual([]);
 });

@@ -1,6 +1,7 @@
 import type { Catalog, ProductResult } from './types';
 import type { ConstructionModel } from './construction';
 import type { BeltEndpoint, BeltNetwork } from './beltNetwork';
+import { DomainError } from './messages';
 
 export interface BeltRoutingResult {
   depth: 1 | 2 | 3 | 4;
@@ -26,7 +27,7 @@ export function physicalBeltEndpoints(catalog: Catalog, model: ConstructionModel
   const endpoints: PhysicalBeltEndpoint[] = [];
   const solid = (item: string) => catalog.items.some(i => i.id === item && !i.fluid);
   const lanes = (n: number | undefined) => {
-    if (!Number.isSafeInteger(n) || n! < 1 || n! > 100000) throw new Error('Недопустимое число физических конвейеров.');
+    if (!Number.isSafeInteger(n) || n! < 1 || n! > 100000) throw new DomainError('beltRoutingResult.invalidLaneCount');
     return n!;
   };
   for (const group of [...model.production, ...model.extraction, ...model.sinks]) {

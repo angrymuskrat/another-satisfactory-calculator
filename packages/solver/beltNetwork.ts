@@ -1,6 +1,7 @@
 import { Model, add, dot, type Expression } from './model';
 import type { BeltNetwork } from '../domain/beltNetwork';
 export { validateBeltNetwork } from '../domain/beltNetwork';
+import { DomainError } from '../domain/messages';
 
 export interface SymbolicBeltEndpoint { id: string; direction: 'supply' | 'demand'; expression: Expression }
 interface Port { flow: string; active: Expression }
@@ -16,9 +17,9 @@ export function addBeltNetwork(model: Model, itemId: string, endpoints: Symbolic
   const slots: Slot[] = [];
   const links: { from: string; to: string; flow: string }[] = [];
   const limits = () => {
-    if (performance.now() >= deadline || model.variables.size > 60000) throw new Error('Поиск конвейерной схемы превысил доступный размер или срок расчёта. Уменьшите фабрику или отключите учёт схем.');
+    if (performance.now() >= deadline || model.variables.size > 60000) throw new DomainError('beltNetwork.searchLimit');
   };
-  if (!(capacity > 0) || !Number.isFinite(capacity)) throw new Error('Неизвестна пропускная способность конвейера.');
+  if (!(capacity > 0) || !Number.isFinite(capacity)) throw new DomainError('beltNetwork.unknownCapacity');
   const endpointSlot = (e: SymbolicBeltEndpoint): Slot => {
     const flow = model.variable(1), expression = new Map([[flow, 1]]);
     for (const [v, c] of e.expression) add(expression, v, -c / capacity);

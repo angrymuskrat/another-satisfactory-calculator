@@ -3,6 +3,8 @@ import { buildConstruction } from '../packages/domain/construction';
 import { createDefaultPlan } from '../packages/domain/defaults';
 import type { Catalog, Result } from '../packages/domain/types';
 import gameCatalog from '../packages/game-data/catalog.json';
+import { plainText } from '../packages/domain/messages';
+import { registerFixtureNames, render, rendered } from './renderError';
 
 function fixture() {
   const catalog: Catalog = {
@@ -15,7 +17,7 @@ function fixture() {
   };
   const plan = createDefaultPlan(catalog); plan.settings.objective = 'power';
   plan.sources = [{ id: 'node', itemId: 'ore', kind: 'node', count: 10, purity: 1, clock: 200, minerId: 'miner', limit: null }];
-  const result: Result = { status: 'optimal', message: '', products: [{ itemId: 'plate', rate: 30 }],
+  const result: Result = { status: 'optimal', message: plainText(''), products: [{ itemId: 'plate', rate: 30 }],
     steps: [{ recipeId: 'plate', cycles: 15, machines: 999, installedMachines: 2, power: 999, powerMax: 999, inputs: [], outputs: [] }],
     resources: [{ sourceId: 'node', itemId: 'ore', rate: 90, limit: 999, power: 999 }], surplus: [],
     power: 999, productionPower: 999, extractionPower: 999, sinkPower: 999, installedPower: 999, objectiveValue: 0, warnings: [], diagnostics: [], maxBalanceError: 0 };
@@ -82,7 +84,7 @@ describe('инструкция строительства при заданны�
     result.resources.push({ sourceId: 'implicit:ore', itemId: 'ore', rate: 10, limit: null, power: 0 });
     const model = buildConstruction(catalog, plan, result);
     expect(model.extraction[0].count).toBe(2); expect(model.extraction[0].activeDuty).toBe(.375);
-    expect(model.extraction[0].name).toContain('Северный карьер');
+    expect(render(model.extraction[0].name)).toContain('Северный карьер');
     expect(model.extraction[0].averagePower).toBeCloseTo(9.375); expect(model.extraction[0].peakPower).toBeCloseTo(25);
     expect(model.externalSources[0].power).toBeNull(); expect(model.peakPower).toBeCloseTo(33);
   });
@@ -104,9 +106,10 @@ describe('инструкция строительства при заданны�
     const { catalog, plan, result } = fixture();
     catalog.buildings[0].buildCost = [{ itemId: 'concrete', amount: 3 }];
     const model = buildConstruction(catalog, plan, result);
+    registerFixtureNames(catalog);
     expect(model.materials.items).toEqual([{ itemId: 'concrete', amount: 6 }]);
     expect(model.materials.knownMachines).toBe(2); expect(model.materials.totalMachines).toBe(4);
-    expect(model.materials.unknown).toEqual([{ buildingId: 'miner', name: 'Бур', count: 2 }]);
+    expect(model.materials.unknown.map(b => ({ ...b, name: render(b.name) }))).toEqual([{ buildingId: 'miner', name: 'Бур', count: 2 }]);
     expect(model.materials.complete).toBe(false);
     Object.assign(catalog.miners[0], { buildCost: [{ itemId: 'concrete', amount: 5 }] });
     expect(buildConstruction(catalog, plan, result).materials.items).toEqual([{ itemId: 'concrete', amount: 16 }]);
@@ -123,7 +126,7 @@ describe('инструкция строительства при заданны�
   });
   it('не превращает отсутствующий рецепт или добытчик в нулевую мощность', () => {
     const { catalog, plan, result } = fixture(); catalog.recipes = [];
-    expect(() => buildConstruction(catalog, plan, result)).toThrow(/рецепт/i);
+    expect(rendered(() => buildConstruction(catalog, plan, result))).toMatch(/рецепт/i);
   });
   it('использует более медленный транспорт мира для добытчиков и утилизации', () => {
     const { catalog, plan, result } = fixture();

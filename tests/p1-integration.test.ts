@@ -6,6 +6,8 @@ import { buildConstruction } from '../packages/domain/construction';
 import { createHighs } from '../packages/solver/highs';
 import { solve } from '../packages/solver/solve';
 import { validateResult } from '../packages/solver/validate';
+import { renderMessage } from '../apps/web/src/i18n/renderMessage';
+import { ru } from '../apps/web/src/i18n/ru';
 
 const catalog = catalogJson as Catalog;
 let highs: Awaited<ReturnType<typeof createHighs>>;
@@ -16,7 +18,7 @@ it.each(['reinforced-iron-plate', 'motor', 'plastic', 'rubber', 'aluminum-ingot'
   plan.targets = [{ itemId, rate: 1, weight: 1, scale: 1 }]; plan.sources = [];
   plan.settings.resourcePolicy = 'unlimited-unlisted'; plan.settings.allowSink = true;
   const result = solve(catalog, plan, highs);
-  expect(result.status, result.message + result.diagnostics.join(';')).toBe('optimal');
+  expect(result.status, renderMessage(result.message, ru) + result.diagnostics.map(d => renderMessage(d, ru)).join(';')).toBe('optimal');
   const construction = buildConstruction(catalog, plan, result);
   expect(construction.averagePower).toBeCloseTo(result.power, 5);
   expect(construction.peakPower).toBeCloseTo(result.installedPower, 5);
@@ -49,7 +51,7 @@ it('10 алюминиевых слитков с минимумом зданий 
   plan.targets = [{ itemId: 'aluminum-ingot', rate: 10, weight: 1, scale: 1 }]; plan.sources = [];
   plan.settings.objective = 'buildings'; plan.settings.resourcePolicy = 'unlimited-unlisted'; plan.settings.allowSink = true;
   const result = solve(catalog, plan, highs);
-  expect(result.status, result.message).toBe('optimal');
+  expect(result.status, renderMessage(result.message, ru)).toBe('optimal');
   expect(validateResult(catalog, plan, result).errors).toEqual([]);
 });
 
@@ -58,7 +60,7 @@ it.each(['plastic', 'reinforced-iron-plate'])('не объявляет опти�
   plan.targets = [{ itemId, rate: 1e-9, minRate: 1e-9, maxRate: 1e-9, weight: 1, scale: 1 }];
   plan.settings.resourcePolicy = 'unlimited-unlisted'; plan.settings.allowSink = true;
   const result = solve(catalog, plan, highs);
-  expect(result.status).toBe('error'); expect(result.message).toContain('0,000001');
+  expect(result.status).toBe('error'); expect(renderMessage(result.message, ru)).toContain('0,000001');
 });
 
 it('поддерживаемый малый выпуск пластика учитывает целый Sink до фиксации энергии', () => {
@@ -67,7 +69,7 @@ it('поддерживаемый малый выпуск пластика учи
   plan.settings.beltId = catalog.belts.at(-1)!.id;
   plan.settings.resourcePolicy = 'unlimited-unlisted'; plan.settings.allowSink = true;
   const result = solve(catalog, plan, highs);
-  expect(result.status, result.message).toBe('optimal');
+  expect(result.status, renderMessage(result.message, ru)).toBe('optimal');
   expect(result.sinkPower).toBe(30); expect(result.power).toBeGreaterThan(30);
   expect(result.products[0].rate).toBeCloseTo(1e-6, 12);
 });
@@ -76,5 +78,5 @@ it('независимый validator не поглощает полностью 
   const plan = createDefaultPlan(catalog); plan.settings.objective = 'power'; plan.mode = 'target'; plan.targets[0].rate = 1e-9; plan.targets[0].minRate = 1e-9;
   const result = solve(catalog, createDefaultPlan(catalog), highs);
   result.products[0].rate = 0;
-  expect(validateResult(catalog, plan, result).errors).toContain('Не выполнен минимум продукта.');
+  expect(validateResult(catalog, plan, result).errors.map(e => renderMessage(e, ru))).toContain('Не выполнен минимум продукта.');
 });
