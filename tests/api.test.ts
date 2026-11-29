@@ -354,11 +354,29 @@ describe('API пользователей и сохранённых конфиг�
     expect(limited!.json()).toEqual({ code: 'api.rateLimited', error: 'Слишком много попыток. Повторите позже.' });
     const malformed = await instance.inject({ method: 'POST', url: '/api/profiles', headers: { cookie, 'content-type': 'application/json' }, payload: '{bad' });
     expect(malformed.statusCode).toBe(400);
-    expect(malformed.json()).toEqual({ error: expect.any(String) });
+    expect(malformed.json()).toEqual({ code: 'api.invalidRequest', error: 'Некорректный запрос.' });
+  });
+
+  it('ошибки разбора тела запроса несут код: лимит размера, тип содержимого, пустое тело', async () => {
+    const instance = app();
+    const { cookie } = await register(instance);
+    const post = (headers: Record<string, string>, payload: string) => instance.inject({ method: 'POST', url: '/api/profiles', headers: { cookie, ...headers }, payload });
+    const json = { 'content-type': 'application/json' };
+    const oversized = await post(json, JSON.stringify({ name: 'A', data: { ...plan, name: 'x'.repeat(1024 * 1024) } }));
+    expect(oversized.statusCode).toBe(413);
+    expect(oversized.json()).toEqual({ code: 'api.bodyTooLarge', error: 'Запрос больше 1 МиБ, сервер его не принял.' });
+    const xml = await post({ 'content-type': 'application/xml' }, '<plan/>');
+    expect(xml.statusCode).toBe(415);
+    expect(xml.json()).toEqual({ code: 'api.unsupportedMediaType', error: 'Сервер не принимает такой тип содержимого запроса.' });
+    const empty = await post(json, '');
+    expect(empty.statusCode).toBe(400);
+    expect(empty.json()).toEqual({ code: 'api.invalidRequest', error: 'Некорректный запрос.' });
+    for (const response of [oversized, xml, empty]) expect(renderMessage(response.json(), ru)).toBe(response.json().error);
+    expect((await instance.inject({ url: '/api/profiles', headers: { cookie } })).json().profiles).toEqual([]);
   });
 
   it('тексты собственных ошибок API совпадают с языковым пакетом', () => {
-    expect(Object.keys(API_ERRORS)).toHaveLength(15);
+    expect(Object.keys(API_ERRORS)).toHaveLength(18);
     for (const [code, error] of Object.entries(API_ERRORS)) expect(renderMessage({ code: code as keyof typeof API_ERRORS }, ru)).toBe(error);
   });
 

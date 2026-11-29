@@ -37,6 +37,21 @@ describe('apiErrorText: повреждённые params известного к�
   });
 });
 
+describe('apiErrorText: у известного кода нет параметра, нужного шаблону', () => {
+  it.each([
+    ['пустые params', { code: 'sharedResources.nodeMissing', params: {}, error: 'Не удалось найти узел.' }],
+    ['params отсутствуют', { code: 'sharedResources.nodeMissing', error: 'Не удалось найти узел.' }],
+    ['нет параметра во вложенном сообщении', { code: 'schematic.beltCheckFailed', params: { reason: { code: 'sharedResources.nodeMissing' } }, error: 'Не удалось найти узел.' }],
+  ])('%s — показывает error', (_, body) => {
+    expect(apiErrorText(body, ru, 'запас')).toBe('Не удалось найти узел.');
+  });
+
+  it('необязательный параметр может отсутствовать', () => {
+    expect(apiErrorText({ code: 'validation.invalidPlan', params: { detail: 'Нет поля.' }, error: 'Текст сервера.' }, ru, 'запас'))
+      .toBe('Некорректный план: структура файла. Нет поля.');
+  });
+});
+
 describe('errorText', () => {
   it('DomainError показывает текст по коду и параметрам, а не код', () => {
     const error = new DomainError('sharedResources.nodeMissing', { id: 'north' });
@@ -52,6 +67,10 @@ describe('errorText', () => {
 
   it('объект с известным кодом, потерявший класс при передаче, показывается по коду', () => {
     expect(errorText({ code: 'worlds.previewStale' }, ru, 'запас')).toBe('Просмотр изменений устарел. Повторите просмотр изменений.');
+  });
+
+  it('объект с известным кодом без нужного параметра — запасной текст', () => {
+    expect(errorText({ code: 'sharedResources.nodeMissing', params: {} }, ru, 'запас')).toBe('запас');
   });
 
   it.each([null, undefined, 'строка', 42, { code: 'no.such' }])('не Error — запасной текст: %j', value => {

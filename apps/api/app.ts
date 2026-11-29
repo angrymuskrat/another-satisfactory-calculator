@@ -12,7 +12,7 @@ import { removeLegacyPlans } from './legacyPlans';
 import { openDatabase, savedDocument, type SavedRow, type User, type UserRow } from './db';
 import { currentUser, hashPassword, revokeSession, SESSION_COOKIE, setSession, verifyPassword } from './auth';
 import { registerWorldRoutes } from './worlds';
-import { apiError, rejection } from './errors';
+import { apiError, rejection, STATUS_ERRORS } from './errors';
 
 declare module 'fastify' {
   interface FastifyRequest { user: User | null }
@@ -49,7 +49,7 @@ export function createApp(options: { databasePath?: string; serveStatic?: boolea
     if (error instanceof ZodError) return reply.code(400).send(apiError('api.invalidFields'));
     const statusCode = error.statusCode && error.statusCode >= 400 && error.statusCode < 500 ? error.statusCode : 500;
     if (statusCode === 500) request.log.error(error);
-    return reply.code(statusCode).send(statusCode === 500 ? apiError('api.internalError') : statusCode === 429 ? apiError('api.rateLimited') : { error: error.message });
+    return reply.code(statusCode).send(apiError(STATUS_ERRORS[statusCode] ?? 'api.invalidRequest'));
   });
 
   app.get('/api/session', async request => ({ user: request.user,

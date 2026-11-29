@@ -17,8 +17,16 @@ export const API_ERRORS = {
   'api.ownerChanged': 'Аккаунт изменился. Загрузите его рабочее пространство перед сохранением.',
   'api.invalidWorkspace': 'Некорректное рабочее пространство.',
   'api.workspaceConflict': 'Рабочее пространство изменено в другой вкладке. Экспортируйте текущие данные и загрузите актуальную версию.',
+  'api.bodyTooLarge': 'Запрос больше 1 МиБ, сервер его не принял.',
+  'api.unsupportedMediaType': 'Сервер не принимает такой тип содержимого запроса.',
+  'api.invalidRequest': 'Некорректный запрос.',
 } as const satisfies Partial<Record<MessageCode, string>>;
 export type ApiErrorCode = keyof typeof API_ERRORS;
+
+/** Statuses the framework raises on its own, before a route runs; any other 4xx is `api.invalidRequest`. */
+export const STATUS_ERRORS: Partial<Record<number, ApiErrorCode>> = {
+  413: 'api.bodyTooLarge', 415: 'api.unsupportedMediaType', 429: 'api.rateLimited', 500: 'api.internalError',
+};
 
 export const apiError = (code: ApiErrorCode) => ({ code, error: API_ERRORS[code] });
 

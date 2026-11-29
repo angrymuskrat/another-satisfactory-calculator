@@ -7,7 +7,7 @@ import { DomainError, msg, type Message } from '../domain/messages';
 export type ResidueContext = Pick<Result, 'status'> & Partial<Pick<Result, 'products' | 'steps' | 'exports' | 'surplus'>>;
 export interface ResidueRequest {
   kind: 'residues'; itemId: string; limit: number; receiver: string;
-  /** Saved as the shipment name when «Применить настройки» takes a route checked without a named receiver. */
+  /** Shipment name for the trial solve when `receiver` is empty. Such a route cannot be applied, so the name must not reach a saved plan. */
   conditionalReceiver: string;
   products?: ProductResult[];
 }
