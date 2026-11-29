@@ -37,6 +37,14 @@ describe('поиск по схеме', () => {
     expect(findNodes(graph, catalog, 'основная', order)).toEqual(['steel']);
   });
 
+  it('находит добытчик по русскому и английскому названию установки', () => {
+    const mine = { ...graph, nodes: [{ ...node('ore', 'miner-mk1', 'Добыча', '', '', [], ['iron-ore']), configurations: [] }] } as unknown as SchematicModel;
+    expect(findNodes(mine, catalog, 'Miner Mk.1', ['ore'])).toEqual(['ore']);
+    expect(findNodes(mine, catalog, 'Буровая установка ур. 1', ['ore'])).toEqual(['ore']);
+    expect(findNodes(mine, catalog, 'Iron Ore', ['ore'])).toEqual(['ore']);
+    expect(findNodes(mine, catalog, 'Miner Mk.2', ['ore'])).toEqual([]);
+  });
+
   it('пустая строка и пробелы ничего не находят', () => {
     expect(findNodes(graph, catalog, '', order)).toEqual([]);
     expect(findNodes(graph, catalog, '   ', order)).toEqual([]);
