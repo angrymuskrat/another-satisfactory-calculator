@@ -12,7 +12,10 @@ export function findNodes(graph: SchematicModel, catalog: Catalog, query: string
   if (!needle) return [];
   const items = new Map(catalog.items.map(i => [i.id, searchNames('item', i.id, i.name)]));
   const recipes = new Map(catalog.recipes.map(r => [r.id, searchNames('recipe', r.id, r.name)]));
-  const buildings = new Map(catalog.buildings.map(b => [b.id, searchNames('building', b.id, b.name)]));
+  const buildings = new Map([
+    ...catalog.buildings.map(b => [b.id, searchNames('building', b.id, b.name)] as const),
+    ...catalog.miners.map(m => [m.id, searchNames('miner', m.id, m.name)] as const),
+  ]);
   const t = messages();
   const hits = new Set(graph.nodes.filter(n => [
     renderMessage(n.label, t), n.buildingId && buildings.get(n.buildingId), n.itemId && items.get(n.itemId),
