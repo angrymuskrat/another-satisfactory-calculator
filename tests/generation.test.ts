@@ -1,13 +1,16 @@
 import { beforeAll, expect, it } from 'vitest';
 import catalogJson from '../packages/game-data/catalog.json';
-import type { Catalog } from '../packages/domain/types';
+import type { Catalog, Result } from '../packages/domain/types';
 import { createDefaultPlan } from '../packages/domain/defaults';
 import { createHighs } from '../packages/solver/highs';
 import { solve } from '../packages/solver/solve';
 import { validateResult } from '../packages/solver/validate';
 import { buildConstruction } from '../packages/domain/construction';
+import { renderMessage } from '../apps/web/src/i18n/renderMessage';
+import { ru } from '../apps/web/src/i18n/ru';
 const catalog = catalogJson as Catalog;
 const conservativeFailure = { status: 'error', message: expect.stringContaining('В консервативной модели автоподбора частот допустимый план не найден') };
+const rendered = (result: Result) => ({ ...result, message: renderMessage(result.message, ru) });
 let highs: Awaited<ReturnType<typeof createHighs>>;
 beforeAll(async () => { highs = await createHighs(); });
 it('импортирует базовые семейства с точными расходами на 100%', () => {
@@ -37,10 +40,10 @@ it('покрывает локальный пик, учитывает топли�
   expect(result.steps.find(s => s.recipeId === 'generate-coal')?.installedMachines).toBe(1);
   expect(validateResult(catalog, plan, result).errors).toEqual([]);
   const forged = structuredClone(result); forged.fuelProvenance!.sources = [];
-  expect(validateResult(catalog, plan, forged).errors).toContain('Топливо не обеспечено выбранным первичным сырьём.');
+  expect(validateResult(catalog, plan, forged).errors.map(e => renderMessage(e, ru))).toContain('Топливо не обеспечено выбранным первичным сырьём.');
   expect(buildConstruction(catalog, plan, result).production.some(g => g.recipeId === 'generate-coal')).toBe(true);
-  result.generation!.power = 1000; expect(validateResult(catalog, plan, result).errors).toContain('Неверная сводка генерации.');
-  plan.settings.inputLimits = { water: 0 }; expect(solve(catalog, plan, highs)).toMatchObject(conservativeFailure);
+  result.generation!.power = 1000; expect(validateResult(catalog, plan, result).errors.map(e => renderMessage(e, ru))).toContain('Неверная сводка генерации.');
+  plan.settings.inputLimits = { water: 0 }; expect(rendered(solve(catalog, plan, highs))).toMatchObject(conservativeFailure);
 });
 it.each(['crude-oil', 'uranium'] as const)('совместно считает топливную цепочку %s, отходы и ограничения', family => {
   // Small hand-computable factory using the imported generator coefficients;
@@ -62,16 +65,16 @@ it.each(['crude-oil', 'uranium'] as const)('совместно считает т
   expect(validateResult(local, plan, result).errors).toEqual([]);
   if (family === 'uranium') {
     expect(result.exports).toEqual([{ itemId: 'uranium-waste', rate: 10 }]);
-    delete plan.exports; expect(solve(local, plan, highs)).toMatchObject(conservativeFailure);
+    delete plan.exports; expect(rendered(solve(local, plan, highs))).toMatchObject(conservativeFailure);
   }
-  plan.settings.buildingLimits = { [gen.buildingId]: 0 }; expect(solve(local, plan, highs)).toMatchObject(conservativeFailure);
+  plan.settings.buildingLimits = { [gen.buildingId]: 0 }; expect(rendered(solve(local, plan, highs))).toMatchObject(conservativeFailure);
 });
 it('не открывает генератор в мире скрыто и отклоняет импорт готового топлива', () => {
   const plan = createDefaultPlan(catalog); plan.mode = 'target'; plan.settings.pareto = true; plan.settings.selfSupply = 'coal';
   plan.world = { id: 'w', revision: 1, unlockedRecipeIds: ['iron-ingot'], unlockedBuildingIds: ['smelter'], beltId: plan.settings.beltId, pipeId: plan.settings.pipeId, overclockUnlocked: true, unlockedMilestoneIds: [] };
-  expect(solve(catalog, plan, highs).message).toContain('генератора');
+  expect(renderMessage(solve(catalog, plan, highs).message, ru)).toContain('генератора');
   delete plan.world; plan.sources.push({ ...plan.sources[0], id: 'fuel', itemId: 'fuel', kind: 'flow' });
-  expect(solve(catalog, plan, highs).message).toContain('первичное сырьё');
+  expect(renderMessage(solve(catalog, plan, highs).message, ru)).toContain('первичное сырьё');
 });
 it('выбор угля требует угольное сырьё, не заменяет его преобразованием железа', () => {
   const plan = createDefaultPlan(catalog); plan.mode = 'target'; plan.settings.pareto = true; plan.settings.selfSupply = 'coal';
@@ -79,5 +82,5 @@ it('выбор угля требует угольное сырьё, не зам�
   plan.settings.enabledRecipeIds = ['iron-ingot', 'coal-iron', 'reanimated-sam', 'generate-coal'];
   plan.settings.inputLimits = { coal: 0 };
   plan.sources = ['iron-ore', 'sam', 'water'].map(itemId => ({ id: itemId, itemId, kind: 'flow', limit: 100, count: 1, purity: 1, minerId: '', clock: 100 }));
-  expect(solve(catalog, plan, highs)).toMatchObject(conservativeFailure);
+  expect(rendered(solve(catalog, plan, highs))).toMatchObject(conservativeFailure);
 });

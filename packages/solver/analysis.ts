@@ -2,6 +2,7 @@ import type { Catalog, Plan, Result } from '../domain/types';
 import { hasSolution } from '../domain/types';
 import { effectivePlan } from '../domain/availability';
 import { emptyResult, solve } from './solve';
+import { DomainError, msg, type Message, type MessageRef } from '../domain/messages';
 import { applyBatch } from '../domain/batch';
 import { buildConstruction } from '../domain/construction';
 import { buildComplexity } from '../domain/complexity';
@@ -17,7 +18,7 @@ type Change =
   | { kind: 'building-limit'; id: string; value: number }
   | { kind: 'recipe' | 'building' | 'unlock-recipe' | 'unlock-building'; id: string }
   | { kind: 'sink' };
-export interface ConstraintCandidate { id: string; label: string; change: Change }
+export interface ConstraintCandidate { id: string; label: Message; change: Change }
 export interface Delta { before: number; after: number; delta: number }
 export interface FlowDelta extends Delta { id: string; itemId: string }
 export interface Summary {
@@ -31,20 +32,27 @@ export interface Comparison {
   recipes: { id: string; cycles: Delta; machines: Delta }[];
 }
 export interface AnalysisVariant {
-  id: string; label: string; candidateIds: string[]; result: Result;
+  id: string; label: Message; candidateIds: string[]; result: Result;
   summary: Summary | null; comparison: Comparison | null; benefit: Benefit;
 }
 export interface AnalysisReport {
   residues?: ResidueReport;
   kind: AnalysisRequest['kind']; baseline: Result; baselineSummary: Summary | null;
   variants: AnalysisVariant[]; noProductionPath: boolean; complete: boolean;
-  omittedCandidates: number; notes: string[];
+  omittedCandidates: number; notes: Message[];
 }
 const EPSILON = 1e-5;
 const delta = (before: number, after: number): Delta => ({ before, after, delta: after - before });
 const differs = (a: number, b: number) => Math.abs(a - b) > EPSILON + Math.max(Math.abs(a), Math.abs(b)) * 1e-7;
 const increasedLimit = (value: number, minimum: number) => Math.min(1e9, value + Math.max(minimum, value));
-export const objectiveLabels: Record<Plan['settings']['objective'], string> = { power: 'Экономия энергии', 'smooth-power': 'Ровная нагрузка с подбором частот', resources: 'Экономия выбранного сырья', buildings: 'Меньше зданий' };
+export const objectiveLabels: Record<Plan['settings']['objective'], Message> = { power: msg('analysis.objectivePower'), 'smooth-power': msg('analysis.objectiveSmoothPower'), resources: msg('analysis.objectiveResources'), buildings: msg('analysis.objectiveBuildings') };
+const joint = (labels: Message[]) => msg('analysis.joint', Object.fromEntries(labels.map((label, i) => [i, label])));
+const perMinute = (fluid: boolean | undefined) => msg(fluid ? 'analysis.perMinuteFluid' : 'analysis.perMinuteItems');
+/** A limit key absent from the catalog is printed as the id itself. */
+function limitedBuilding(catalog: Catalog, id: string): MessageRef | string {
+  if (catalog.buildings.some(b => b.id === id)) return { ref: 'building', id };
+  return catalog.miners.some(m => m.id === id) ? { ref: 'miner', id } : id;
+}
 
 export const ALTERNATE_LIMIT = 24;
 /** Disabled alternates the world allows that produce an item of the solved chain; a recipe without such an output cannot change the plan alone. */
@@ -64,37 +72,39 @@ export function constraintCandidates(catalog: Catalog, plan: Plan): ConstraintCa
     const label = sourceLabel(catalog, plan, source.id, source.itemId);
     if (source.limit !== null && source.limit < 1e9) {
       const value = increasedLimit(source.limit, 60);
-      candidates.push({ id: `source-limit:${source.id}`, label: `${label}: лимит ${source.limit} → ${value} ${catalog.items.find(i => i.id === source.itemId)?.fluid ? 'м³/мин' : 'шт/мин'}`, change: { kind: 'source-limit', id: source.id, value } });
+      candidates.push({ id: `source-limit:${source.id}`, label: msg('analysis.sourceLimit', { source: label, limit: source.limit, value, unit: perMinute(catalog.items.find(i => i.id === source.itemId)?.fluid) }), change: { kind: 'source-limit', id: source.id, value } });
     }
-    if (source.kind === 'node' && source.count < 10000) candidates.push({ id: `source-node:${source.id}`, label: `${label}: добавить один добытчик (${source.count} → ${source.count + 1}); дополнительный лимит сохраняется`, change: { kind: 'source-node', id: source.id, value: source.count + 1 } });
+    if (source.kind === 'node' && source.count < 10000) candidates.push({ id: `source-node:${source.id}`, label: msg('analysis.sourceAddMiner', { source: label, count: source.count, next: source.count + 1 }), change: { kind: 'source-node', id: source.id, value: source.count + 1 } });
   }
   if (plan.settings.resourcePolicy === 'listed-only' && plan.sources.length < 512) {
     for (const item of catalog.items.filter(i => i.raw && !plan.sources.some(s => s.itemId === i.id))) {
       let sourceId = `analysis:source:${item.id}`;
       while (plan.sources.some(s => s.id === sourceId)) sourceId += ':new';
-      candidates.push({ id: `source-add:${item.id}`, label: `Добавить ${item.name}: внешний поток 60 ${item.fluid ? 'м³/мин' : 'шт/мин'}; энергия поставки неизвестна и исключена`, change: { kind: 'source-add', itemId: item.id, sourceId, value: 60 } });
+      candidates.push({ id: `source-add:${item.id}`, label: msg('analysis.sourceAddFlow', { item: { ref: 'item', id: item.id }, rate: 60, unit: perMinute(item.fluid) }), change: { kind: 'source-add', itemId: item.id, sourceId, value: 60 } });
     }
   }
   for (const kind of ['powerLimit', 'peakPowerLimit'] as const) {
     const limit = plan.settings[kind];
     if (limit != null && limit < 1e9) {
       const value = increasedLimit(limit, 10);
-      candidates.push({ id: kind, label: `${kind === 'powerLimit' ? 'Средняя мощность' : 'Максимальная нагрузка'}: ${limit} → ${value} МВт; резерв сохраняется`, change: { kind, value } });
+      candidates.push({ id: kind, label: msg(kind === 'powerLimit' ? 'analysis.powerLimit' : 'analysis.peakPowerLimit', { limit, value }), change: { kind, value } });
     }
   }
   for (const [id, limit] of Object.entries(plan.settings.buildingLimits ?? {})) {
     if (limit >= 10000) continue;
-    candidates.push({ id: `building-limit:${id}`, label: `${catalog.buildings.find(b => b.id === id)?.name ?? catalog.miners.find(b => b.id === id)?.name ?? id}: лимит зданий ${limit} → ${limit + 1}`, change: { kind: 'building-limit', id, value: limit + 1 } });
+    candidates.push({ id: `building-limit:${id}`, label: msg('analysis.buildingLimit', { building: limitedBuilding(catalog, id), limit, next: limit + 1 }), change: { kind: 'building-limit', id, value: limit + 1 } });
   }
   const buildings = [...new Map([...catalog.buildings, ...catalog.miners].map(b => [b.id, b])).values()];
   for (const building of buildings) {
-    if (catalog.buildings.some(b => b.id === building.id) && !plan.settings.enabledBuildingIds.includes(building.id)) candidates.push({ id: `building:${building.id}`, label: `Разрешить здание в плане: ${building.name}`, change: { kind: 'building', id: building.id } });
-    if (plan.world && !plan.world.unlockedBuildingIds.includes(building.id)) candidates.push({ id: `unlock-building:${building.id}`, label: `Открыть в мире здание: ${building.name} (локальный выбор сохраняется)`, change: { kind: 'unlock-building', id: building.id } });
+    const name: MessageRef = { ref: catalog.miners.some(m => m.id === building.id) ? 'miner' : 'building', id: building.id };
+    if (catalog.buildings.some(b => b.id === building.id) && !plan.settings.enabledBuildingIds.includes(building.id)) candidates.push({ id: `building:${building.id}`, label: msg('analysis.enableBuilding', { building: name }), change: { kind: 'building', id: building.id } });
+    if (plan.world && !plan.world.unlockedBuildingIds.includes(building.id)) candidates.push({ id: `unlock-building:${building.id}`, label: msg('analysis.unlockBuilding', { building: name }), change: { kind: 'unlock-building', id: building.id } });
   }
-  if (!plan.settings.allowSink && sinkAvailable(catalog, plan)) candidates.push({ id: 'sink', label: 'Разрешить утилизацию принимаемых твёрдых предметов в AWESOME Sink', change: { kind: 'sink' } });
+  if (!plan.settings.allowSink && sinkAvailable(catalog, plan)) candidates.push({ id: 'sink', label: msg('analysis.enableSink'), change: { kind: 'sink' } });
   for (const recipe of catalog.recipes) {
-    if (!plan.settings.enabledRecipeIds.includes(recipe.id)) candidates.push({ id: `recipe:${recipe.id}`, label: `Разрешить рецепт в плане: ${recipe.name}`, change: { kind: 'recipe', id: recipe.id } });
-    if (plan.world && !plan.world.unlockedRecipeIds.includes(recipe.id)) candidates.push({ id: `unlock-recipe:${recipe.id}`, label: `Открыть в мире рецепт: ${recipe.name} (локальный выбор сохраняется)`, change: { kind: 'unlock-recipe', id: recipe.id } });
+    const name: MessageRef = { ref: 'recipe', id: recipe.id };
+    if (!plan.settings.enabledRecipeIds.includes(recipe.id)) candidates.push({ id: `recipe:${recipe.id}`, label: msg('analysis.enableRecipe', { recipe: name }), change: { kind: 'recipe', id: recipe.id } });
+    if (plan.world && !plan.world.unlockedRecipeIds.includes(recipe.id)) candidates.push({ id: `unlock-recipe:${recipe.id}`, label: msg('analysis.unlockRecipe', { recipe: name }), change: { kind: 'unlock-recipe', id: recipe.id } });
   }
   return candidates;
 }
@@ -198,14 +208,14 @@ function rankVariants(plan: Plan, variants: AnalysisVariant[]) {
 /** Full independent solves; one shared deadline and a per-solve allowance leave room for other probes. */
 export function analyze(catalog: Catalog, input: Plan, highs: Parameters<typeof solve>[2], request: AnalysisRequest, deadline = performance.now() + 20000): AnalysisReport {
   const plan = applyBatch(structuredClone(input));
-  const run = (variant: Plan) => performance.now() >= deadline ? emptyResult('timeout', 'Бюджет времени анализа исчерпан.')
+  const run = (variant: Plan) => performance.now() >= deadline ? emptyResult('timeout', msg('analysis.timeBudgetExhausted'))
     : solve(catalog, variant, highs, Math.min(deadline, performance.now() + 5000));
   const baseline = run(plan);
   const baselineSummary = hasSolution(baseline) ? summarizeResult(catalog, plan, baseline) : null;
   const report: AnalysisReport = { kind: request.kind, baseline, baselineSummary, variants: [],
     noProductionPath: plan.mode === 'maximize' && baseline.status === 'optimal' && baseline.objectiveValue <= 0 && baseline.products.every(p => p.rate === 0),
     complete: !['timeout', 'error'].includes(baseline.status), omittedCandidates: 0, notes: [] };
-  const add = (id: string, label: string, variant: Plan, candidateIds: string[] = []) => {
+  const add = (id: string, label: Message, variant: Plan, candidateIds: string[] = []) => {
     const result = run(variant), summary = hasSolution(result) ? summarizeResult(catalog, variant, result) : null;
     const comparison = baselineSummary && summary ? compare(baseline, result, baselineSummary, summary) : null;
     report.variants.push({ id, label, candidateIds, result, summary, comparison, benefit: benefit(plan, baseline, result, comparison) });
@@ -215,47 +225,47 @@ export function analyze(catalog: Catalog, input: Plan, highs: Parameters<typeof 
     report.residues = compareResidueRoutes(catalog, input, request, baseline, run, deadline);
     report.complete &&= report.residues.complete;
   } else if (request.kind === 'expansion') {
-    for (const [expansion, label] of [['keep', 'Оставить существующее производство'], ['add', 'Сохранить и добавить'], ['rebuild', 'Перестроить производство']] as const) add(expansion, label, { ...structuredClone(plan), expansion });
-    report.notes.push('Один заказ, источники и бюджет. «Оставить» использует только существующие производственные линии; «добавить» сохраняет их настройки; «перестроить» разрешает заменить все линии. Добыча и утилизация рассчитываются заново. Возврат материалов после демонтажа не моделируется.');
+    for (const [expansion, label] of [['keep', 'analysis.expansionKeep'], ['add', 'analysis.expansionAdd'], ['rebuild', 'analysis.expansionRebuild']] as const) add(expansion, msg(label), { ...structuredClone(plan), expansion });
+    report.notes.push(msg('analysis.noteExpansion'));
   } else if (request.kind === 'objectives') {
     for (const objective of ['power', 'smooth-power', 'resources', 'buildings'] as const) add(objective, objectiveLabels[objective], { ...structuredClone(plan), settings: { ...structuredClone(plan.settings), objective } });
-    report.notes.push('Заказ, разрешённая потеря выпуска, мир и ограничения одинаковы. «Ровная нагрузка» сначала минимизирует число машин, затем подбирает частоты не выше заданных для экономии энергии. Остальные варианты используют фиксированные частоты. Приближённый расчёт не доказывает глобальный энергетический оптимум. Расход сырья — условная стоимость с весами плана.');
+    report.notes.push(msg('analysis.noteObjectives'));
   } else if (request.kind === 'alternates') {
     const { ids, omitted } = alternateCandidates(catalog, plan, baseline);
     report.omittedCandidates = omitted;
     for (const id of ids) {
       const variant = structuredClone(plan);
       variant.settings.enabledRecipeIds = [...variant.settings.enabledRecipeIds, id];
-      add(id, catalog.recipes.find(r => r.id === id)!.name, variant, [id]);
+      add(id, msg('analysis.alternate', { recipe: { ref: 'recipe', id } }), variant, [id]);
     }
     report.variants = rankVariants(plan, report.variants);
-    report.notes.push('Каждая альтернатива проверена отдельным полным решением с тем же заказом, миром и ограничениями. Совместная польза нескольких альтернатив не оценивается. Взвешенное сырьё использует веса плана; это условная стоимость, а не доказательство дефицита.');
-    if (!ids.length) report.notes.push('Нет выключенных альтернатив, доступных миру и разрешённым зданиям, которые производят предметы этой цепочки.');
-    if (omitted) report.notes.push(`Проверены первые ${ids.length} альтернатив, ещё ${omitted} пропущены. Их можно проверить в каталоге рецептов.`);
+    report.notes.push(msg('analysis.noteAlternates'));
+    if (!ids.length) report.notes.push(msg('analysis.noteNoAlternates'));
+    if (omitted) report.notes.push(msg('analysis.noteAlternatesOmitted', { checked: ids.length, omitted }));
   } else if (request.kind === 'recipes') {
     const ids = [...new Set(request.recipeIds)];
-    if (!ids.length || ids.some(id => !catalog.recipes.some(r => r.id === id))) throw new Error('Выберите существующие рецепты для сравнения.');
+    if (!ids.length || ids.some(id => !catalog.recipes.some(r => r.id === id))) throw new DomainError('analysis.recipesMissing');
     const selected = ids.slice(0, 12); report.omittedCandidates = ids.length - selected.length;
     const toggle = (recipeIds: string[]) => {
       const variant = structuredClone(plan), enabled = new Set(variant.settings.enabledRecipeIds);
       for (const id of recipeIds) { if (enabled.has(id)) enabled.delete(id); else enabled.add(id); }
       variant.settings.enabledRecipeIds = [...enabled]; return variant;
     };
-    const label = (id: string) => `${plan.settings.enabledRecipeIds.includes(id) ? 'Выключить' : 'Разрешить'}: ${catalog.recipes.find(r => r.id === id)!.name}`;
+    const label = (id: string) => msg(plan.settings.enabledRecipeIds.includes(id) ? 'analysis.toggleDisable' : 'analysis.toggleEnable', { recipe: { ref: 'recipe', id } });
     for (const id of selected) add(id, label(id), toggle([id]), [id]);
-    if (selected.length > 1) add('joint', `Совместно: ${selected.map(label).join('; ')}`, toggle(selected), selected);
-    report.notes.push('Меняется только разрешение указанных рецептов. Открытия мира и здания сохраняются. Совместная польза проверяется отдельным решением.');
+    if (selected.length > 1) add('joint', joint(selected.map(label)), toggle(selected), selected);
+    report.notes.push(msg('analysis.noteRecipes'));
   } else {
     const candidates = constraintCandidates(catalog, plan);
     const ids = [...new Set(request.candidateIds ?? candidates.slice(0, 8).map(c => c.id))];
-    if (ids.some(id => !candidates.some(c => c.id === id))) throw new Error('Ограничения изменились. Повторите выбор проверок.');
+    if (ids.some(id => !candidates.some(c => c.id === id))) throw new DomainError('analysis.constraintsChanged');
     const selected = ids.slice(0, 12).map(id => candidates.find(c => c.id === id)!);
     report.omittedCandidates = candidates.length - selected.length;
     for (const candidate of selected) add(candidate.id, candidate.label, applyChanges(plan, [candidate.change]), [candidate.id]);
-    if (selected.length > 1) add('joint', `Совместно: ${selected.map(c => c.label).join('; ')}`, applyChanges(plan, selected.map(c => c.change)), selected.map(c => c.id));
-    report.notes.push('Заполненный источник — признак насыщения, не доказательство пользы расширения. «Нет улучшения» относится только к названному изменению и его величине. Совместный результат не доказывает необходимость каждого изменения; минимальный набор причин не установлен.');
-    if (report.omittedCandidates) report.notes.push(`Другие проверки не выполнены: ${report.omittedCandidates}. Выберите их отдельно. Отсутствие пользы одиночных изменений не исключает совместных ограничений или отсутствующих источников.`);
+    if (selected.length > 1) add('joint', joint(selected.map(c => c.label)), applyChanges(plan, selected.map(c => c.change)), selected.map(c => c.id));
+    report.notes.push(msg('analysis.noteConstraints'));
+    if (report.omittedCandidates) report.notes.push(msg('analysis.noteOtherChecksSkipped', { count: report.omittedCandidates }));
   }
-  if (!report.complete) report.notes.push('Анализ завершён частично: тайм-аут или ошибка не доказывают отсутствие пользы.');
+  if (!report.complete) report.notes.push(msg('analysis.notePartial'));
   return report;
 }

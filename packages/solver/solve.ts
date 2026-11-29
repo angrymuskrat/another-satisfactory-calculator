@@ -11,11 +11,12 @@ import { balancedClock } from '../domain/production';
 import { hasSolution } from '../domain/types';
 import { simplerMachineAllowance } from '../domain/complexity';
 import { configureBeltRouting, solveWithBeltRouting, type RoutingAttempt } from './beltRouting';
+import { DomainError, messageOf, msg, plainText, type Message } from '../domain/messages';
 type Highs = Awaited<ReturnType<typeof loadHighs>>;
 const tolerance = (value: number) => 1e-8 + Math.abs(value) * 1e-9;
 const clean = (value: number) => Math.max(0, value);
 const physicalCount = (equivalent: number) => Math.max(1, Math.ceil(equivalent - 1e-7));
-export function emptyResult(status: Result['status'], message: string): Result {
+export function emptyResult(status: Result['status'], message: Message): Result {
   return { status, message, products: [], steps: [], resources: [], surplus: [], power: 0, productionPower: 0, extractionPower: 0, sinkPower: 0, installedPower: 0, objectiveValue: 0, warnings: [], diagnostics: [], maxBalanceError: 0 };
 }
 export interface SolveOptions { primary?: string; inputCaps?: Record<string, number>; powerCap?: number; routingAttempt?: RoutingAttempt; retainOnTimeout?: boolean }
@@ -28,13 +29,13 @@ export function solve(catalog: Catalog, input: Plan, highs: Highs, deadline = pe
     if (input.settings.beltRouting?.enabled && !routingAttempt) return solveWithBeltRouting(catalog, input, deadline, (candidate, limit, attempt) => solve(catalog, candidate, highs, limit, { ...options, retainOnTimeout: false, routingAttempt: attempt }));
     const plan = effectivePlan(catalog, applyBatch(parsePlan(input)));
     requested = plan;
-    if (plan.mode === 'maximize' && plan.targets.some(t => t.rate <= 0)) return emptyResult('error', 'Пропорция должна быть положительной.');
+    if (plan.mode === 'maximize' && plan.targets.some(t => t.rate <= 0)) return emptyResult('error', msg('solve.ratioNotPositive'));
     if (plan.targets.some(t => (plan.mode === 'target' && t.rate > 0 && t.rate < 1e-6)
       || ((t.minRate ?? 0) > 0 && t.minRate! < 1e-6) || (t.maxRate != null && t.maxRate > 0 && t.maxRate < 1e-6))) {
-      return emptyResult('error', 'Положительные границы и заданный выпуск должны быть не меньше 0,000001 в минуту. Увеличьте масштаб расчёта; ноль остаётся отдельным запретом.');
+      return emptyResult('error', msg('solve.rateTooSmall'));
     }
     const built = buildModel(catalog, plan);
-    if (plan.settings.pareto && plan.mode !== 'target') return emptyResult('error', 'Обзор Парето требует заданный выпуск или партию.');
+    if (plan.settings.pareto && plan.mode !== 'target') return emptyResult('error', msg('solve.paretoNeedsTarget'));
     const routing = routingAttempt ? configureBeltRouting(built, catalog, plan, routingAttempt, deadline) : null;
     approximatePower = built.recipeVariables.some(r => r.autoClock);
     const { model } = built;
@@ -89,7 +90,7 @@ export function solve(catalog: Catalog, input: Plan, highs: Highs, deadline = pe
       let optimum: number;
       try { optimum = optimizeRaw(objective, maximize); }
       catch (error) {
-        if (confirmed && error instanceof SolveFailure && error.status === 'infeasible') throw new SolveFailure('error', 'Численный сбой уточнения уже найденного решения. Невыполнимость исходного заказа не доказана.');
+        if (confirmed && error instanceof SolveFailure && error.status === 'infeasible') throw new SolveFailure('error', msg('solve.refinementNumericFailure'));
         throw error;
       }
       if (integerFlows.size) {
@@ -99,11 +100,11 @@ export function solve(catalog: Catalog, input: Plan, highs: Highs, deadline = pe
           for (const [variable, flows] of integerFlows) fixCount(variable, flows);
           const physicalOptimum = optimizeRaw(objective, maximize);
           if ((maximize ? optimum - physicalOptimum : physicalOptimum - optimum) > 10 * tolerance(optimum)) {
-            throw new SolveFailure('error', 'Не удалось подтвердить цель с физически целыми машинами. Увеличьте масштаб потоков и повторите расчёт.');
+            throw new SolveFailure('error', msg('solve.integerMachinesUnconfirmed'));
           }
           optimum = physicalOptimum;
         } catch (error) {
-          if (error instanceof SolveFailure && error.status === 'infeasible') throw new SolveFailure('error', 'Численный допуск не позволил подтвердить физические количества машин. Увеличьте масштаб потоков; невыполнимость заказа не доказана.');
+          if (error instanceof SolveFailure && error.status === 'infeasible') throw new SolveFailure('error', msg('solve.integerToleranceFailure'));
           throw error;
         } finally {
           model.constraints.length = constraints;
@@ -132,8 +133,7 @@ export function solve(catalog: Catalog, input: Plan, highs: Highs, deadline = pe
         const result = materialize(candidate);
         if (!hasSolution(result)) continue;
         result.status = 'approximate';
-        result.message = 'Получен проверенный план. Время уточнения по полному набору рецептов истекло.'
-          + (machineMinimum !== undefined ? ` Подтверждённый минимум для этого выпуска в полной модели — ${machineMinimum} машин.` : '');
+        result.message = msg('solve.timedOutWithPlan', machineMinimum !== undefined ? { machineMinimum } : undefined);
         result.modelNotes?.unshift(result.message);
         result.searchProgress = { completedTiers, currentCost: cost(candidate), machineMinimum };
         return result;
@@ -265,10 +265,10 @@ export function solve(catalog: Catalog, input: Plan, highs: Highs, deadline = pe
     }
     return materialize(values);
     function materialize(values: Record<string, number>): Result {
-      const result = emptyResult('optimal', 'Оптимальная схема найдена в модели заданных частот.');
+      const result = emptyResult('optimal', msg('solve.optimalFixedClock'));
       if (approximatePower) {
         result.status = 'approximate';
-        result.message = 'Подобраны число машин и рабочие частоты. Допустимый план с приближённой оптимизацией энергии; точные мощности проверены.';
+        result.message = msg('solve.autoClockApproximate');
       }
       result.objectiveValue = objectiveValue;
       if (machineBudget) result.machineBudget = { ...machineBudget, used: Math.round(dot(built.machineCount, values)) };
@@ -310,25 +310,27 @@ export function solve(catalog: Catalog, input: Plan, highs: Highs, deadline = pe
         result.generation = { power: dot(built.generation, values), importPower, localPower: result.power - importPower, localPeak: result.installedPower - importPower, reserve: plan.settings.powerReserve ?? 0 };
       }
       result.modelNotes = [];
-      result.modelNotes.push('Средняя мощность рассчитана по доле времени работы на заданной частоте. Простой и пусковые процессы не учитываются; установленная мощность показана отдельно.');
-      if (plan.settings.pareto) result.modelNotes.push('Приближённый обзор Парето: энергия и каждый входной ресурс сравниваются отдельно. Минимизация количества машин и бюджет дополнительных машин не применяются.');
-      if (!plan.settings.pareto && plan.settings.objective === 'smooth-power') result.modelNotes.push(`${recipesFirst && machineBudget ? `После выпуска найден минимум ${machineBudget.minimum} физических машин; в бюджете до ${machineBudget.limit} машин минимизируется число разных рецептов, затем машины и энергия. Вне бюджета более простой план не исключён.` : machineBudget ? `После выпуска найден минимум ${machineBudget.minimum} физических машин; энергия минимизируется в бюджете до ${machineBudget.limit} машин.` : plan.settings.resourcesFirst ? 'После выпуска минимизируется взвешенное сырьё, затем число машин и энергия.' : 'После выпуска минимизируется число машин, затем энергия.'} Частоты подбираются от 1% до заданного предела. Одинаковые машины группы получают равномерную нагрузку. Закреплённые линии сохраняются; ниже минимальной частоты возможны простои. Фазы циклов и фактический график сети не моделируются.`);
-      if (approximatePower) result.modelNotes.push('Решатель использует консервативную кусочно-линейную оценку мощности. Показанные МВт пересчитаны по нелинейной формуле и проверены с исходными лимитами. Глобальный оптимум точной нелинейной модели не доказан.');
-      if (built.sourceVariables.some(s => s.source.kind === 'flow' && s.source.importPower == null && (values[s.variable] ?? 0) > 1e-7)) result.warnings.push('Энергия получения внешних потоков с неизвестной стоимостью не включена в расчёт. Для учёта добычи укажите месторождения или стоимость импорта.');
-      if (result.somersloops) result.warnings.push('Усиление рассчитано по среднему выходу за несколько циклов. Конечный бюджет занят физическими машинами, включая простаивающие закреплённые линии.');
-      if (result.exports.length) result.warnings.push('Отгрузки требуют постоянного потребления в другой фабрике. Они не создают там источник автоматически.');
-      if (built.recipeVariables.some(r => (values[r.variable] ?? 0) > 1e-7 && (r.recipe.powerEstimated || catalog.buildings.find(b => b.id === r.recipe.buildingId)?.powerEstimated))) result.warnings.push('Для некоторых зданий мощность оценочная: см. отчёт каталога. Оптимум относится к этим коэффициентам.');
-      if (!catalog.provenance.verified) result.modelNotes.push('Полная сверка каталога не подтверждена. Статус рецептов, мощности, локализации и группировки указан отдельно в сведениях о данных.');
-      if (plan.settings.allowSink && !plan.settings.enabledBuildingIds.includes('awesome-sink')) result.warnings.push('Утилизация включена, но Умный утилизатор недоступен в технологиях.');
-      if (plan.policy === 'weighted' && plan.mode === 'maximize') result.warnings.push('После выполнения заданных минимумов взвешенный выпуск может выделить оставшиеся ресурсы одному продукту.');
-      if (plan.batch && plan.targets.every(t => t.rate === 0)) result.message = 'Партия уже есть на складе. Новая выработка не требуется.';
-      else if (result.products.every(p => p.rate < 1e-7)) result.diagnostics.push('Доступные источники и рецепты не обеспечивают положительный выпуск выбранных продуктов.');
-      for (const r of result.resources) if (r.limit !== null && r.limit > 0 && r.limit - r.rate < 1e-5) result.diagnostics.push(`Исчерпан источник: ${catalog.items.find(i => i.id === r.itemId)?.name ?? r.itemId} (${plan.sources.find(s => s.id === r.sourceId)?.name || r.sourceId}). Это не доказывает пользу расширения — проверьте повторным расчётом.`);
-      if (plan.settings.powerLimit !== null && Math.abs(result.power - plan.settings.powerLimit) < 1e-5) result.diagnostics.push('Достигнут лимит средней мощности.');
+      result.modelNotes.push(msg('solve.noteAveragePower'));
+      if (plan.settings.pareto) result.modelNotes.push(msg('solve.noteParetoApproximate'));
+      if (!plan.settings.pareto && plan.settings.objective === 'smooth-power') result.modelNotes.push(msg('solve.noteSmoothPower', { order: recipesFirst && machineBudget ? msg('solve.smoothRecipesFirst', { minimum: machineBudget.minimum, limit: machineBudget.limit })
+        : machineBudget ? msg('solve.smoothMachineBudget', { minimum: machineBudget.minimum, limit: machineBudget.limit })
+        : plan.settings.resourcesFirst ? msg('solve.smoothResourcesFirst') : msg('solve.smoothMachinesFirst') }));
+      if (approximatePower) result.modelNotes.push(msg('solve.noteConservativePower'));
+      if (built.sourceVariables.some(s => s.source.kind === 'flow' && s.source.importPower == null && (values[s.variable] ?? 0) > 1e-7)) result.warnings.push(msg('solve.importPowerUnknown'));
+      if (result.somersloops) result.warnings.push(msg('solve.somersloopAverage'));
+      if (result.exports.length) result.warnings.push(msg('solve.exportsNeedConsumer'));
+      if (built.recipeVariables.some(r => (values[r.variable] ?? 0) > 1e-7 && (r.recipe.powerEstimated || catalog.buildings.find(b => b.id === r.recipe.buildingId)?.powerEstimated))) result.warnings.push(msg('solve.estimatedPower'));
+      if (!catalog.provenance.verified) result.modelNotes.push(msg('solve.noteCatalogUnverified'));
+      if (plan.settings.allowSink && !plan.settings.enabledBuildingIds.includes('awesome-sink')) result.warnings.push(msg('solve.sinkUnavailable'));
+      if (plan.policy === 'weighted' && plan.mode === 'maximize') result.warnings.push(msg('solve.weightedSingleProduct'));
+      if (plan.batch && plan.targets.every(t => t.rate === 0)) result.message = msg('solve.batchInStock');
+      else if (result.products.every(p => p.rate < 1e-7)) result.diagnostics.push(msg('solve.noPositiveOutput'));
+      for (const r of result.resources) if (r.limit !== null && r.limit > 0 && r.limit - r.rate < 1e-5) result.diagnostics.push(msg('solve.sourceExhausted', { item: { ref: 'item', id: r.itemId }, source: plan.sources.find(s => s.id === r.sourceId)?.name || r.sourceId }));
+      if (plan.settings.powerLimit !== null && Math.abs(result.power - plan.settings.powerLimit) < 1e-5) result.diagnostics.push(msg('solve.powerLimitReached'));
       routing?.complete(result, values);
       const validation = validateResult(catalog, plan, result);
       result.maxBalanceError = validation.maxBalanceError;
-      if (validation.errors.length) return { ...emptyResult('error', 'Результат не прошёл проверку баланса или ограничений.'), diagnostics: validation.errors };
+      if (validation.errors.length) return { ...emptyResult('error', msg('solve.validationFailed')), diagnostics: validation.errors };
       return result;
     }
   } catch (error) {
@@ -337,32 +339,32 @@ export function solve(catalog: Catalog, input: Plan, highs: Highs, deadline = pe
         const incumbent = recover?.();
         if (incumbent) return incumbent;
       }
-      if (approximatePower && error.status === 'infeasible') return emptyResult('error', 'В консервативной модели автоподбора частот допустимый план не найден. Невыполнимость точной нелинейной модели не доказана; проверьте ресурсы и лимиты мощности.');
+      if (approximatePower && error.status === 'infeasible') return emptyResult('error', msg('solve.autoClockInfeasible'));
       const result = emptyResult(error.status, {
-        infeasible: 'Заказ невыполним при текущих ресурсах, рецептах, технологиях и лимите мощности.',
-        unbounded: 'Выпуск не ограничен. Задайте конечные источники или лимит мощности.',
-        timeout: 'За отведённое время рабочий план не найден. Поиск можно продолжить.',
-        error: 'Решатель не смог подтвердить результат.', optimal: '', approximate: '',
+        infeasible: msg('solve.infeasible'),
+        unbounded: msg('solve.unbounded'),
+        timeout: msg('solve.timeout'),
+        error: msg('solve.error'), optimal: plainText(''), approximate: plainText(''),
       }[error.status]);
       if (error.detail) result.message = error.detail;
       if (error.status === 'infeasible') {
-        if (input.targets.some(t => (t.minRate ?? 0) > 0)) result.message = 'Заказ и заданные минимумы невыполнимы совместно с текущими ограничениями. Минимумы не были сняты.';
-        result.diagnostics.push('Проверьте необходимые ресурсы, выключенные здания и рецепты, побочные продукты и возможность утилизации. Ограничения не были изменены.');
+        if (input.targets.some(t => (t.minRate ?? 0) > 0)) result.message = msg('solve.minimumsInfeasible');
+        result.diagnostics.push(msg('solve.checkConstraints'));
         if (!routingAttempt && requested.mode === 'target' && requested.targets.some(t => t.rate > 0) && performance.now() < deadline) {
           const targets = requested.targets.filter(t => t.rate > 0);
           const alternative = solve(catalog, { ...requested, batch: undefined, targets, mode: 'maximize', policy: 'proportional', settings: { ...requested.settings, outputSlack: 0 } }, highs, deadline);
           if (hasSolution(alternative)) {
             const fraction = Math.min(...targets.map(t => (alternative.products.find(p => p.itemId === t.itemId)?.rate ?? 0) / t.rate));
             result.feasibleAlternative = { products: alternative.products, fraction, power: alternative.power, bottlenecks: alternative.diagnostics };
-          } else result.diagnostics.push('Дополнительная оценка достижимого выпуска не завершена.');
+          } else result.diagnostics.push(msg('solve.alternativeIncomplete'));
         }
       }
       return result;
     }
-    return emptyResult('error', error instanceof Error ? error.message : 'Неизвестная ошибка расчёта.');
+    return emptyResult('error', messageOf(error, msg('solve.unknownError')));
   }
 }
-class SolveFailure extends Error { constructor(public status: Result['status'], public detail?: string) { super(detail ?? status); } }
+class SolveFailure extends Error { constructor(public status: Result['status'], public detail?: Message) { super(detail?.code ?? status); } }
 function statusOf(status: string): Result['status'] {
   if (status.toLowerCase().includes('unbounded')) return 'unbounded';
   if (status.toLowerCase().includes('infeasible')) return 'infeasible';
@@ -373,6 +375,6 @@ function normalize(expression: Expression): Expression {
   const nonzero = [...expression.values()].filter(v => v !== 0).map(Math.abs);
   if (!nonzero.length) return expression;
   const scale = Math.max(...nonzero);
-  if (Math.min(...nonzero) / scale < 1e-8) throw new Error('Веса или энергетические коэффициенты отличаются более чем в 100 миллионов раз. Уменьшите диапазон.');
+  if (Math.min(...nonzero) / scale < 1e-8) throw new DomainError('solve.weightRange');
   return new Map([...expression].map(([variable, coefficient]) => [variable, coefficient / scale]));
 }

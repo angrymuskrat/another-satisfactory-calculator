@@ -1,3 +1,5 @@
+import { DomainError, msg, type Message } from './messages';
+
 /** An edge is one physical belt; parallel edges represent distinct device ports. */
 export interface RoutingGraph {
   nodes: { id: string; kind: 'input' | 'split' | 'merge' | 'output'; depth: number }[];
@@ -50,7 +52,7 @@ export class DistributionSearch {
   private pending: Generator<{ key: string; operation: Operation }> | undefined;
 
   constructor(private readonly maxDepth: 1 | 2 | 3 | 4) {
-    if (![1, 2, 3, 4].includes(maxDepth)) throw new Error('Глубина должна быть от 1 до 4');
+    if (![1, 2, 3, 4].includes(maxDepth)) throw new DomainError('beltRouting.invalidDepth');
     this.denominator = 6 ** maxDepth;
     const key = pack([encode(this.denominator, 0)]);
     this.states = [key];
@@ -61,7 +63,7 @@ export class DistributionSearch {
   advance(options: { maxStates: number; maxResults: number; deadline?: number }): { results: Distribution[]; complete: boolean; visited: number } {
     const { maxStates, maxResults, deadline = Infinity } = options;
     if (!Number.isSafeInteger(maxStates) || maxStates < 0 || !Number.isSafeInteger(maxResults) || maxResults < 0) {
-      throw new Error('Бюджет поиска должен быть неотрицательным целым числом');
+      throw new DomainError('beltRouting.invalidBudget');
     }
     const results: Distribution[] = [];
     let started = 0;
@@ -159,17 +161,17 @@ export class DistributionSearch {
 }
 
 /** Independent exact-rational graph validator; no trust in recorded depths or shares. */
-export function validateDistribution(distribution: Distribution, maxDepth: number): string[] {
-  const errors: string[] = [];
+export function validateDistribution(distribution: Distribution, maxDepth: number): Message[] {
+  const errors: Message[] = [];
   const { nodes, edges } = distribution.graph;
   const ids = new Map(nodes.map(node => [node.id, node]));
-  if (ids.size !== nodes.length) errors.push('Идентификаторы узлов повторяются');
+  if (ids.size !== nodes.length) errors.push(msg('beltRouting.distributionDuplicateIds'));
   const validFraction = (value: { numerator: number; denominator: number }) =>
     Number.isSafeInteger(value.numerator) && Number.isSafeInteger(value.denominator) && value.numerator > 0 && value.denominator > 0;
   if (edges.some(edge => !validFraction(edge)) || distribution.shares.some(value => !validFraction(value))) {
-    return [...errors, 'Недопустимая положительная рациональная доля'];
+    return [...errors, msg('beltRouting.distributionInvalidFraction')];
   }
-  if (edges.some(edge => !ids.has(edge.from) || !ids.has(edge.to))) return [...errors, 'Ребро ссылается на неизвестный узел'];
+  if (edges.some(edge => !ids.has(edge.from) || !ids.has(edge.to))) return [...errors, msg('beltRouting.distributionUnknownNode')];
   type Rational = { n: bigint; d: bigint };
   const rational = (value: { numerator: number; denominator: number }): Rational => ({ n: BigInt(value.numerator), d: BigInt(value.denominator) });
   const equal = (a: Rational, b: Rational) => a.n * b.d === b.n * a.d;
@@ -178,7 +180,7 @@ export function validateDistribution(distribution: Distribution, maxDepth: numbe
   }, { n: 0n, d: 1n });
   const incoming = new Map(nodes.map(node => [node.id, edges.filter(edge => edge.to === node.id)]));
   const outgoing = new Map(nodes.map(node => [node.id, edges.filter(edge => edge.from === node.id)]));
-  if (nodes.filter(node => node.kind === 'input').length !== 1) errors.push('Требуется ровно один вход');
+  if (nodes.filter(node => node.kind === 'input').length !== 1) errors.push(msg('beltRouting.distributionInputCount'));
   const depths = new Map<string, number>();
   const remaining = new Set(nodes.map(node => node.id));
   while (remaining.size) {
@@ -190,28 +192,28 @@ export function validateDistribution(distribution: Distribution, maxDepth: numbe
       const device = node.kind === 'split' || node.kind === 'merge';
       const depth = Math.max(0, ...ins.map(edge => depths.get(edge.from)!)) + Number(device);
       depths.set(id, depth);
-      if (depth > maxDepth || node.depth !== depth) errors.push(`Неверная глубина: ${id}`);
+      if (depth > maxDepth || node.depth !== depth) errors.push(msg('beltRouting.distributionDepth', { id }));
       if (node.kind === 'input') {
-        if (ins.length || outs.length !== 1 || !equal(sum(outs), { n: 1n, d: 1n })) errors.push(`Неверный вход: ${id}`);
+        if (ins.length || outs.length !== 1 || !equal(sum(outs), { n: 1n, d: 1n })) errors.push(msg('beltRouting.distributionInput', { id }));
       } else if (node.kind === 'output') {
-        if (ins.length !== 1 || outs.length) errors.push(`Неверный выход: ${id}`);
+        if (ins.length !== 1 || outs.length) errors.push(msg('beltRouting.distributionOutput', { id }));
       } else {
         const ports = node.kind === 'split' ? ins.length === 1 && [2, 3].includes(outs.length) : [2, 3].includes(ins.length) && outs.length === 1;
-        if (!ports) errors.push(`Неверное число портов: ${id}`);
-        if (!equal(sum(ins), sum(outs))) errors.push(`Нарушен баланс: ${id}`);
-        if (node.kind === 'split' && outs.some(edge => !equal(rational(edge), rational(outs[0])))) errors.push(`Неравные выходы: ${id}`);
+        if (!ports) errors.push(msg('beltRouting.distributionPorts', { id }));
+        if (!equal(sum(ins), sum(outs))) errors.push(msg('beltRouting.distributionBalance', { id }));
+        if (node.kind === 'split' && outs.some(edge => !equal(rational(edge), rational(outs[0])))) errors.push(msg('beltRouting.distributionUnequalOutputs', { id }));
       }
     }
-    if (!advanced) { errors.push('Логистический цикл'); break; }
+    if (!advanced) { errors.push(msg('beltRouting.distributionCycle')); break; }
   }
   const outputs = nodes.filter(node => node.kind === 'output').flatMap(node => incoming.get(node.id)!);
   const canonical = (values: { numerator: number; denominator: number }[]) => values.map(value => fraction(value.numerator, value.denominator)).sort((a, b) => {
     const diff = BigInt(a.numerator) * BigInt(b.denominator) - BigInt(b.numerator) * BigInt(a.denominator);
     return diff < 0n ? -1 : diff > 0n ? 1 : 0;
   }).map(fractionId).join(',');
-  if (canonical(outputs) !== canonical(distribution.shares) || distribution.id !== canonical(distribution.shares)) errors.push('Вектор долей не соответствует выходам');
-  if (!equal(sum(outputs), { n: 1n, d: 1n })) errors.push('Сумма выходов должна равняться единице');
-  if (distribution.depth !== Math.max(0, ...depths.values())) errors.push('Неверная общая глубина');
-  if (distribution.splitters !== nodes.filter(node => node.kind === 'split').length || distribution.mergers !== nodes.filter(node => node.kind === 'merge').length) errors.push('Неверное число устройств');
+  if (canonical(outputs) !== canonical(distribution.shares) || distribution.id !== canonical(distribution.shares)) errors.push(msg('beltRouting.distributionShares'));
+  if (!equal(sum(outputs), { n: 1n, d: 1n })) errors.push(msg('beltRouting.distributionOutputSum'));
+  if (distribution.depth !== Math.max(0, ...depths.values())) errors.push(msg('beltRouting.distributionTotalDepth'));
+  if (distribution.splitters !== nodes.filter(node => node.kind === 'split').length || distribution.mergers !== nodes.filter(node => node.kind === 'merge').length) errors.push(msg('beltRouting.distributionDeviceCount'));
   return errors;
 }

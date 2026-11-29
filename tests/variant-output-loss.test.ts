@@ -2,18 +2,21 @@ import { expect, it } from 'vitest';
 import { enforceVariantOutputLoss } from '../packages/solver/variants';
 import { emptyResult } from '../packages/solver/solve';
 import type { Plan, Result } from '../packages/domain/types';
+import { plainText } from '../packages/domain/messages';
+import { renderMessage } from '../apps/web/src/i18n/renderMessage';
+import { ru } from '../apps/web/src/i18n/ru';
 
 function plan(policy: Plan['policy']): Plan {
   return { schemaVersion: 1, catalogVersion: 'test', name: 'Контроль вариантов', mode: 'maximize', policy,
     targets: [{ itemId: 'a', rate: 1, weight: 2, scale: 1 }, { itemId: 'b', rate: 2, weight: 1, scale: 1 }], sources: [],
     settings: { enabledRecipeIds: [], enabledBuildingIds: [], beltId: 'belt', pipeId: 'pipe', clock: 100, resourcePolicy: 'listed-only', objective: 'smooth-power', powerLimit: null, outputSlack: 0, allowSink: false, resourceWeights: {}, beltRouting: { enabled: true, maxDepth: 2 }, variantOptions: { outputLoss: 10, extraMachines: 1 } } };
 }
-const result = (a: number, b: number): Result => ({ ...emptyResult('approximate', 'Проверенное решение'), products: [{ itemId: 'a', rate: a }, { itemId: 'b', rate: b }] });
+const result = (a: number, b: number): Result => ({ ...emptyResult('approximate', plainText('Проверенное решение')), products: [{ itemId: 'a', rate: a }, { itemId: 'b', rate: b }] });
 
 it.each(['proportional', 'priority', 'weighted'] as const)('отклоняет более слабую внутреннюю базу экономии при политике %s', policy => {
   const input = plan(policy), maximum = result(100, 200), weakEconomy = result(80, 160), before = structuredClone(maximum);
   const checked = enforceVariantOutputLoss(input, maximum, weakEconomy);
-  expect(checked.status).toBe('timeout'); expect(checked.message).toMatch(/потер/);
+  expect(checked.status).toBe('timeout'); expect(renderMessage(checked.message, ru)).toMatch(/потер/);
   expect(checked.products).toEqual([]); expect(checked.beltRouting).toBeUndefined();
   expect(maximum).toEqual(before); expect(weakEconomy.status).toBe('approximate');
 });
@@ -49,7 +52,7 @@ it.each([false, true])('не применяет сравнение к задан
   expect(enforceVariantOutputLoss(input, result(100, 200), economy)).toBe(economy);
 });
 it('не стирает исходную ошибку и не использует неуспешный максимум как базу', () => {
-  const failed = emptyResult('error', 'Исходная ошибка'), economy = result(90, 180);
+  const failed = emptyResult('error', plainText('Исходная ошибка')), economy = result(90, 180);
   expect(enforceVariantOutputLoss(plan('weighted'), result(100, 200), failed)).toBe(failed);
   expect(enforceVariantOutputLoss(plan('weighted'), failed, economy)).toBe(economy);
 });

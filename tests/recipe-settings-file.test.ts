@@ -6,6 +6,7 @@ import { createFactory, createWorld, emptyWorkspace, snapshotWorld } from '../pa
 import { parsePlan } from '../packages/domain/validation';
 import { applyRecipeSetup, prepareRecipeSetup, prepareWorkspaceRecipeSetup } from '../packages/domain/recipeProgress';
 import { exportRecipeSettings, parseRecipeSettings, prepareRecipeSettingsImport } from '../packages/domain/recipeSettingsFile';
+import { rendered } from './renderError';
 
 const catalog = catalogJson as Catalog;
 const roundTrip = (value: unknown) => JSON.parse(JSON.stringify(value));
@@ -59,14 +60,14 @@ describe('файл настройки рецептов', () => {
   });
   it('отклоняет чужие форматы, неизвестные ID и не-HUB/MAM прогресс', () => {
     const file = roundTrip(exportRecipeSettings(catalog, configuredPlan()));
-    expect(() => parseRecipeSettings(roundTrip(createDefaultPlan(catalog)), catalog)).toThrow(/не файл настройки рецептов/);
-    expect(() => parseRecipeSettings({ ...file, version: 2 }, catalog)).toThrow(/Некорректный файл/);
-    expect(() => parseRecipeSettings({ ...file, extra: true }, catalog)).toThrow(/Некорректный файл/);
-    expect(() => parseRecipeSettings({ ...file, recipes: { enabledRecipeIds: ['screw', 'screw'] } }, catalog)).toThrow(/Некорректный файл/);
-    expect(() => parseRecipeSettings({ ...file, recipes: { enabledRecipeIds: ['no-such-recipe'] } }, catalog)).toThrow(/рецепты \(no-such-recipe\)/);
-    expect(() => parseRecipeSettings({ ...file, technologies: { ...file.technologies, beltId: 'warp-belt' } }, catalog)).toThrow(/конвейер/);
+    expect(rendered(() => parseRecipeSettings(roundTrip(createDefaultPlan(catalog)), catalog))).toMatch(/не файл настройки рецептов/);
+    expect(rendered(() => parseRecipeSettings({ ...file, version: 2 }, catalog))).toMatch(/Некорректный файл/);
+    expect(rendered(() => parseRecipeSettings({ ...file, extra: true }, catalog))).toMatch(/Некорректный файл/);
+    expect(rendered(() => parseRecipeSettings({ ...file, recipes: { enabledRecipeIds: ['screw', 'screw'] } }, catalog))).toMatch(/Некорректный файл/);
+    expect(rendered(() => parseRecipeSettings({ ...file, recipes: { enabledRecipeIds: ['no-such-recipe'] } }, catalog))).toMatch(/рецепты \(no-such-recipe\)/);
+    expect(rendered(() => parseRecipeSettings({ ...file, technologies: { ...file.technologies, beltId: 'warp-belt' } }, catalog))).toMatch(/конвейер/);
     const disk = catalog.unlocks!.find(u => u.sourceType === 'EST_Alternate')!;
-    expect(() => parseRecipeSettings({ ...file, progress: { unlockIds: [disk.id] } }, catalog)).toThrow(/этапы HUB или исследования MAM/);
+    expect(rendered(() => parseRecipeSettings({ ...file, progress: { unlockIds: [disk.id] } }, catalog))).toMatch(/этапы HUB или исследования MAM/);
   });
   it('допускает файл другой версии каталога, если все ID известны', () => {
     const file = { ...roundTrip(exportRecipeSettings(catalog, configuredPlan())), catalogVersion: 'older-build' };

@@ -10,15 +10,18 @@ import { createFactory, createWorld, emptyWorkspace } from '../packages/domain/w
 import { parseCatalogPlan } from '../apps/web/src/planStorage';
 import type { Catalog } from '../packages/domain/types';
 import catalogJson from '../packages/game-data/catalog.json';
+import { renderMessage } from '../apps/web/src/i18n/renderMessage';
+import { ru } from '../apps/web/src/i18n/ru';
+import { rendered } from './renderError';
 
 const catalog = catalogJson as Catalog;
 
 it('импорт отклоняет прежнюю цель, не меняя её молча', () => {
   const old = createDefaultPlan(catalog); old.settings.objective = 'power';
-  expect(() => parseCatalogPlan(old, catalog)).toThrow(/прежн.*цел/i);
+  expect(rendered(() => parseCatalogPlan(old, catalog))).toMatch(/прежн.*цел/i);
   expect(old.settings.objective).toBe('power');
   old.catalogVersion = 'previous-game-catalog';
-  expect(() => parseCatalogPlan(old, catalog)).toThrow(/прежн.*цел/i);
+  expect(rendered(() => parseCatalogPlan(old, catalog))).toMatch(/прежн.*цел/i);
   expect(parseCatalogPlan(createDefaultPlan(catalog), catalog).settings.objective).toBe('smooth-power');
 });
 
@@ -57,7 +60,8 @@ it('очистка удаляет только прежние планы вла�
     expect(staleSave.statusCode).toBe(409);
     const rejected = await app.inject({ method: 'POST', url: '/api/profiles', headers: { cookie: alice.cookie }, payload: { name: 'Старый', data: old } });
     expect(rejected.statusCode).toBe(400);
-    expect(rejected.json().error).toMatch(/прежн.*цел/i);
+    expect(rejected.json()).toEqual({ code: 'plannerCompatibility.legacyPlan', error: 'Некорректные данные плана.' });
+    expect(renderMessage(rejected.json(), ru)).toMatch(/прежн.*цел/i);
     const accepted = await app.inject({ method: 'POST', url: '/api/profiles', headers: { cookie: alice.cookie }, payload: { name: 'Новый профиль', data: current } });
     expect(accepted.statusCode).toBe(201);
     expect((await app.inject({ url: '/api/profiles', headers: { cookie: alice.cookie } })).json().profiles).toHaveLength(1);

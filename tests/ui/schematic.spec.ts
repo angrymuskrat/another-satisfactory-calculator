@@ -14,7 +14,6 @@ async function calculate(page: Page, mode: 'target' | 'maximize' = 'target', con
   await chooseMaximum(page);
   const fixed = plan.expansion === 'keep' && plan.lines?.every(line => line.locked);
   await expect(page.locator(fixed ? '.status-badge.optimal' : '.status-badge.approximate').first()).toBeVisible({ timeout: 30000 });
-  await page.getByRole('button', { name: 'Построить', exact: true }).click();
 }
 
 const closeView = (graph: Locator) => graph.getByRole('button', { name: 'Масштаб 100 процентов', exact: true }).click();
@@ -181,7 +180,6 @@ test('ручка двигает карточку мышью и клавиату�
   await page.reload();
   await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
   await chooseMaximum(page);
-  await page.getByRole('button', { name: 'Построить', exact: true }).click();
   await types.click();
   await expect.poll(position).toBeCloseTo(initial + 62);
   await graph.getByRole('button', { name: 'Вернуть автораскладку' }).click();
@@ -669,3 +667,17 @@ test('«Нужны поставщики» выделяет поставщика 
   await expect(graph.locator('.schematic-pagination, .schematic-page-link')).toHaveCount(0);
   expect(page.url()).toBe(url);
 });
+
+test('строка выбранной связи повторяет подпись варианта в списке «Выбрать линию»', async ({ page }) => {
+  await calculate(page);
+  await page.getByRole('button', { name: 'Схема', exact: true }).click();
+  const graph = page.getByRole('region', { name: 'Схема строительства', exact: true });
+  await graph.locator('.schematic-node[data-building-id="assembler"] .schematic-node-button').click();
+  const details = page.getByRole('region', { name: 'Подробности узла' });
+  const line = details.getByLabel('Выбрать линию');
+  const option = (await line.locator('option').nth(1).innerText()).trim();
+  expect(option).toMatch(/^.+ → .+ · \S/);
+  await line.selectOption({ index: 1 });
+  await expect(details.getByRole('status').filter({ hasText: '→' })).toContainText(option);
+});
+

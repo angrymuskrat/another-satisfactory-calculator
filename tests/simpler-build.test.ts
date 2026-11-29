@@ -7,6 +7,8 @@ import { solveVariants } from '../packages/solver/variants';
 import { createDefaultPlan } from '../packages/domain/defaults';
 import { buildComplexity } from '../packages/domain/complexity';
 import type { Catalog, Plan } from '../packages/domain/types';
+import { renderMessage } from '../apps/web/src/i18n/renderMessage';
+import { ru } from '../apps/web/src/i18n/ru';
 
 let highs: Awaited<ReturnType<typeof createHighs>>;
 beforeAll(async () => { highs = await createHighs(); });
@@ -38,23 +40,23 @@ describe('цель recipesFirst', () => {
   it('компактный план использует две стадии, «проще» — один рецепт в бюджете +10%', () => {
     const { fixture, plan } = simpleFixture();
     const compact = solve(fixture, plan, highs);
-    expect(compact.status, compact.message).toBe('approximate');
+    expect(compact.status, renderMessage(compact.message, ru)).toBe('approximate');
     expect(buildComplexity(plan, compact)).toEqual({ distinctRecipes: 2, intermediateItems: 1 });
     plan.settings.recipesFirst = { extraPercent: 10 };
     const simple = solve(fixture, plan, highs);
-    expect(simple.status, simple.message).toBe('approximate');
+    expect(simple.status, renderMessage(simple.message, ru)).toBe('approximate');
     expect(simple.products[0].rate).toBeCloseTo(30, 6);
     expect(simple.steps.map(s => s.recipeId)).toEqual(['direct']);
     expect(buildComplexity(plan, simple)).toEqual({ distinctRecipes: 1, intermediateItems: 0 });
     expect(simple.machineBudget).toEqual({ minimum: 2, limit: 3, used: 3 });
-    expect(simple.modelNotes!.join(' ')).toContain('минимизируется число разных рецептов');
+    expect(simple.modelNotes!.map(note => renderMessage(note, ru)).join(' ')).toContain('минимизируется число разных рецептов');
     expect(validateResult(fixture, plan, simple).errors).toEqual([]);
   });
   it('при 0% не превышает минимум машин и остаётся допустимым', () => {
     const { fixture, plan } = simpleFixture();
     plan.settings.recipesFirst = { extraPercent: 0 };
     const result = solve(fixture, plan, highs);
-    expect(result.status, result.message).toBe('approximate');
+    expect(result.status, renderMessage(result.message, ru)).toBe('approximate');
     expect(result.machineBudget).toEqual({ minimum: 2, limit: 2, used: 2 });
     expect(buildComplexity(plan, result).distinctRecipes).toBe(2);
     expect(validateResult(fixture, plan, result).errors).toEqual([]);
@@ -103,7 +105,7 @@ describe('цель recipesFirst', () => {
     const { fixture, plan } = simpleFixture();
     plan.settings.recipesFirst = { extraPercent: 10 };
     const result = solve(fixture, plan, highs);
-    expect(validateResult(fixture, plan, { ...result, machineBudget: { minimum: 2, limit: 4, used: 3 } }).errors)
+    expect(validateResult(fixture, plan, { ...result, machineBudget: { minimum: 2, limit: 4, used: 3 } }).errors.map(e => renderMessage(e, ru)))
       .toContain('Нарушен бюджет физических машин.');
   });
   it('сводка анализа содержит число разных рецептов', () => {
@@ -120,7 +122,7 @@ describe('вариант «Проще построить»', () => {
     const report = solveVariants(fixture, plan, highs);
     expect(report.variants.map(v => v.id)).toEqual(['maximum', 'economy', 'resources', 'simple']);
     const simple = report.variants[3];
-    expect(simple.label).toBe('Проще построить');
+    expect(renderMessage(simple.label, ru)).toBe('Проще построить');
     expect(simple.plan.settings.recipesFirst).toEqual({ extraPercent: 10 });
     expect(simple.plan.settings.outputSlack).toBe(0);
     expect(simple.result.steps.map(s => s.recipeId)).toEqual(['direct']);
@@ -141,7 +143,7 @@ describe('вариант «Проще построить»', () => {
     const accepted = solveVariants(fixture, plan, highs).variants[3].plan;
     const next = solveVariants(fixture, accepted, highs);
     for (const variant of next.variants) {
-      expect(variant.result.status, variant.result.message).toBe('approximate');
+      expect(variant.result.status, renderMessage(variant.result.message, ru)).toBe('approximate');
       expect(validateResult(fixture, variant.plan, variant.result).errors).toEqual([]);
     }
     expect(next.variants[0].plan.settings.recipesFirst).toBeUndefined();

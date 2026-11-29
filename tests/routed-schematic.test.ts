@@ -1,18 +1,22 @@
 import { expect, it } from 'vitest';
 import { buildSchematic, filterSchematicFlows } from '../packages/domain/schematic';
-import { constructionDependencies, markBuilt } from '../packages/domain/constructionProgress';
+import { constructionDependencies, markBuilt, nextBuildStep } from '../packages/domain/constructionProgress';
+import { buildOrder } from '../apps/web/src/ResultBoard';
 import { beltEndpointId } from '../packages/domain/beltRoutingResult';
 import type { BeltRoutingResult } from '../packages/domain/beltRoutingResult';
 import type { ConstructionGroup, ConstructionModel } from '../packages/domain/construction';
 import type { Catalog } from '../packages/domain/types';
+import { plainText } from '../packages/domain/messages';
+import { renderMessage } from '../apps/web/src/i18n/renderMessage';
+import { ru } from '../apps/web/src/i18n/ru';
 
 const catalog = { items: [{ id: 'ore', name: 'Руда', fluid: false }, { id: 'ingot', name: 'Слиток', fluid: false }, { id: 'water', name: 'Вода', fluid: true }], buildings: [{ id: 'smelter', name: 'Плавильня' }], miners: [] } as unknown as Catalog;
 const flow = (itemId: string, rate: number) => ({ itemId, rate });
 const endpoint = beltEndpointId;
 function fixture(count = 2, rate = 120) {
-  const g: ConstructionGroup = { id: 'iron', name: 'Слиток', kind: 'production', recipeId: 'iron', buildingId: 'smelter', count, clock: 100, activeDuty: 1, activeInputs: [flow('ore', rate / count)], activeOutputs: [flow('ingot', rate / count)], averageInputs: [flow('ore', rate)], averageOutputs: [flow('ingot', rate)], activePower: 4, averagePower: count * 4, peakPower: count * 4, powerEstimated: false };
+  const g: ConstructionGroup = { id: 'iron', name: plainText('Слиток'), kind: 'production', recipeId: 'iron', buildingId: 'smelter', count, clock: 100, activeDuty: 1, activeInputs: [flow('ore', rate / count)], activeOutputs: [flow('ingot', rate / count)], averageInputs: [flow('ore', rate)], averageOutputs: [flow('ingot', rate)], activePower: 4, averagePower: count * 4, peakPower: count * 4, powerEstimated: false };
   const bill = { items: [], unknown: [], totalMachines: 0, knownMachines: 0, complete: true };
-  const model: ConstructionModel = { production: [g], extraction: [], sinks: [], externalSources: [{ sourceId: 'ore', name: 'Руда извне', itemId: 'ore', rate, power: null }], transport: { belt: { id: 'belt', name: 'Лента', rate: 120 }, pipe: { id: 'pipe', name: 'Труба', rate: 300 } }, fingerprint: 'routed', materials: bill, addedMaterials: bill, productionIdlePower: 0, productionPower: count * 4, extractionPower: 0, sinkPower: 0, averagePower: count * 4, peakPower: count * 4 };
+  const model: ConstructionModel = { production: [g], extraction: [], sinks: [], externalSources: [{ sourceId: 'ore', name: plainText('Руда извне'), itemId: 'ore', rate, power: null }], transport: { belt: { id: 'belt', name: 'Лента', rate: 120 }, pipe: { id: 'pipe', name: 'Труба', rate: 300 } }, fingerprint: 'routed', materials: bill, addedMaterials: bill, productionIdlePower: 0, productionPower: count * 4, extractionPower: 0, sinkPower: 0, averagePower: count * 4, peakPower: count * 4 };
   const routing: BeltRoutingResult = { depth: 1, externalLanes: { ore: 1 }, deliveryLanes: { 'product:0': count }, sinkCounts: {}, searchedConfigurations: 1, networks: [
     { itemId: 'ore', nodes: [{ id: endpoint('supply', 'external:ore', 0, 'ore'), kind: 'supply' }, { id: 'split', kind: 'split' }, ...Array.from({ length: count }, (_, i) => ({ id: endpoint('demand', 'iron', i, 'ore'), kind: 'demand' as const }))], edges: [{ from: endpoint('supply', 'external:ore', 0, 'ore'), to: 'split', rate }, ...Array.from({ length: count }, (_, i) => ({ from: 'split', to: endpoint('demand', 'iron', i, 'ore'), rate: rate / count }))] },
     { itemId: 'ingot', nodes: Array.from({ length: count }, (_, i) => [{ id: endpoint('supply', 'iron', i, 'ingot'), kind: 'supply' as const }, { id: endpoint('demand', 'product:0', i, 'ingot'), kind: 'demand' as const }]).flat(), edges: Array.from({ length: count }, (_, i) => ({ from: endpoint('supply', 'iron', i, 'ingot'), to: endpoint('demand', 'product:0', i, 'ingot'), rate: rate / count })) },
@@ -47,9 +51,25 @@ it('оба потребителя ждут реальный разделител
   expect(progress(machines, markBuilt(supplyReady, split.parts!, true)).ready).toBe(2);
 });
 
+it('порядок постройки проходит через разделитель: поставка, разделитель, плавильни — без ожидания', () => {
+  const { model, destinations } = fixture();
+  const graph = buildSchematic(catalog, model, destinations, 'configurations');
+  const progress = constructionDependencies(graph), order = buildOrder(model, graph);
+  const split = graph.nodes.find(n => n.kind === 'split')!;
+  const steps: string[] = [];
+  let built = {};
+  for (let step = nextBuildStep(order, progress, built); step.kind !== 'done'; step = nextBuildStep(order, progress, built)) {
+    if (step.kind !== 'ready') throw new Error(`шаг ${step.id} ждёт поставщиков`);
+    steps.push(step.id);
+    built = markBuilt(built, step.readyParts, true);
+  }
+  expect(steps).toEqual([graph.nodes.find(n => n.kind === 'source')!.parts![0].id, split.parts![0].id, 'iron']);
+  expect(order.filter(entry => entry.group).map(entry => entry.id)).toEqual(['iron']);
+});
+
 it('сохраняет обязательные малые физические ветви при фильтрации рисунка', () => {
   const { model, routing, destinations } = fixture();
-  model.externalSources.push({ sourceId: 'tiny', name: 'Малая поставка', itemId: 'ore', rate: 0.0001, power: null });
+  model.externalSources.push({ sourceId: 'tiny', name: plainText('Малая поставка'), itemId: 'ore', rate: 0.0001, power: null });
   destinations.products.push(flow('ore', 0.0001));
   routing.externalLanes.tiny = 1; routing.deliveryLanes['product:1'] = 1;
   const network = routing.networks[0], from = endpoint('supply', 'external:tiny', 0, 'ore'), to = endpoint('demand', 'product:1', 0, 'ore');
@@ -79,7 +99,7 @@ it('отклоняет отсутствующий либо повреждённ�
 it('показывает физический соединитель, сохраняя обычное распределение жидкости', () => {
   const { model, routing, destinations } = fixture();
   model.production[0].averageInputs.push(flow('water', 10));
-  model.externalSources.push({ sourceId: 'water', name: 'Вода', itemId: 'water', rate: 10, power: 1 });
+  model.externalSources.push({ sourceId: 'water', name: plainText('Вода'), itemId: 'water', rate: 10, power: 1 });
   routing.deliveryLanes['product:0'] = 1;
   const network = routing.networks[1];
   network.nodes = network.nodes.filter(node => node.kind === 'supply');
@@ -108,7 +128,7 @@ it.each(['types'] as const)('сопоставляет положительную
   const graph = buildSchematic(catalog, model, { products: [], exports: [{ itemId: 'ingot', rate: 120, name: 'Соседняя фабрика' }] }, mode);
   const exports = graph.nodes.filter(node => node.kind === 'export');
   expect(exports).toHaveLength(2);
-  expect(exports.map(node => node.label)).toEqual(['Отгрузка: Соседняя фабрика · лента 1', 'Отгрузка: Соседняя фабрика · лента 2']);
+  expect(exports.map(node => renderMessage(node.label, ru))).toEqual(['Отгрузка: Соседняя фабрика · лента 1', 'Отгрузка: Соседняя фабрика · лента 2']);
   for (const destination of exports) {
     expect(destination.inputs).toEqual([expect.objectContaining(flow('ingot', 60))]);
     expect(graph.edges.filter(edge => edge.to === destination.id)).toEqual([expect.objectContaining({ itemId: 'ingot', rate: 60, parallel: 1, physicalRouting: true })]);

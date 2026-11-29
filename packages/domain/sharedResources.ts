@@ -1,4 +1,5 @@
 import type { Plan, SharedResourceNode, WorldSnapshot } from './types';
+import { DomainError } from './messages';
 
 interface SharedWorkspace {
   worlds: Array<WorldSnapshot & { name?: string }>;
@@ -14,16 +15,16 @@ export function validatePlanSharedResources(plan: Plan): void {
   const totals = new Map<string, number>();
   for (const source of plan.sources) {
     if (!source.sharedNodeId) continue;
-    if (!plan.world) throw new Error('Общий узел источника требует связанный мир.');
-    if (source.kind !== 'flow') throw new Error('Квота общего узла задаётся только внешним потоком.');
-    if (source.limit === null) throw new Error('Источник общего узла требует конечную квоту.');
+    if (!plan.world) throw new DomainError('sharedResources.worldRequired');
+    if (source.kind !== 'flow') throw new DomainError('sharedResources.flowOnly');
+    if (source.limit === null) throw new DomainError('sharedResources.finiteQuota');
     const node = sharedNode(plan, source.sharedNodeId);
-    if (!node) throw new Error(`Общий узел ${source.sharedNodeId} отсутствует в мире.`);
-    if (node.itemId !== source.itemId) throw new Error(`Ресурс источника не совпадает с ресурсом общего узла ${node.name}.`);
-    if (exceeds(source.limit, node.limit)) throw new Error(`Квота источника превышает лимит общего узла ${node.name}.`);
+    if (!node) throw new DomainError('sharedResources.nodeMissing', { id: source.sharedNodeId });
+    if (node.itemId !== source.itemId) throw new DomainError('sharedResources.itemMismatch', { node: node.name });
+    if (exceeds(source.limit, node.limit)) throw new DomainError('sharedResources.quotaExceedsLimit', { node: node.name });
     const total = (totals.get(node.id) ?? 0) + source.limit;
     totals.set(node.id, total);
-    if (exceeds(total, node.limit)) throw new Error(`Сумма квот источников превышает лимит общего узла ${node.name}.`);
+    if (exceeds(total, node.limit)) throw new DomainError('sharedResources.quotasExceedLimit', { node: node.name });
   }
 }
 
@@ -41,7 +42,7 @@ export function validateWorkspaceSharedResources(workspace: SharedWorkspace): vo
     for (const node of world.resourceNodes ?? []) {
       const allocated = totals.get(`${world.id}\u0000${node.id}`) ?? 0;
       if (exceeds(allocated, node.limit)) {
-        throw new Error(`Сумма квот общего узла «${node.name}» (${allocated}) превышает его лимит (${node.limit}).`);
+        throw new DomainError('sharedResources.workspaceQuotasExceed', { node: node.name, allocated, limit: node.limit });
       }
     }
   }

@@ -6,6 +6,8 @@ import type { Catalog, Plan, Recipe, Result } from '../packages/domain/types';
 import gameCatalog from '../packages/game-data/catalog.json';
 import { createDefaultPlan } from '../packages/domain/defaults';
 import { buildConstruction } from '../packages/domain/construction';
+import { renderMessage } from '../apps/web/src/i18n/renderMessage';
+import { ru } from '../apps/web/src/i18n/ru';
 
 let highs: Awaited<ReturnType<typeof loadHighs>>;
 beforeAll(async () => { highs = await loadHighs(); });
@@ -46,7 +48,7 @@ describe('совместная оптимизация производства',
     plan.settings.objective = 'smooth-power';
     const before = structuredClone(plan);
     const result = solve(catalog, plan, highs);
-    expect(result.status, result.message).toBe('approximate');
+    expect(result.status, renderMessage(result.message, ru)).toBe('approximate');
     expect(output(result, 'plate')).toBeCloseTo(20, 5);
     expect(result.power).toBeCloseTo(3.2, 5);
     expect(result.steps.map(s => s.recipeId)).toEqual(['fast']);
@@ -60,7 +62,7 @@ describe('совместная оптимизация производства',
     const { catalog, plan } = fixture(); plan.mode = 'target'; plan.targets[0].rate = 15;
     plan.settings.objective = 'smooth-power'; plan.settings.clock = 150;
     const result = solve(catalog, plan, highs);
-    expect(result.status, result.message).toBe('approximate');
+    expect(result.status, renderMessage(result.message, ru)).toBe('approximate');
     const group = buildConstruction(catalog, plan, result).production[0];
     expect(group.count).toBe(1); expect(group.clock).toBeCloseTo(75, 5); expect(group.activeDuty).toBeCloseTo(1, 6);
     expect(output(result, 'plate')).toBeCloseTo(15, 6); expect(result.surplus).toEqual([]);
@@ -72,7 +74,7 @@ describe('совместная оптимизация производства',
     expect(fixed.steps.map(s => s.recipeId)).toEqual(['plate']); expect(fixed.power).toBeCloseTo(4, 5);
     plan.settings.objective = 'smooth-power';
     const result = solve(catalog, plan, highs);
-    expect(result.status, result.message).toBe('approximate');
+    expect(result.status, renderMessage(result.message, ru)).toBe('approximate');
     expect(result.steps.map(s => s.recipeId)).toEqual(['fast']); expect(result.power).toBeCloseTo(3.6, 5);
   });
   it('подбор частот учитывается в лимитах энергии и пика с резервом', () => {
@@ -81,20 +83,20 @@ describe('совместная оптимизация производства',
     expect(solve(catalog, plan, highs).status).toBe('infeasible');
     plan.settings.objective = 'smooth-power';
     const result = solve(catalog, plan, highs);
-    expect(result.status, result.message).toBe('approximate');
+    expect(result.status, renderMessage(result.message, ru)).toBe('approximate');
     expect(result.steps[0].installedMachines).toBe(1); expect(result.power).toBeCloseTo(1.6, 5);
     expect(result.installedPower).toBeCloseTo(1.6, 5); expect(validateResult(catalog, plan, result).errors).toEqual([]);
     const tampered = structuredClone(result); tampered.steps[0].clock = 100;
-    expect(validateResult(catalog, plan, tampered).errors.join(' ')).toContain('частота');
+    expect(validateResult(catalog, plan, tampered).errors.map(e => renderMessage(e, ru)).join(' ')).toContain('частота');
     plan.settings.peakPowerLimit = 2;
-    expect(validateResult(catalog, plan, result).errors.join(' ')).toContain('максимальной');
+    expect(validateResult(catalog, plan, result).errors.map(e => renderMessage(e, ru)).join(' ')).toContain('максимальной');
   });
   it.each(['proportional', 'priority', 'weighted'] as const)('сохраняет границы нескольких продуктов и допустимую потерю выпуска с автоподбором: %s', policy => {
     const { catalog, plan } = fixture(); plan.settings.objective = 'smooth-power'; plan.policy = policy;
     plan.targets = [{ itemId: 'plate', rate: 1, weight: 2, scale: 1, minRate: 10, maxRate: 20 }, { itemId: 'rod', rate: 1, weight: 1, scale: 1, minRate: 10, maxRate: 20 }];
     plan.settings.outputSlack = 20;
     const result = solve(catalog, plan, highs);
-    expect(result.status, result.message).toBe('approximate');
+    expect(result.status, renderMessage(result.message, ru)).toBe('approximate');
     expect(validateResult(catalog, plan, result).errors).toEqual([]);
     for (const product of result.products) { expect(product.rate).toBeGreaterThanOrEqual(10 - 1e-6); expect(product.rate).toBeLessThanOrEqual(20 + 1e-6); }
     for (const group of buildConstruction(catalog, plan, result).production) expect(group.activeDuty).toBeCloseTo(1, 5);
@@ -102,7 +104,7 @@ describe('совместная оптимизация производства',
   it('ниже минимальной частоты честно показывает остаточный простой и физический пик', () => {
     const { catalog, plan } = fixture(); plan.settings.objective = 'smooth-power'; plan.mode = 'target'; plan.targets[0].rate = 0.1;
     const result = solve(catalog, plan, highs);
-    expect(result.status, result.message).toBe('approximate');
+    expect(result.status, renderMessage(result.message, ru)).toBe('approximate');
     const group = buildConstruction(catalog, plan, result).production[0];
     expect(group.clock).toBe(1); expect(group.activeDuty).toBeCloseTo(0.5, 6);
     expect(group.peakPower).toBeCloseTo(group.averagePower * 2, 8);
@@ -113,7 +115,7 @@ describe('совместная оптимизация производства',
     plan.settings.objective = 'smooth-power'; plan.expansion = 'keep';
     plan.lines = [{ id: 'old', name: 'Старая линия', recipeId: 'plate', count: 2, clock: 100, duty: 0.25, locked: false, somersloops: 0 }];
     const result = solve(catalog, plan, highs);
-    expect(result.status, result.message).toBe('approximate');
+    expect(result.status, renderMessage(result.message, ru)).toBe('approximate');
     const group = buildConstruction(catalog, plan, result).production[0];
     expect(group.count).toBe(2); expect(group.clock).toBeCloseTo(75, 6); expect(group.activeDuty).toBeCloseTo(1, 6);
     expect(plan.lines[0].clock).toBe(100); expect(plan.lines[0].duty).toBe(0.25);
@@ -123,7 +125,7 @@ describe('совместная оптимизация производства',
     catalog.recipes.push(recipe('fast', 'plate', 3, 3, 3, 12)); plan.settings.enabledRecipeIds.push('fast');
     plan.settings.objective = 'smooth-power';
     const result = solve(catalog, plan, highs);
-    expect(result.status, result.message).toBe('approximate');
+    expect(result.status, renderMessage(result.message, ru)).toBe('approximate');
     expect(result.steps.map(s => s.recipeId)).toEqual(['fast']);
     expect(result.steps[0].installedMachines).toBe(1); expect(result.steps[0].clock).toBeCloseTo(200 / 3, 5);
     expect(result.power).toBeCloseTo(12 * (2 / 3) ** Math.log2(2.5), 5);
@@ -135,7 +137,7 @@ describe('совместная оптимизация производства',
     catalog.recipes.push(recipe('fast', 'plate', 3, 2, 3, 8)); plan.settings.enabledRecipeIds.push('fast');
     plan.settings.objective = 'smooth-power'; plan.settings.allowSink = true;
     const result = solve(catalog, plan, highs);
-    expect(result.status, result.message).toBe('approximate');
+    expect(result.status, renderMessage(result.message, ru)).toBe('approximate');
     expect(result.steps.map(s => s.recipeId)).toEqual(['fast']); expect(result.power).toBeCloseTo(3.2, 5);
     expect(result.surplus).toEqual([]); expect(output(result, 'plate')).toBeCloseTo(20, 6);
   });
@@ -143,7 +145,7 @@ describe('совместная оптимизация производства',
     const { catalog, plan } = fixture(); plan.mode = 'target'; plan.targets[0].rate = 20;
     catalog.belts[0].rate = 15; plan.settings.objective = 'smooth-power';
     const result = solve(catalog, plan, highs);
-    expect(result.status, result.message).toBe('approximate');
+    expect(result.status, renderMessage(result.message, ru)).toBe('approximate');
     const construction = buildConstruction(catalog, plan, result);
     expect(construction.production[0].count).toBe(2);
     expect(construction.production[0].activeDuty).toBeCloseTo(1, 6);
@@ -156,7 +158,7 @@ describe('совместная оптимизация производства',
     plan.settings.objective = 'smooth-power'; plan.somersloopBudget = 2; plan.expansion = 'keep';
     plan.lines = [{ id: 'old', name: 'Старая линия', recipeId: 'plate', count: 2, clock: 100, duty: 0.25, locked: true, somersloops: 1 }];
     const result = solve(catalog, plan, highs);
-    expect(result.status, result.message).toBe('optimal'); expect(result.somersloops).toBe(2);
+    expect(result.status, renderMessage(result.message, ru)).toBe('optimal'); expect(result.somersloops).toBe(2);
     const construction = buildConstruction(catalog, plan, result);
     expect(construction.production[0].count).toBe(2); expect(construction.production[0].activeDuty).toBeCloseTo(0.25, 6);
     expect(construction.productionIdlePower).toBeCloseTo(24, 6); expect(result.power).toBeCloseTo(8, 6);
@@ -182,7 +184,7 @@ describe('совместная оптимизация производства',
   it('сообщает о недостижимом минимуме, не меняя заказ', () => {
     const { catalog, plan } = fixture(); plan.targets[0].minRate = 50;
     const result = solve(catalog, plan, highs);
-    expect(result.status).toBe('infeasible'); expect(result.message).toContain('минимум');
+    expect(result.status).toBe('infeasible'); expect(renderMessage(result.message, ru)).toContain('минимум');
     expect(plan.targets[0].minRate).toBe(50);
   });
   it('ограничивает физический пик вместо средней мощности', () => {
@@ -198,7 +200,7 @@ describe('совместная оптимизация производства',
     const result = solve(catalog, plan, highs);
     expect(result.status).toBe('optimal'); expect(output(result, 'plate')).toBeCloseTo(20, 4);
     plan.settings.powerReserve = 6;
-    expect(validateResult(catalog, plan, result).errors.join(' ')).toContain('максимальной');
+    expect(validateResult(catalog, plan, result).errors.map(e => renderMessage(e, ru)).join(' ')).toContain('максимальной');
   });
   it('предпочитает одну мощную машину двум экономным', () => {
     const { catalog, plan } = fixture(); plan.mode = 'target'; plan.targets[0].rate = 40;
@@ -230,7 +232,7 @@ describe('совместная оптимизация производства',
     plan.settings.buildingLimits['constructor'] = 2; const result = solve(catalog, plan, highs);
     expect(result.status).toBe('optimal');
     plan.settings.buildingLimits['constructor'] = 1;
-    expect(validateResult(catalog, plan, result).errors.join(' ')).toContain('зданий');
+    expect(validateResult(catalog, plan, result).errors.map(e => renderMessage(e, ru)).join(' ')).toContain('зданий');
   });
   it('считает пиковую мощность нужных добытчиков, а не всех доступных узлов', () => {
     const { catalog, plan } = fixture(); plan.mode = 'target'; plan.targets[0].rate = 20;
@@ -274,10 +276,10 @@ describe('совместная оптимизация производства',
     const { catalog, plan } = fixture(); const result = solve(catalog, plan, highs);
     expect(validateResult(catalog, plan, result).errors).toEqual([]);
     const sources = plan.sources.map((source, i) => i === 0 ? { ...source, limit: 1 } : source);
-    expect(validateResult(catalog, { ...plan, sources }, result).errors).toContain('Превышен ресурсный лимит.');
+    expect(validateResult(catalog, { ...plan, sources }, result).errors.map(e => renderMessage(e, ru))).toContain('Превышен ресурсный лимит.');
     const settings = { ...plan.settings, powerLimit: 1 };
-    expect(validateResult(catalog, { ...plan, settings }, result).errors).toContain('Превышен лимит мощности.');
-    expect(validateResult(catalog, plan, { ...result, power: 0 }).errors).toContain('Неверная итоговая мощность.');
+    expect(validateResult(catalog, { ...plan, settings }, result).errors.map(e => renderMessage(e, ru))).toContain('Превышен лимит мощности.');
+    expect(validateResult(catalog, plan, { ...result, power: 0 }).errors.map(e => renderMessage(e, ru))).toContain('Неверная итоговая мощность.');
   });
   it('приоритет полностью обслуживает первый продукт', () => {
     const { catalog, plan } = fixture(); plan.policy = 'priority'; plan.targets.push({ itemId: 'rod', rate: 1, weight: 1, scale: 1 });

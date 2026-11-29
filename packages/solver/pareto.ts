@@ -3,6 +3,7 @@ import { hasSolution } from '../domain/types';
 import { parsePlan } from '../domain/validation';
 import { solve, emptyResult, type SolveOptions } from './solve';
 import { findWorkingPlans } from './workingPlans';
+import { errorString, msg, type Message } from '../domain/messages';
 
 type Metrics = Pick<Result, 'power'> & { resources: { itemId: string; rate: number }[] };
 export function coordinates(result: Metrics): Record<string, number> {
@@ -43,8 +44,8 @@ export function solvePareto(catalog: Catalog, input: Plan, highs: Parameters<typ
   const plan = structuredClone(input); plan.settings.pareto = true; delete plan.settings.smoothPowerExtraMachines;
   if (previous && previous.variants.some(v => JSON.stringify(v.plan) !== JSON.stringify(plan))) previous = undefined;
   let report: ProductionVariants = { variants: [], equivalent: false, pareto: { attempted: 0, covered: [], pending: [], complete: false, pass: (previous?.pareto?.pass ?? 0) + 1, failures: [] } };
-  try { parsePlan(plan); } catch (error) { report.variants.push({ id: 'error', label: 'Обзор недоступен', plan, result: emptyResult('error', String(error)) }); return report; }
-  if (plan.mode !== 'target' && !plan.batch) { report.variants.push({ id: 'error', label: 'Обзор недоступен', plan, result: emptyResult('error', 'Задайте фиксированный выпуск или партию.') }); return report; }
+  try { parsePlan(plan); } catch (error) { report.variants.push({ id: 'error', label: msg('pareto.unavailable'), plan, result: emptyResult('error', errorString(error)) }); return report; }
+  if (plan.mode !== 'target' && !plan.batch) { report.variants.push({ id: 'error', label: msg('pareto.unavailable'), plan, result: emptyResult('error', msg('pareto.needsTarget')) }); return report; }
   const ids = [...new Set([...plan.sources.map(s => s.itemId), ...(plan.settings.resourcePolicy === 'unlimited-unlisted' ? catalog.items.filter(i => i.raw).map(i => i.id) : [])])].sort();
   const directions = ['power', ...ids];
   if (previous?.pareto) {
@@ -54,7 +55,6 @@ export function solvePareto(catalog: Catalog, input: Plan, highs: Parameters<typ
     report.pareto!.searched = previous.pareto.searched;
   }
   const meta = report.pareto!;
-  const name = (id: string) => id === 'power' ? 'энергии' : catalog.items.find(i => i.id === id)?.name ?? id;
   const publish = () => { meta.pending = directions.filter(id => !meta.covered.includes(id)); progress?.(structuredClone(report)); };
   const add = (variant: ProductionVariants['variants'][number]) => {
     if (report.variants.some(v => dominates(v.result, variant.result))) return;
@@ -72,17 +72,17 @@ export function solvePareto(catalog: Catalog, input: Plan, highs: Parameters<typ
     });
   }
   let attempts = 0;
-  const run = (label: string, options: SolveOptions) => {
+  const run = (label: Message, options: SolveOptions) => {
     attempts++; meta.attempted++;
     const result = solve(catalog, plan, highs, Math.min(deadline, performance.now() + Math.max(500, (deadline - performance.now()) / Math.max(1, 12 - attempts))), { ...options, retainOnTimeout: true });
     if (hasSolution(result)) {
-      add({ id: `pareto-${meta.attempted}`, label: result.searchProgress ? 'Рабочий план · уточнение по времени' : label, plan: structuredClone(plan), result });
+      add({ id: `pareto-${meta.attempted}`, label: result.searchProgress ? msg('pareto.refinementLabel') : label, plan: structuredClone(plan), result });
     } else meta.failures.push({ label, status: result.status, message: result.message });
     return hasSolution(result) && !result.searchProgress;
   };
   for (const id of directions.filter(id => !meta.covered.includes(id))) {
     if (performance.now() >= deadline - 100 || attempts >= 12) break;
-    if (run(`Минимум ${name(id)}`, { primary: id })) meta.covered.push(id);
+    if (run(id === 'power' ? msg('pareto.minimumPower') : msg('pareto.minimumItem', { item: { ref: 'item', id } }), { primary: id })) meta.covered.push(id);
     publish();
   }
   // Refine the widest normalized adjacent gaps using epsilon constraints.
@@ -101,13 +101,13 @@ export function solvePareto(catalog: Catalog, input: Plan, highs: Parameters<typ
     gaps.sort((a, b) => b.width - a.width || a.key.localeCompare(b.key));
     const gap = gaps[0]; if (!gap) break;
     tried.add(gap.key);
-    if (run(`${name(gap.id)} ≤ ${gap.cap.toPrecision(4)}/мин`, { primary: 'power', inputCaps: { [gap.id]: gap.cap } })) (meta.searched ??= []).push(gap.key);
+    if (run(msg('pareto.itemCap', { item: { ref: 'item', id: gap.id }, cap: gap.cap }), { primary: 'power', inputCaps: { [gap.id]: gap.cap } })) (meta.searched ??= []).push(gap.key);
     publish();
   }
   // complete means only that all extreme directions were covered, never that
   // the continuous frontier has been enumerated.
   meta.complete = directions.every(id => meta.covered.includes(id));
-  if (!report.variants.length) report.variants.push({ id: 'error', label: 'Обзор недоступен', plan,
-    result: emptyResult(meta.failures[0]?.status ?? 'timeout', meta.failures[0]?.message ?? 'Время обзора истекло до получения проверенного варианта.') });
+  if (!report.variants.length) report.variants.push({ id: 'error', label: msg('pareto.unavailable'), plan,
+    result: emptyResult(meta.failures[0]?.status ?? 'timeout', meta.failures[0]?.message ?? msg('pareto.timedOut')) });
   publish(); return report;
 }

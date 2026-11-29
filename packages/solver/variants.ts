@@ -5,10 +5,11 @@ import { parsePlan } from '../domain/validation';
 import { emptyResult, solve } from './solve';
 import { solvePareto } from './pareto';
 import { findWorkingPlans } from './workingPlans';
+import { messageOf, msg, type Message } from '../domain/messages';
 
 export type { ProductionVariant, ProductionVariants } from '../domain/types';
 export type VariantProgress = (report: ProductionVariants, pending: ProductionVariant['id'][]) => void;
-export interface VariantsMessage { report: ProductionVariants; pending: ProductionVariant['id'][]; done: boolean; requestId: string; error?: string }
+export interface VariantsMessage { report: ProductionVariants; pending: ProductionVariant['id'][]; done: boolean; requestId: string; error?: Message }
 
 /** Все решения используют исходные ограничения; бюджет машин и порядок затрат не меняют максимум выпуска. */
 export function solveVariants(catalog: Catalog, input: Plan, highs: Parameters<typeof solve>[2], deadline = performance.now() + 25000, onProgress?: VariantProgress, previous?: ProductionVariants): ProductionVariants {
@@ -18,14 +19,14 @@ export function solveVariants(catalog: Catalog, input: Plan, highs: Parameters<t
   const resources = structuredClone(input);
   const simple = structuredClone(input);
   const variants: ProductionVariant[] = [
-    { id: 'maximum', label: input.mode === 'maximize' && !input.batch ? 'Максимальный выпуск' : 'Компактный план', plan: maximum, result: emptyResult('timeout', 'Время расчёта истекло.') },
-    { id: 'economy', label: 'Экономия энергии', plan: economy, result: emptyResult('timeout', 'Время расчёта истекло.') },
-    { id: 'resources', label: 'Экономия редкого сырья', plan: resources, result: emptyResult('timeout', 'Время расчёта истекло.') },
-    { id: 'simple', label: 'Проще построить', plan: simple, result: emptyResult('timeout', 'Время расчёта истекло.') },
+    { id: 'maximum', label: msg(input.mode === 'maximize' && !input.batch ? 'variants.maximum' : 'variants.compact'), plan: maximum, result: emptyResult('timeout', msg('result.timeout')) },
+    { id: 'economy', label: msg('variants.economy'), plan: economy, result: emptyResult('timeout', msg('result.timeout')) },
+    { id: 'resources', label: msg('variants.resources'), plan: resources, result: emptyResult('timeout', msg('result.timeout')) },
+    { id: 'simple', label: msg('variants.simple'), plan: simple, result: emptyResult('timeout', msg('result.timeout')) },
   ];
   try { parsePlan(input); }
   catch (error) {
-    for (const variant of variants) variant.result = emptyResult('error', error instanceof Error ? error.message : 'Некорректный план.');
+    for (const variant of variants) variant.result = emptyResult('error', messageOf(error, msg('variants.invalidPlan')));
     return { variants, equivalent: false };
   }
   maximum.settings.objective = 'smooth-power';
@@ -100,7 +101,7 @@ export function enforceVariantOutputLoss(input: Plan, maximum: Result, economy: 
   // found by a variant's bounded topology search. The tolerance follows the
   // scale of solver goal locks and cannot swallow a positive 1e-6/min output.
   if (baseline.some((value, i) => !Number.isFinite(value + actual[i]) || actual[i] < value * fraction - (1e-8 + Math.abs(value) * 1e-8))) {
-    return emptyResult('timeout', 'Не удалось подтвердить вариант в пределах допустимой потери выпуска относительно максимального варианта. Найденный выпуск ниже разрешённой границы; повторите расчёт или измените ограничения.');
+    return emptyResult('timeout', msg('variants.outputLossUnconfirmed'));
   }
   return economy;
 }

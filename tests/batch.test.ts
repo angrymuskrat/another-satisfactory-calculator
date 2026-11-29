@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { applyBatch, batchEstimate } from '../packages/domain/batch';
 import { BatchEditor, BatchResult } from '../apps/web/src/Batch';
 import type { Catalog, Plan, Result } from '../packages/domain/types';
+import { plainText } from '../packages/domain/messages';
 
 const catalog: Catalog = {
   version: 'test',
@@ -53,7 +54,7 @@ function plan(): Plan {
 
 function result(products: Result['products']): Result {
   return {
-    status: 'optimal', message: '', products, steps: [], resources: [], surplus: [], power: 0,
+    status: 'optimal', message: plainText(''), products, steps: [], resources: [], surplus: [], power: 0,
     productionPower: 0, extractionPower: 0, sinkPower: 0, installedPower: 0, objectiveValue: 0,
     warnings: [], diagnostics: [], maxBalanceError: 0,
   };
