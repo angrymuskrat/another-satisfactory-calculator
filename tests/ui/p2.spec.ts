@@ -36,10 +36,10 @@ test('усилитель, существующая линия, сравнени�
   await page.goto('/');
   await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
   await chooseMaximum(page);
-  await expect(page.locator('.results-heading').getByText('Оптимум найден', { exact: true })).toBeVisible({ timeout: 30000 });
+  await expect(page.locator('.results-heading').getByText('Оптимум доказан', { exact: true })).toBeVisible({ timeout: 30000 });
   await expect(page.locator('.construction-panel')).toContainText('Старый конструктор');
   await expect(page.locator('.construction-panel')).toContainText('Новых машин: 0');
-  await expect(page.locator('.construction-panel')).toContainText('Somersloops на машину: 1');
+  await expect(page.locator('.construction-panel')).toContainText('Петлевиков на машину: 1');
   await expect(page.locator('.utilization')).toContainText('энергия учтена');
   await page.getByRole('navigation', { name: 'Основная навигация' }).getByRole('button', { name: 'Цели и ограничения', exact: true }).click();
   await page.getByText('Проверки расширения и перестройки', { exact: true }).click();
@@ -47,7 +47,7 @@ test('усилитель, существующая линия, сравнени�
   await expect(page.getByRole('heading', { name: 'Результаты сравнения', exact: true })).toBeVisible({ timeout: 30000 });
   await expect(page.locator('.analysis-panel')).toContainText('Перестроить');
   await page.getByText('Расширение фабрики и усилители', { exact: true }).click();
-  await page.getByLabel('Бюджет Somersloops', { exact: true }).fill('0');
+  await page.getByLabel('Бюджет петлевиков', { exact: true }).fill('0');
   await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
   await chooseMaximum(page);
   await expect(page.getByRole('heading', { name: 'Заказ невыполним', exact: true })).toBeVisible({ timeout: 30000 });

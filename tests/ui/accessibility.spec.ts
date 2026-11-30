@@ -12,7 +12,7 @@ test('выбор предмета закрывается с возвратом �
   await expect(trigger).toBeFocused();
   await page.keyboard.press('Enter');
   await page.getByRole('textbox', { name: 'Поиск: Продукт 1', exact: true }).fill('Несуществующий предмет');
-  await expect(page.getByRole('status').filter({ hasText: 'Предметы не найдены' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Такого предмета в каталоге нет' })).toBeVisible();
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');

@@ -259,17 +259,19 @@ export function Schematic({ catalog, model, destinations, mode, scope, built, ma
   const destinationsKey = JSON.stringify(destinations);
   const stable = useMemo(() => destinations, [destinationsKey]);
   const tracking = useMemo(() => {
-    try { return { dependencies: constructionDependencies(buildSchematic(catalog, model, stable, 'configurations')), error: '' }; }
-    catch (e) { return { error: e instanceof Error ? errorText(e, t, '') : null }; }
-  }, [catalog, model, stable, t]);
+    try { return { dependencies: constructionDependencies(buildSchematic(catalog, model, stable, 'configurations')), error: undefined }; }
+    catch (e) { return { error: e instanceof Error ? e : null }; }
+  }, [catalog, model, stable]);
   const computed = useMemo(() => {
-    try { return { graph: filterSchematicFlows(buildSchematic(catalog, model, stable, mode)), error: '' }; }
-    catch (e) { return { graph: null, error: e instanceof Error ? errorText(e, t, '') : null }; }
-  }, [catalog, model, stable, mode, t]);
+    try { return { graph: filterSchematicFlows(buildSchematic(catalog, model, stable, mode)), error: undefined }; }
+    catch (e) { return { graph: null, error: e instanceof Error ? e : null }; }
+  }, [catalog, model, stable, mode]);
   useEffect(() => { if (expanded) dialog.current?.showModal(); }, [expanded]);
+  // `undefined`: built; `null`: failed without an Error, so only the fallback explains it.
+  const failureText = (error: Error | null | undefined, fallback: string) => error === undefined ? '' : error === null ? fallback : errorText(error, t, '');
   const graph = computed.graph;
   const dependencies = tracking.dependencies;
-  if (!graph || !dependencies) return <section className="panel" role="alert"><h3>{t.schematic.recheckFailed}</h3><p>{(computed.error ?? t.schematic.buildFailed) || (tracking.error ?? t.schematic.dependenciesFailed)}</p><p>{t.schematic.instructionStays}</p></section>;
+  if (!graph || !dependencies) return <section className="panel" role="alert"><h3>{t.schematic.recheckFailed}</h3><p>{failureText(computed.error, t.schematic.buildFailed) || failureText(tracking.error, t.schematic.dependenciesFailed)}</p><p>{t.schematic.instructionStays}</p></section>;
   const content = (full: boolean) => <>
     <div className="schematic-heading"><div><h3>{t.schematic.title}</h3><p>{t.schematic.heading(graph.machineCount, graph.physicalRouting ? graph.nodes.filter(node => node.routingDepth !== undefined).length : undefined)}</p></div></div>
     <SchematicCanvas key={mode} catalog={catalog} graph={graph}

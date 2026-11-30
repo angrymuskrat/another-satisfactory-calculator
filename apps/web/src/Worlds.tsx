@@ -9,6 +9,7 @@ import { researchDescription } from '../../../packages/domain/research';
 import { downloadJson as download, normalize } from './controls';
 import { useT } from './i18n';
 import { errorText } from './i18n/errorText';
+import { lazyText, LocalizedError, type LazyText } from './i18n/localized';
 import { gameName, searchNames, type GameKind } from './i18n/gameNames';
 import { renderMessage } from './i18n/renderMessage';
 import type { Message } from '../../../packages/domain/messages';
@@ -31,12 +32,14 @@ export function Worlds({ catalog, plan, setPlan, store, activeFactoryId, setActi
   const [draft, setDraft] = useState<World | null>(null);
   const [preview, setPreview] = useState<ReturnType<typeof previewWorldUpdate> | null>(null);
   const [selectedWorld, setSelectedWorld] = useState('');
-  const [name, setName] = useState(t.worlds.newWorldName);
+  // Until edited, the suggested name follows the interface language.
+  const [nameInput, setName] = useState<string | null>(null);
+  const name = nameInput ?? t.worlds.newWorldName;
   const [search, setSearch] = useState('');
   const [tier, setTier] = useState(0);
   const [presetIds, setPresetIds] = useState<string[] | null>(null);
-  const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
+  const [message, setMessage] = useState<LazyText | null>(null);
+  const [error, setError] = useState<LazyText | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const editor = useRef<HTMLElement>(null);
   const previewRegion = useRef<HTMLElement>(null);
@@ -46,17 +49,17 @@ export function Worlds({ catalog, plan, setPlan, store, activeFactoryId, setActi
   useEffect(() => { if (preview) previewRegion.current?.focus(); }, [preview]);
   const locked = !ready || busy;
   const run = async (action: () => Promise<void>) => {
-    setError(''); setMessage('');
-    try { await action(); } catch (e) { setError(errorText(e, t, t.worlds.saveFailed)); }
+    setError(null); setMessage(null);
+    try { await action(); } catch (e) { setError(lazyText(m => errorText(e, m, m.worlds.saveFailed))); }
   };
   const edit = (next: World) => { setDraft(next); setPreview(null); };
   const world = workspace.worlds.find(w => w.id === selectedWorld);
   const active = workspace.factories.find(f => f.id === activeFactoryId);
   const dirty = active && JSON.stringify(active.plan) !== JSON.stringify(plan);
-  const save = async (next: Workspace, notice: string) => { await store.save(next); setMessage(notice); };
+  const save = async (next: Workspace, notice: LazyText) => { await store.save(next); setMessage(notice); };
   const addWorld = async (fromPlan: boolean) => {
     const created = createWorld(catalog, name, crypto.randomUUID(), fromPlan ? plan : undefined);
-    await save({ ...workspace, worlds: [...workspace.worlds, created] }, t.worlds.worldSaved);
+    await save({ ...workspace, worlds: [...workspace.worlds, created] }, lazyText(m => m.worlds.worldSaved));
     setSelectedWorld(created.id);
   };
   const addFactory = async (copyCurrent: boolean) => {
@@ -68,33 +71,33 @@ export function Worlds({ catalog, plan, setPlan, store, activeFactoryId, setActi
       pipeId: [...catalog.pipes].sort((a, b) => b.rate - a.rate)[0].id,
     } };
     const factory = createFactory(source, crypto.randomUUID(), world);
-    await save({ ...workspace, factories: [...workspace.factories, factory] }, t.worlds.factorySaved);
+    await save({ ...workspace, factories: [...workspace.factories, factory] }, lazyText(m => m.worlds.factorySaved));
     setActiveFactoryId(factory.id); setPlan(structuredClone(factory.plan));
   };
   const saveFactory = async () => {
     if (!active) return;
     const linked = workspace.worlds.find(w => w.id === active.worldId);
     const next = createFactory(plan, active.id, linked);
-    await save({ ...workspace, factories: workspace.factories.map(f => f.id === active.id ? next : f) }, t.worlds.factoryFullySaved);
+    await save({ ...workspace, factories: workspace.factories.map(f => f.id === active.id ? next : f) }, lazyText(m => m.worlds.factoryFullySaved));
     setPlan(current => ({ ...current, ...(linked ? { world: snapshotWorld(linked) } : {}) }));
   };
   const grant = (unlock: Unlock) => {
     if (!draft) return;
     try { edit(grantWorldUnlocks(catalog, draft, [unlock.id])); }
-    catch (e) { setError(errorText(e, t, t.worlds.unlockFailed)); }
+    catch (e) { setError(lazyText(m => errorText(e, m, m.worlds.unlockFailed))); }
   };
   const importWorkspace = async (file?: File) => {
     if (!file) return;
     await run(async () => {
-      if (file.size > 8 * 1024 * 1024) throw new Error(t.worlds.workspaceTooLarge);
+      if (file.size > 8 * 1024 * 1024) throw new LocalizedError(m => m.worlds.workspaceTooLarge);
       const imported = parseCatalogWorkspace(JSON.parse(await file.text()), catalog);
-      await save(mergeWorkspace(workspace, imported, () => crypto.randomUUID()), t.worlds.workspaceImported);
+      await save(mergeWorkspace(workspace, imported, () => crypto.randomUUID()), lazyText(m => m.worlds.workspaceImported));
     });
     if (input.current) input.current.value = '';
   };
   const matches = (value: string) => normalize(value).includes(normalize(search));
   const transportName = (kind: 'belts' | 'pipes', id: string) => { const found = catalog[kind].find(transport => transport.id === id); return found ? gameName(kind === 'belts' ? 'belt' : 'pipe', found.id, found.name) : id; };
-  const unlockName = (id: string) => catalog.unlocks?.find(u => u.id === id)?.name ?? id;
+  const unlockName = (id: string) => gameNameOf('schematic', catalog.unlocks?.find(u => u.id === id), id);
   const updateNode = (id: string, patch: Partial<SharedResourceNode>) => {
     if (!draft) return;
     edit({ ...draft, resourceNodes: (draft.resourceNodes ?? []).map(node => node.id === id ? { ...node, ...patch } : node) });
@@ -103,10 +106,10 @@ export function Worlds({ catalog, plan, setPlan, store, activeFactoryId, setActi
     <h2>{t.worlds.title}</h2>
     <p className="hint">{store.ownerId ? t.worlds.accountWorkspaceHint : t.worlds.guestWorkspaceHint} {t.worlds.legacyHint}</p>
     {store.error && <p role="alert" className="form-error">{store.error} {t.worlds.dataNotOverwritten}</p>}
-    {error && <p role="alert" className="form-error">{error}</p>}
-    {message && <p role="status" className="form-success">{message}</p>}
+    {error && <p role="alert" className="form-error">{error.render(t)}</p>}
+    {message && <p role="status" className="form-success">{message.render(t)}</p>}
     <div className="toolbar-actions" style={{ flexWrap: 'wrap' }}>
-      <button className="secondary-button" onClick={() => download(JSON.stringify(workspace, null, 2), 'ficsit-workspace.json')} disabled={!ready}>{t.worlds.exportWorkspace}</button>
+      <button className="secondary-button" onClick={() => download(JSON.stringify({ ...workspace, locale: undefined }, null, 2), 'ficsit-workspace.json')} disabled={!ready}>{t.worlds.exportWorkspace}</button>
       <button className="secondary-button" disabled={locked || !!draft} onClick={() => input.current?.click()}>{t.worlds.importWorkspace}</button>
       <button className="text-button" disabled={busy || !!draft} onClick={() => { void store.load(); }}>{t.worlds.reloadWorkspace}</button>
       {!ready && <button className="secondary-button" onClick={() => { const raw = localStorage.getItem(WORKSPACE_KEY); if (raw) download(raw, 'ficsit-workspace-recovery.json'); }}>{t.worlds.exportRawGuest}</button>}
@@ -129,7 +132,7 @@ export function Worlds({ catalog, plan, setPlan, store, activeFactoryId, setActi
       <p className="hint">{t.worlds.factoriesHint}</p>
       {dirty && <p role="status">{t.worlds.unsavedChanges}</p>}
       {workspace.factories.map(f => <article className="saved-profile" key={f.id}><div><h3>{f.name}{f.id === activeFactoryId ? t.worlds.openedSuffix : ''}</h3><p>{t.worlds.factorySummary(workspace.worlds.find(w => w.id === f.worldId)?.name ?? t.worlds.standalonePlan, f.plan.sources.length)}</p></div>
-        <button className="secondary-button" disabled={!!dirty && f.id !== activeFactoryId} onClick={() => { setPlan(structuredClone(f.plan)); setActiveFactoryId(f.id); setMessage(t.worlds.factoryOpened(f.name)); }}>{t.worlds.openFactory(f.name)}{dirty && f.id === activeFactoryId ? t.worlds.withoutUnsaved : ''}</button></article>)}
+        <button className="secondary-button" disabled={!!dirty && f.id !== activeFactoryId} onClick={() => { setPlan(structuredClone(f.plan)); setActiveFactoryId(f.id); setMessage(lazyText(m => m.worlds.factoryOpened(f.name))); }}>{t.worlds.openFactory(f.name)}{dirty && f.id === activeFactoryId ? t.worlds.withoutUnsaved : ''}</button></article>)}
     </fieldset>
   </section>{draft && <section className="panel" ref={editor} tabIndex={-1} aria-label={t.worlds.draftRegion}><h2>{t.worlds.draftTitle(draft.name)}</h2>
     <p className="hint">{t.worlds.draftHint}</p>
@@ -144,10 +147,10 @@ export function Worlds({ catalog, plan, setPlan, store, activeFactoryId, setActi
           <p>{t.worlds.hubPresetHint}</p>
           <label>{t.worlds.hubTier}<select aria-label={t.worlds.hubTier} value={tier} onChange={e => { setTier(Number(e.target.value)); setPresetIds(null); }}>{[...new Set(catalog.unlocks.filter(u => u.kind === 'hub' && u.tier !== undefined).map(u => u.tier!))].sort((a, b) => a - b).map(t => <option key={t} value={t}>{t}</option>)}</select></label>
           <button className="secondary-button" onClick={() => setPresetIds(catalog.unlocks!.filter(u => u.kind === 'hub' && u.tier !== undefined && u.tier <= tier).map(u => u.id))}>{t.worlds.prepareUpToTier(tier)}</button>
-          {presetIds && <><p>{t.worlds.refineStages}</p>{catalog.unlocks.filter(u => u.kind === 'hub' && u.tier !== undefined && u.tier <= tier).map(u => <div key={u.id}><label><input type="checkbox" checked={presetIds.includes(u.id)} onChange={() => setPresetIds(toggle(presetIds, u.id))} />{t.worlds.hubStageLabel(u.name || u.id, u.tier!)}</label></div>)}
-            <button className="secondary-button" onClick={() => { try { edit(grantWorldUnlocks(catalog, draft, presetIds)); setPresetIds(null); } catch (e) { setError(errorText(e, t, t.worlds.unlockSchemesFailed)); } }}>{t.worlds.addSelectedStages}</button></>}
+          {presetIds && <><p>{t.worlds.refineStages}</p>{catalog.unlocks.filter(u => u.kind === 'hub' && u.tier !== undefined && u.tier <= tier).map(u => <div key={u.id}><label><input type="checkbox" checked={presetIds.includes(u.id)} onChange={() => setPresetIds(toggle(presetIds, u.id))} />{t.worlds.hubStageLabel(gameName('schematic', u.id, u.name || u.id), u.tier!)}</label></div>)}
+            <button className="secondary-button" onClick={() => { try { edit(grantWorldUnlocks(catalog, draft, presetIds)); setPresetIds(null); } catch (e) { setError(lazyText(m => errorText(e, m, m.worlds.unlockSchemesFailed))); } }}>{t.worlds.addSelectedStages}</button></>}
         </details>}
-        {(['hub', 'mam', 'other'] as const).map(kind => <details key={kind}><summary>{t.worlds.kindSummary[kind]}</summary>{catalog.unlocks?.filter(u => u.kind === kind && matches(`${u.name} ${u.id} ${searchNames('schematic', u.id, u.name)}`)).map(u => <article key={u.id} className="saved-profile"><div><h3>{u.name || u.id}</h3><p>{t.worlds.kindLabel[kind]}{u.tier !== undefined && u.kind === 'hub' ? t.worlds.tierSuffix(u.tier) : ''}</p>
+        {(['hub', 'mam', 'other'] as const).map(kind => <details key={kind}><summary>{t.worlds.kindSummary[kind]}</summary>{catalog.unlocks?.filter(u => u.kind === kind && matches(`${u.name} ${u.id} ${searchNames('schematic', u.id, u.name)}`)).map(u => <article key={u.id} className="saved-profile"><div><h3>{gameName('schematic', u.id, u.name || u.id)}</h3><p>{t.worlds.kindLabel[kind]}{u.tier !== undefined && u.kind === 'hub' ? t.worlds.tierSuffix(u.tier) : ''}</p>
           {(u.prerequisiteGroups?.length ?? 0) > 0 ? <p>{t.worlds.knownConditions(u.prerequisiteGroups!.map(group => `(${group.map(unlockName).join(` ${t.worlds.or} `)})`).join(` ${t.worlds.and} `))}</p> : u.prerequisiteIds.length > 0 && <p>{t.worlds.knownPrerequisites(u.prerequisiteIds.map(unlockName).join(` ${t.worlds.and} `))}</p>}
           {!!u.schematicIds?.length && <p>{t.worlds.childSchematics(u.schematicIds.map(unlockName).join(', '))}</p>}</div>
           {u.kind === 'hub' && catalog.gamePhases?.length && <p className="hint">{hubPhaseLine(researchDescription(catalog, u.id, draft.unlockedMilestoneIds))}</p>}
@@ -180,18 +183,18 @@ export function Worlds({ catalog, plan, setPlan, store, activeFactoryId, setActi
           const opened = draft.unlockedRecipeIds.includes(r.id);
           const prerequisites = catalog.unlocks?.filter(u => u.recipeIds.includes(r.id));
           return <div key={r.id}><label><input type="checkbox" checked={opened} onChange={() => edit({ ...draft, unlockedRecipeIds: toggle(draft.unlockedRecipeIds, r.id) })} />{gameName('recipe', r.id, r.name)}{r.alternate ? t.worlds.alternateSuffix : ''}</label>
-            {!opened && <p className="hint">{t.worlds.closedInWorld} {prerequisites?.length ? t.worlds.unlockingSchematics(prerequisites.map(u => u.name).join(', ')) : t.worlds.recipeSourceUnmatched}</p>}</div>;
+            {!opened && <p className="hint">{t.worlds.closedInWorld} {prerequisites?.length ? t.worlds.unlockingSchematics(prerequisites.map(u => gameName('schematic', u.id, u.name)).join(', ')) : t.worlds.recipeSourceUnmatched}</p>}</div>;
         })}
       </details>
       <details><summary>{t.worlds.buildingsSummary(draft.unlockedBuildingIds.length, catalog.buildings.length + catalog.miners.length)}</summary>
-        {catalog.buildings.filter(b => matches(`${b.name} ${b.nameEn} ${searchNames('building', b.id, b.name)}`)).map(b => <div key={b.id}><label><input type="checkbox" checked={draft.unlockedBuildingIds.includes(b.id)} onChange={() => edit({ ...draft, unlockedBuildingIds: toggle(draft.unlockedBuildingIds, b.id) })} />{gameName('building', b.id, b.name)}</label><p className="hint">{catalog.unlocks?.filter(u => u.buildingIds.includes(b.id)).map(u => u.name).join(', ') || t.worlds.buildingSourceUnmatched}</p></div>)}
+        {catalog.buildings.filter(b => matches(`${b.name} ${b.nameEn} ${searchNames('building', b.id, b.name)}`)).map(b => <div key={b.id}><label><input type="checkbox" checked={draft.unlockedBuildingIds.includes(b.id)} onChange={() => edit({ ...draft, unlockedBuildingIds: toggle(draft.unlockedBuildingIds, b.id) })} />{gameName('building', b.id, b.name)}</label><p className="hint">{catalog.unlocks?.filter(u => u.buildingIds.includes(b.id)).map(u => gameName('schematic', u.id, u.name)).join(', ') || t.worlds.buildingSourceUnmatched}</p></div>)}
         <h3>{t.worlds.minersHeading}</h3><p className="hint">{t.worlds.minersHint}</p>
-        {catalog.miners.filter(m => matches(`${m.name} ${searchNames('miner', m.id, m.name)}`)).map(m => <div key={m.id}><label><input type="checkbox" checked={draft.unlockedBuildingIds.includes(m.id)} onChange={() => edit({ ...draft, unlockedBuildingIds: toggle(draft.unlockedBuildingIds, m.id) })} />{gameName('miner', m.id, m.name)}</label><p className="hint">{catalog.unlocks?.filter(u => u.minerIds?.includes(m.id)).map(u => u.name).join(', ') || t.worlds.buildingSourceUnmatched}</p></div>)}
+        {catalog.miners.filter(m => matches(`${m.name} ${searchNames('miner', m.id, m.name)}`)).map(m => <div key={m.id}><label><input type="checkbox" checked={draft.unlockedBuildingIds.includes(m.id)} onChange={() => edit({ ...draft, unlockedBuildingIds: toggle(draft.unlockedBuildingIds, m.id) })} />{gameName('miner', m.id, m.name)}</label><p className="hint">{catalog.unlocks?.filter(u => u.minerIds?.includes(m.id)).map(u => gameName('schematic', u.id, u.name)).join(', ') || t.worlds.buildingSourceUnmatched}</p></div>)}
       </details>
       <label>{t.worlds.maxBelt}<select aria-label={t.worlds.maxBelt} value={draft.beltId} onChange={e => edit({ ...draft, beltId: e.target.value })}>{catalog.belts.map(belt => <option key={belt.id} value={belt.id}>{gameName('belt', belt.id, belt.name)}</option>)}</select></label>
       <label>{t.worlds.maxPipe}<select aria-label={t.worlds.maxPipe} value={draft.pipeId} onChange={e => edit({ ...draft, pipeId: e.target.value })}>{catalog.pipes.map(pipe => <option key={pipe.id} value={pipe.id}>{gameName('pipe', pipe.id, pipe.name)}</option>)}</select></label>
       <label><input type="checkbox" checked={draft.overclockUnlocked} onChange={e => edit({ ...draft, overclockUnlocked: e.target.checked })} />{t.worlds.overclockOpen}</label>
-      <div className="toolbar-actions" style={{ flexWrap: 'wrap' }}><button className="primary-button" disabled={!draft.name.trim()} onClick={() => { try { setPreview(previewWorldUpdate(workspace, draft)); setError(''); } catch (e) { setError(errorText(e, t, t.worlds.previewFailed)); } }}>{t.worlds.previewChanges}</button><button className="secondary-button" onClick={() => { setDraft(null); setPreview(null); }}>{t.worlds.cancelDraft}</button></div>
+      <div className="toolbar-actions" style={{ flexWrap: 'wrap' }}><button className="primary-button" disabled={!draft.name.trim()} onClick={() => { try { setPreview(previewWorldUpdate(workspace, draft)); setError(null); } catch (e) { setError(lazyText(m => errorText(e, m, m.worlds.previewFailed))); } }}>{t.worlds.previewChanges}</button><button className="secondary-button" onClick={() => { setDraft(null); setPreview(null); }}>{t.worlds.cancelDraft}</button></div>
     </fieldset>
     {preview && <section ref={previewRegion} tabIndex={-1} aria-label={t.worlds.previewRegion}><h3>{t.worlds.previewTitle}</h3>
       <p>{preview.before.name} → {preview.after.name}. {t.worlds.revisionChange(preview.before.revision, preview.after.revision)}</p>
@@ -207,7 +210,7 @@ export function Worlds({ catalog, plan, setPlan, store, activeFactoryId, setActi
       {!preview.after.overclockUnlocked && <p>{t.worlds.overclockClosedWarning}</p>}
       <button className="primary-button" disabled={locked} onClick={() => void run(async () => {
         const next = applyWorldUpdate(workspace, preview);
-        await save(next, t.worlds.progressApplied);
+        await save(next, lazyText(m => m.worlds.progressApplied));
         if (active?.worldId === preview.after.id || plan.world?.id === preview.after.id) setPlan(current => ({ ...current, world: snapshotWorld(preview.after) }));
         setDraft(null); setPreview(null);
       })}>{t.worlds.applyToFactories(preview.factories.length)}</button>

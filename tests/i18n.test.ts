@@ -48,6 +48,7 @@ describe('LocaleProvider', () => {
   it('неизвестный сохранённый язык: показывается доступный, ключ не переписывается', () => {
     const store = new Map([[LOCALE_KEY, 'de']]);
     const writes: string[] = [];
+    vi.stubGlobal('navigator', { languages: ['ru-RU'] });
     vi.stubGlobal('localStorage', { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => { writes.push(key); store.set(key, value); } });
     try {
       let seen = '';

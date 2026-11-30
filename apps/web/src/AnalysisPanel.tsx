@@ -6,6 +6,7 @@ import { format, normalize, unit } from './controls';
 import { useAnalysis } from './useAnalysis';
 import { sourceLabel } from '../../../packages/domain/sourceLabel';
 import { useT } from './i18n';
+import { statusText } from './statusText';
 import { gameName } from './i18n/gameNames';
 import { renderMessage } from './i18n/renderMessage';
 
@@ -84,7 +85,7 @@ function Variant({ catalog, plan, variant, kind }: { catalog: Catalog; plan: Pla
   const t = useT();
   const text = t.analysisPanel;
   const c = variant.comparison;
-  return <details className="panel" open><summary>{text.variantTitle(renderMessage(variant.label, t), text.statusLabels[variant.result.status])}</summary>
+  return <details className="panel" open><summary>{text.variantTitle(renderMessage(variant.label, t), statusText(variant.result, t).title)}</summary>
     {kind !== 'objectives' && <p>{text.benefitLabels[variant.benefit]}</p>}
     {variant.id === 'joint' && <p>{text.joint(variant.candidateIds.length)}</p>}
     {c ? <>
@@ -108,7 +109,7 @@ export function AnalysisReportView({ catalog, plan, report }: { catalog: Catalog
   return <section aria-label={text.resultsLabel}>
     <h3>{report.complete ? text.comparisonResults : text.partialResults}</h3>
     {report.noProductionPath && <div className="empty-panel"><h3>{text.noPathTitle}</h3><p>{text.noPathBody}</p></div>}
-    <details><summary>{text.baselineTitle(text.statusLabels[report.baseline.status])}</summary>{report.baselineSummary && <SummaryTable summary={report.baselineSummary} />}<ResultFlows catalog={catalog} plan={plan} result={report.baseline} /></details>
+    <details><summary>{text.baselineTitle(statusText(report.baseline, t).title)}</summary>{report.baselineSummary && <SummaryTable summary={report.baselineSummary} />}<ResultFlows catalog={catalog} plan={plan} result={report.baseline} /></details>
     {report.variants.map(v => <Variant key={v.id} catalog={catalog} plan={plan} variant={v} kind={report.kind} />)}
     <ul>{report.notes.map((note, i) => <li key={i}>{renderMessage(note, t)}</li>)}</ul>
   </section>;

@@ -8,6 +8,7 @@ import type { useWorldWorkspace } from './useWorldWorkspace';
 import { HubBoard, MamBoard, type HubPhase } from './ProgressBoard';
 import { useT } from './i18n';
 import { errorText } from './i18n/errorText';
+import { lazyText, LocalizedError, type LazyText } from './i18n/localized';
 import { gameName, nameCollator } from './i18n/gameNames';
 
 export interface RecipeSetupProps {
@@ -22,8 +23,8 @@ export function RecipeSetup({ catalog, plan, setPlan, store, activeFactoryId }: 
   const [section, setSection] = useState<'hub' | 'mam'>('hub');
   const [alternatives, setAlternatives] = useState<AlternativeMode>('keep');
   const [preview, setPreview] = useState<Setup | null>(null);
-  const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
+  const [error, setError] = useState<LazyText | null>(null);
+  const [message, setMessage] = useState<LazyText | null>(null);
   const [saving, setSaving] = useState(false);
   const previewRegion = useRef<HTMLElement>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
@@ -37,7 +38,7 @@ export function RecipeSetup({ catalog, plan, setPlan, store, activeFactoryId }: 
   useEffect(() => { if (preview) previewRegion.current?.focus(); }, [preview]);
   const change = (values: string[], on: boolean) => {
     setIds(current => on ? [...new Set([...current, ...values])] : current.filter(id => !values.includes(id)));
-    setPreview(null); setMessage('');
+    setPreview(null); setMessage(null);
   };
   const collator = nameCollator();
   const hubs = selectable.filter(u => unlockOrigin(u) === 'hub').sort((a, b) => (a.tier ?? 0) - (b.tier ?? 0) || collator.compare(gameName('schematic', a.id, a.name), gameName('schematic', b.id, b.name)));
@@ -49,36 +50,36 @@ export function RecipeSetup({ catalog, plan, setPlan, store, activeFactoryId }: 
     return map.set(id, entry);
   }, new Map<string, HubPhase>()).values()];
   const preparePreview = (build: () => Setup, button: HTMLButtonElement | null) => {
-    setError(''); setMessage(''); trigger.current = button;
+    setError(null); setMessage(null); trigger.current = button;
     try {
       const next = build();
       if (world) prepareWorkspaceRecipeSetup(store.workspace, plan, next, activeFactoryId);
       previewWorkspace.current = workspaceSignature; setPreview(next);
-    } catch (e) { setError(errorText(e, t, t.recipeSetup.prepareFailed)); }
+    } catch (e) { setError(lazyText(m => errorText(e, m, m.recipeSetup.prepareFailed))); }
   };
   const prepare = (operation: SetupOperation, button: HTMLButtonElement, disksOnly = false) =>
     preparePreview(() => disksOnly ? prepareDiskSetup(catalog, plan, ids) : prepareRecipeSetup(catalog, plan, ids, operation, alternatives), button);
   const exportFile = () => {
     const name = plan.name.replace(/[^\p{L}\p{N}_-]/gu, '-').slice(0, 60) || 'factory';
     downloadJson(JSON.stringify(exportRecipeSettings(catalog, plan), null, 2), `${name}-recipes.json`);
-    setError(''); setMessage(t.recipeSetup.fileSaved);
+    setError(null); setMessage(lazyText(m => m.recipeSetup.fileSaved));
   };
   const importFile = async (file?: File) => {
     if (fileInput.current) fileInput.current.value = '';
     if (!file) return;
     let value: unknown;
     try {
-      if (file.size > 2_000_000) throw new Error(t.app.importTooLarge);
+      if (file.size > 2_000_000) throw new LocalizedError(m => m.app.importTooLarge);
       value = JSON.parse(await file.text());
-    } catch (e) { setMessage(''); setError(e instanceof SyntaxError ? t.recipeSetup.notJson : errorText(e, t, t.recipeSetup.readFailed)); return; }
+    } catch (e) { setMessage(null); setError(lazyText(m => e instanceof SyntaxError ? m.recipeSetup.notJson : errorText(e, m, m.recipeSetup.readFailed))); return; }
     preparePreview(() => prepareRecipeSettingsImport(catalog, plan, parseRecipeSettings(value, catalog)), importButton.current);
   };
   const stale = !!preview && (JSON.stringify(plan) !== JSON.stringify(preview.before) || previewWorkspace.current !== workspaceSignature);
   const apply = async () => {
     if (!preview || inFlight.current) return;
-    inFlight.current = true; setSaving(true); setError('');
+    inFlight.current = true; setSaving(true); setError(null);
     try {
-      if (stale) throw new Error(t.recipeSetup.stalePreviewError);
+      if (stale) throw new LocalizedError(m => m.recipeSetup.stalePreviewError);
       let next = applyRecipeSetup(plan, preview);
       if (world) {
         const update = prepareWorkspaceRecipeSetup(store.workspace, plan, preview, activeFactoryId);
@@ -87,9 +88,9 @@ export function RecipeSetup({ catalog, plan, setPlan, store, activeFactoryId }: 
       // Асинхронное сохранение мира не должно перезаписать новый план/заказ пользователя.
       setPlan(current => JSON.stringify(current) === JSON.stringify(preview.before) ? next
         : current.world?.id === next.world?.id && next.world ? { ...current, world: next.world } : current);
-      setPreview(null); setMessage(preview.importedFrom ? (world ? t.recipeSetup.importedSavedInWorld : t.recipeSetup.importedApplied) : world ? t.recipeSetup.savedInWorld : t.recipeSetup.applied);
+      setPreview(null); { const imported = !!preview.importedFrom, inWorld = !!world; setMessage(lazyText(m => imported ? (inWorld ? m.recipeSetup.importedSavedInWorld : m.recipeSetup.importedApplied) : inWorld ? m.recipeSetup.savedInWorld : m.recipeSetup.applied)); };
       trigger.current?.focus();
-    } catch (e) { setError(errorText(e, t, t.recipeSetup.applyFailed)); }
+    } catch (e) { setError(lazyText(m => errorText(e, m, m.recipeSetup.applyFailed))); }
     finally { inFlight.current = false; setSaving(false); }
   };
   const recipeName = (id: string) => { const found = catalog.recipes.find(r => r.id === id); return found ? gameName('recipe', found.id, found.name) : id; };
@@ -158,6 +159,6 @@ export function RecipeSetup({ catalog, plan, setPlan, store, activeFactoryId }: 
       <div className="setup-actions"><button type="button" className="primary-button" disabled={stale || saving || store.busy} onClick={() => void apply()}>{t.recipeSetup.apply}</button>
         <button type="button" className="secondary-button" disabled={saving} onClick={() => { setPreview(null); trigger.current?.focus(); }}>{t.recipeSetup.cancelPreview}</button></div>
     </section>}
-    {error && <p role="alert" className="form-error">{error}</p>}{message && <p role="status">{message}</p>}
+    {error && <p role="alert" className="form-error">{error.render(t)}</p>}{message && <p role="status">{message.render(t)}</p>}
   </details>;
 }

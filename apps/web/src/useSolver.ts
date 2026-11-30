@@ -7,6 +7,7 @@ import type { SolverMessage } from './solver.worker';
 import { useT } from './i18n';
 import { renderMessage } from './i18n/renderMessage';
 import { errorText } from './i18n/errorText';
+import { lazyText, type LazyText } from './i18n/localized';
 export function useSolver(catalog: Catalog, plan: Plan, kind: 'variants' | 'order' = 'variants') {
   const t = useT();
   const [report, setReport] = useState<ProductionVariants | null>(null);
@@ -15,7 +16,7 @@ export function useSolver(catalog: Catalog, plan: Plan, kind: 'variants' | 'orde
   const [baseline, setBaseline] = useState<ProductionVariant | null>(null);
   const [choosing, setChoosing] = useState(true);
   const [running, setRunning] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<LazyText | null>(null);
   const [solvedInput, setSolvedInput] = useState('');
   const worker = useRef<Worker | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -34,9 +35,9 @@ export function useSolver(catalog: Catalog, plan: Plan, kind: 'variants' | 'orde
   useEffect(() => () => stop(), [stop]);
   useEffect(() => {
     if (worker.current && !live(fingerprint)) {
-      stop(); setRunning(false); setError(t.useSolver.settingsChanged);
+      stop(); setRunning(false); setError(lazyText(m => m.useSolver.settingsChanged));
     }
-  }, [fingerprint, stop, t]);
+  }, [fingerprint, stop]);
   const calculate = useCallback((continueSearch = false) => {
     const previous = continueSearch && fingerprint === solvedInput ? report ?? undefined : undefined;
     if (selected) setBaseline(structuredClone(selected));
@@ -51,22 +52,22 @@ export function useSolver(catalog: Catalog, plan: Plan, kind: 'variants' | 'orde
       instance.onmessage = (event: MessageEvent<SolverMessage>) => {
         if (worker.current !== instance) return;
         if (event.data.requestId !== requestId) return;
-        if (!live(currentInput.current)) { setError(t.useSolver.settingsChanged); setRunning(false); stop(); return; }
+        if (!live(currentInput.current)) { setError(lazyText(m => m.useSolver.settingsChanged)); setRunning(false); stop(); return; }
         setReport(event.data.report); setPending(event.data.pending);
-        const failure = event.data.error && renderMessage(event.data.error, t);
-        if (failure) setError(failure);
+        const failure = event.data.error;
+        if (failure) setError(lazyText(m => renderMessage(failure, m)));
         if (acceptedInput.current === null) setSolvedInput(fingerprint);
         if (event.data.done) { setRunning(false); stop(); }
       };
       instance.onerror = event => {
         if (worker.current !== instance) return;
-        setError(event.message || t.useSolver.loadFailed); setRunning(false); stop();
+        setError(lazyText(m => event.message || m.useSolver.loadFailed)); setRunning(false); stop();
       };
-      timer.current = setTimeout(() => { setError(t.useSolver.timedOut); setRunning(false); stop(); }, searchDuration(plan, previous) + 5000);
+      timer.current = setTimeout(() => { setError(lazyText(m => m.useSolver.timedOut)); setRunning(false); stop(); }, searchDuration(plan, previous) + 5000);
       instance.postMessage({ kind, catalog, plan, previous, requestId });
-    } catch (error) { setError(errorText(error, t, t.useSolver.startFailed)); setRunning(false); stop(); }
-  }, [catalog, plan, kind, fingerprint, stop, report, selected, solvedInput, t]);
-  const cancel = useCallback(() => { stop(); setRunning(false); setError(t.useSolver.cancelled); }, [stop, t]);
+    } catch (error) { setError(lazyText(m => errorText(error, m, m.useSolver.startFailed))); setRunning(false); stop(); }
+  }, [catalog, plan, kind, fingerprint, stop, report, selected, solvedInput]);
+  const cancel = useCallback(() => { stop(); setRunning(false); setError(lazyText(m => m.useSolver.cancelled)); }, [stop]);
   const stale = report !== null && fingerprint !== solvedInput;
   const choose = (id: ProductionVariant['id']): Plan | null => {
     if (currentInput.current !== solvedInput) return null;
@@ -87,5 +88,5 @@ export function useSolver(catalog: Catalog, plan: Plan, kind: 'variants' | 'orde
   const accepted = selected !== null && fingerprint === JSON.stringify(selected.plan);
   const failure = !running && !report?.workingPlans?.length && report?.variants.every(v => !hasSolution(v.result)) ? report.variants[0] : null;
   return { report, pending, selected, baseline, choosing, result: selected?.result ?? failure?.result ?? null,
-    running, error, stale, accepted, calculate, cancel, choose, preview, showChoices: () => setChoosing(true) };
+    running, error: error?.render(t) ?? null, stale, accepted, calculate, cancel, choose, preview, showChoices: () => setChoosing(true) };
 }

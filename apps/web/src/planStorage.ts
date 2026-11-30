@@ -3,6 +3,7 @@ import { parseWorkspace, validateWorkspaceCatalog, type Workspace } from '../../
 import { validateCatalogPlan } from '../../../packages/domain/worldPlanValidation';
 import { parsePlannerPlan } from '../../../packages/domain/plannerCompatibility';
 import type { Messages } from './i18n';
+import { LocalizedError } from './i18n/localized';
 export function parseCatalogPlan(value: unknown, catalog: Catalog) {
   return validateCatalogPlan(parsePlannerPlan(value), catalog);
 }
@@ -14,7 +15,7 @@ export function parseCatalogWorkspace(value: unknown, catalog: Catalog): Workspa
   return workspace;
 }
 export function saveGuestWorkspace(storage: Pick<Storage, 'getItem' | 'setItem'>, workspace: Workspace, previousRaw: string | null, t: Messages): string {
-  if (storage.getItem(WORKSPACE_KEY) !== previousRaw) throw new Error(t.planStorage.guestWorkspaceChanged);
+  if (storage.getItem(WORKSPACE_KEY) !== previousRaw) throw new LocalizedError(m => m.planStorage.guestWorkspaceChanged, t);
   const raw = JSON.stringify(workspace);
   storage.setItem(WORKSPACE_KEY, raw);
   return raw;

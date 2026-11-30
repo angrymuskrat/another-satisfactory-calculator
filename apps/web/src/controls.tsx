@@ -21,16 +21,17 @@ export function ItemIcon({ item, size = 32 }: { item?: { icon?: string; name: st
 export function NumberField({ value, onChange, label, min = 0, max, step = 'any', disabled, unlimited, suffix }: { value: number; onChange: (v: number) => void; label: string; min?: number; max?: number; step?: number | 'any'; disabled?: boolean; /** Поле без лимита: значение скрыто, чтобы не выглядеть действующим. */ unlimited?: boolean; suffix?: string }) {
   const t = useT();
   const [text, setText] = useState(String(value));
-  const [notice, setNotice] = useState('');
+  const [restored, setRestored] = useState<number | null>(null);
   const id = useId();
-  useEffect(() => { setText(String(value)); setNotice(''); }, [value]);
+  useEffect(() => { setText(String(value)); setRestored(null); }, [value]);
+  const notice = restored === null ? '' : t.controls.numberRestored(format(restored, 6), suffix);
   const valid = (raw: string) => {
     const n = Number(raw.replace(',', '.'));
     return !!raw.trim() && Number.isFinite(n) && n >= min && (max === undefined || n <= max) && (step === 'any' || n % step === 0);
   };
   const invalid = !disabled && !unlimited && !valid(text);
   const constraint = t.controls.numberConstraint({ integer: step === 1, min: format(min, 6), max: max === undefined ? undefined : format(max, 6), suffix });
-  return <span className="number-control"><span className="number-field"><input type="text" inputMode="decimal" aria-label={label} aria-invalid={invalid} aria-describedby={`${id}-hint${invalid || notice ? ` ${id}-notice` : ''}`} disabled={disabled || unlimited} value={unlimited ? '' : text} placeholder={unlimited ? t.controls.unlimitedPlaceholder : undefined} onChange={e => { const raw = e.target.value; setText(raw); setNotice(''); if (valid(raw)) onChange(Number(raw.replace(',', '.'))); }} onBlur={() => { if (invalid) setNotice(t.controls.numberRestored(format(value, 6), suffix)); setText(String(value)); }} />{suffix && <span>{suffix}</span>}</span><span className="sr-only" id={`${id}-hint`}>{constraint}</span><span className="number-notice" id={`${id}-notice`} role="status">{invalid ? constraint : notice}</span></span>;
+  return <span className="number-control"><span className="number-field"><input type="text" inputMode="decimal" aria-label={label} aria-invalid={invalid} aria-describedby={`${id}-hint${invalid || notice ? ` ${id}-notice` : ''}`} disabled={disabled || unlimited} value={unlimited ? '' : text} placeholder={unlimited ? t.controls.unlimitedPlaceholder : undefined} onChange={e => { const raw = e.target.value; setText(raw); setRestored(null); if (valid(raw)) onChange(Number(raw.replace(',', '.'))); }} onBlur={() => { if (invalid) setRestored(value); setText(String(value)); }} />{suffix && <span>{suffix}</span>}</span><span className="sr-only" id={`${id}-hint`}>{constraint}</span><span className="number-notice" id={`${id}-notice`} role="status">{invalid ? constraint : notice}</span></span>;
 }
 export function ItemSelect({ items, value, onChange, label }: { items: Item[]; value: string; onChange: (id: string) => void; label: string }) {
   const t = useT();

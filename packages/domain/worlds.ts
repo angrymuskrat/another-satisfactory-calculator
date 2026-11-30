@@ -9,7 +9,7 @@ const revision = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER - 1);
 export const worldSchema = worldSnapshotSchema.extend({ revision, name: z.string().trim().min(1).max(120), catalogVersion: id });
 export type World = z.infer<typeof worldSchema>;
 export interface Factory { id: string; name: string; worldId: string | null; plan: Plan }
-export interface Workspace { schemaVersion: 1; catalogVersion: string; worlds: World[]; factories: Factory[] }
+export interface Workspace { schemaVersion: 1; catalogVersion: string; worlds: World[]; factories: Factory[]; locale?: string }
 export const emptyWorkspace = (catalogVersion: string): Workspace => ({ schemaVersion: 1, catalogVersion, worlds: [], factories: [] });
 export function snapshotWorld(world: World): WorldSnapshot {
   const { name: _name, catalogVersion: _version, ...snapshot } = world;
@@ -71,7 +71,7 @@ export function grantWorldUnlocks(catalog: Catalog, world: World, selectedIds: s
     overclockUnlocked: world.overclockUnlocked || unlocks.some(u => u.overclock),
   };
 }
-const workspaceSchema = z.strictObject({ schemaVersion: z.literal(1), catalogVersion: id,
+const workspaceSchema = z.strictObject({ schemaVersion: z.literal(1), catalogVersion: id, locale: z.string().min(1).max(35).optional(),
   worlds: z.array(worldSchema).max(100),
   factories: z.array(z.strictObject({ id, name: z.string().trim().min(1).max(120), worldId: id.nullable(), plan: z.unknown() })).max(500),
 });

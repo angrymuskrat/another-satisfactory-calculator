@@ -95,7 +95,7 @@ test('расчёт можно отменить после смены экран�
     await page.getByRole('button', { name: 'Цели и ограничения', exact: true }).click();
     await page.getByRole('button', { name: 'Отменить расчёт', exact: true }).click();
     await page.getByRole('button', { name: 'Результаты', exact: true }).click();
-    await expect(page.getByText('Расчёт отменён.', { exact: true })).toBeVisible();
+    await expect(page.getByText('Расчёт отменён. План не изменён.', { exact: true })).toBeVisible();
     release();
     await expect(page.locator('.result-board')).toHaveCount(0);
     await page.unroute(/\/solver\.worker.*\.js/);
