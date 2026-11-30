@@ -27,6 +27,7 @@ import { recipeResearchReasons, researchDescription } from '../packages/domain/r
 import { buildRecipeProgress } from '../packages/domain/recipeProgress';
 import { renderMessage } from '../apps/web/src/i18n/renderMessage';
 import { ru } from '../apps/web/src/i18n/ru';
+import { en } from '../apps/web/src/i18n/en';
 import { ore, samples } from './coreMessageSamples';
 
 const catalog = catalogData as Catalog;
@@ -364,6 +365,21 @@ describe('ошибки домена и подписи источников со�
     expect(rendered(() => parseRecipeSettings({ ...file, version: 2 }, catalog))).toBe('Некорректный файл настройки рецептов: version. Invalid input: expected 1');
     expect(rendered(() => parseRecipeSettings({ ...file, progress: { unlockIds: ['p1'] }, recipes: { enabledRecipeIds: ['r1', 'r2', 'r3', 'r4', 'r5'] }, technologies: { ...file.technologies, beltId: 'warp-belt' } }, catalog)))
       .toBe('Файл содержит неизвестные для каталога steam-24656030-v1 этапы HUB или исследования MAM (p1); рецепты (r1, r2, r3 и ещё 2); конвейер (warp-belt). Настройка не изменена.');
+  });
+
+  it('причина собственной проверки плана приходит кодом и переводится', () => {
+    const twice = createDefaultPlan(catalog);
+    twice.targets = [twice.targets[0]!, { ...twice.targets[0]! }];
+    let caught: unknown;
+    try { parsePlan(twice); } catch (error) { caught = error; }
+    expect(caught).toBeInstanceOf(DomainError);
+    const message = msg((caught as DomainError).code, (caught as DomainError).params);
+    expect(message.params).toEqual({ path: 'targets', detail: { code: 'validation.duplicateTarget' } });
+    expect(renderMessage(message, ru)).toBe('Некорректный план: targets. Продукт указан дважды');
+    expect(renderMessage(message, en)).toBe('Invalid plan: targets. A product is listed twice');
+    const narrow = createDefaultPlan(catalog);
+    narrow.targets[0]!.rate = -1;
+    expect(rendered(() => parsePlan(narrow))).toBe('Некорректный план: targets.0.rate. Too small: expected number to be >=0');
   });
 
   it('рабочее пространство и мир', () => {

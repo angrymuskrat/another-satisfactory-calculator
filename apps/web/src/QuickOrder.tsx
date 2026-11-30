@@ -29,7 +29,8 @@ export function QuickOrder({ catalog, open, onToggle, onAdvanced }: QuickOrderPr
   const product = catalog.items.find(item => item.id === productId) ?? catalog.items[0];
   const rate = Number(text.trim().replace(',', '.'));
   const valid = /^[\d.,]+$/.test(text.trim()) && Number.isFinite(rate) && rate >= 1e-6 && rate <= 1e9;
-  const plan = useMemo(() => valid ? quickOrderPlan(catalog, product, rate) : null, [catalog, product, rate, valid]);
+  const productName = gameName('item', product.id, product.name);
+  const plan = useMemo(() => valid ? quickOrderPlan(catalog, product, rate, productName) : null, [catalog, product, rate, valid, productName]);
 
   return <section className="panel quick-order" aria-labelledby={id + '-title'}>
     <h2 id={id + '-title'}><button type="button" className="quick-order-toggle" aria-expanded={open} aria-controls={id}

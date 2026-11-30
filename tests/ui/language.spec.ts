@@ -161,6 +161,15 @@ test.describe('английский браузер', () => {
     await expectEnglish(page, 'schematic');
   });
 
+  test('быстрый заказ в расширенных настройках называется по-английски', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: en.quickOrder.title, exact: true }).click();
+    await page.getByRole('region', { name: en.quickOrder.title }).getByRole('button', { name: en.quickOrder.advanced, exact: true }).click();
+    await expect(page.getByRole('textbox', { name: en.app.planNameLabel, exact: true })).toHaveValue('Iron Plate');
+    await chooseLanguage(page, en, 'Русский');
+    await expect(page.getByRole('textbox', { name: ru.app.planNameLabel, exact: true })).toHaveValue('Iron Plate');
+  });
+
   test('месторасположение de-DE тоже даёт английский', async ({ browser, baseURL }) => {
     const context = await browser.newContext({ locale: 'de-DE', baseURL });
     const page = await context.newPage();
@@ -341,6 +350,22 @@ test.describe('сохранённый план и числа', () => {
     });
   }
 
+  for (const [locale, t, text] of [
+    ['ru-RU', ru, 'Некорректный план: targets. Продукт указан дважды'],
+    ['en-US', en, 'Invalid plan: targets. A product is listed twice'],
+  ] as const) {
+    test(`импорт плана с повторяющейся целью на ${locale} объясняет причину на языке интерфейса`, async ({ browser, baseURL }) => {
+      const context = await browser.newContext({ locale, baseURL });
+      const page = await context.newPage();
+      const plan = createDefaultPlan(catalog);
+      plan.targets = [plan.targets[0]!, { ...plan.targets[0]! }];
+      await page.goto('/');
+      await page.getByLabel(t.app.planFileLabel).setInputFiles({ name: 'twice.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(plan)) });
+      await expect(page.getByText(text, { exact: true })).toBeVisible();
+      await context.close();
+    });
+  }
+
   test('поиск iron plate на русском находит предмет', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: ru.planner.product(1), exact: true }).click();
@@ -450,6 +475,31 @@ test.describe('язык аккаунта', () => {
     const exported = JSON.parse(readFileSync((await download.path())!, 'utf8'));
     expect(exported).not.toHaveProperty('locale');
     expect(exported.schemaVersion).toBe(1);
+  });
+
+  test('быстрая смена языка туда и обратно: аккаунт запоминает последний выбор', async ({ page }) => {
+    const username = await accountWithLocale(page, 'ru');
+    await page.addInitScript(key => { if (!localStorage.getItem(key)) localStorage.setItem(key, 'ru'); }, LOCALE_KEY);
+    await page.goto('/');
+    await signIn(page, ru, username);
+    await expect(page.getByRole('heading', { name: username, exact: true })).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    let release = () => {};
+    const held = new Promise<void>(resolve => { release = resolve; });
+    const sent: string[] = [];
+    await page.route('**/api/workspace', async route => {
+      if (route.request().method() !== 'PUT') return route.continue();
+      sent.push(route.request().postDataJSON().workspace.locale);
+      if (sent.length === 1) await held;
+      await route.continue();
+    });
+    await chooseLanguage(page, ru, 'English');
+    await expect.poll(() => sent).toEqual(['en']);
+    await chooseLanguage(page, en, 'Русский');
+    release();
+    await expect.poll(() => sent).toEqual(['en', 'ru']);
+    await expect.poll(async () => (await (await page.request.get('/api/workspace')).json()).workspace.locale).toBe('ru');
+    expect(await page.evaluate(key => localStorage.getItem(key), LOCALE_KEY)).toBe('ru');
   });
 
   test('явный выбор вошедшего пользователя записывается в workspace', async ({ page }) => {

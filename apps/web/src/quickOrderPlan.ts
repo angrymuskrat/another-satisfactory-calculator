@@ -3,8 +3,8 @@ import { orderDependencies } from '../../../packages/domain/dependencies';
 import type { ConstructionGroup } from '../../../packages/domain/construction';
 import type { Catalog, Item, Plan } from '../../../packages/domain/types';
 
-export function quickOrderPlan(catalog: Catalog, product: Item, rate: number): Plan {
-  const defaults = createDefaultPlan(catalog, product.name);
+export function quickOrderPlan(catalog: Catalog, product: Item, rate: number, name = product.name): Plan {
+  const defaults = createDefaultPlan(catalog, name);
   return {
     ...defaults,
     mode: 'target',

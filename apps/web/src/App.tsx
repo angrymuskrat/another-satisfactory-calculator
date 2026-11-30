@@ -145,10 +145,23 @@ export function App() {
   useEffect(() => { if (isolated) { setDraftReady(false); return; } try { const raw = localStorage.getItem(DRAFT_KEY); if (raw) parseCatalogPlan(JSON.parse(raw), catalog); setDraftReady(true); } catch (error) { if (isLegacyPlanError(error)) { try { localStorage.removeItem(DRAFT_KEY); setDraftIssue(lazyText(m => renderMessage(legacyCleanupMessage, m))); setDraftReady(true); } catch { setDraftIssue(lazyText(m => m.app.draftRemoveBlocked)); } } else setDraftIssue(lazyText(m => m.app.draftLoadFailed)); } }, [isolated]);
   useEffect(() => { if (isolated || !draftReady || activeFactoryId) return; try { localStorage.setItem(DRAFT_KEY, JSON.stringify(plan)); } catch { setDraftIssue(lazyText(m => m.app.draftSaveBlocked)); } }, [plan, draftReady, activeFactoryId, isolated]);
   useEffect(() => { if (!toast) return; const timer = setTimeout(() => setToast(null), 5000); return () => clearTimeout(timer); }, [toast]);
+  const wantedLocale = useRef<{ owner: string; id: LocaleId } | null>(null);
+  const [localeChoices, setLocaleChoices] = useState(0);
   const rememberLocale = (id: LocaleId) => {
-    if (!worldStore.ownerId || !worldStore.ready || worldStore.workspace.locale === id) return;
-    worldStore.save({ ...worldStore.workspace, locale: id }).catch(error => setToast(lazyText(m => errorText(error, m, m.useWorldWorkspace.saveFailed))));
+    if (!worldStore.ownerId) return;
+    wantedLocale.current = { owner: worldStore.ownerId, id };
+    setLocaleChoices(count => count + 1);
   };
+  // A choice made while a save is in flight is compared with the workspace that save returns, so the account ends on the last choice.
+  useEffect(() => {
+    const wanted = wantedLocale.current;
+    if (!wanted || !worldStore.ready || worldStore.busy) return;
+    if (wanted.owner !== worldStore.ownerId || worldStore.workspace.locale === wanted.id) { wantedLocale.current = null; return; }
+    worldStore.save({ ...worldStore.workspace, locale: wanted.id }).catch(error => {
+      if (wantedLocale.current === wanted) wantedLocale.current = null;
+      setToast(lazyText(m => errorText(error, m, m.useWorldWorkspace.saveFailed)));
+    });
+  }, [localeChoices, worldStore.ready, worldStore.busy, worldStore.ownerId, worldStore.workspace]);
   const sessionChanged = () => { setActiveFactoryId(null); setPlan(loadPersonalDraft()); void worldStore.load(); };
   const openLegacyPlan = (next: Plan) => { setActiveFactoryId(null); setPlan(next); };
   const exportPlan = () => {
