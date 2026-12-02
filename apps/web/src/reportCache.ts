@@ -3,7 +3,7 @@ import type { ProductionVariants, Result } from '../../../packages/domain/types'
 export const REPORT_CACHE_KEY = 'planovy-otdel:report-cache:v1';
 export interface ReportIdentity { scope: string; planJson: string; catalogVersion: string; solverBuild: string }
 export type CachedReport =
-  | { kind: 'hit'; report: ProductionVariants; acceptedId: string | null; savedAt: string }
+  | { kind: 'hit'; report: ProductionVariants; acceptedId: string | null; savedAt: string; planHash: string }
   | { kind: 'miss' } | { kind: 'corrupt' };
 
 const MAX_ENTRIES = 10;
@@ -18,8 +18,9 @@ interface StoredEntry {
 }
 
 export function reportCacheScope(owner: string | null, factoryId: string | null): string {
-  if (owner === null) return factoryId === null ? 'guest' : `guest:${encodeURIComponent(factoryId)}`;
-  return `user:${encodeURIComponent(owner)}:${factoryId === null ? 'draft' : encodeURIComponent(factoryId)}`;
+  const place = factoryId === null ? 'draft' : `factory:${encodeURIComponent(factoryId)}`;
+  if (owner === null) return factoryId === null ? 'guest' : `guest:${place}`;
+  return `user:${encodeURIComponent(owner)}:${place}`;
 }
 
 function sortKeys(value: unknown): unknown {
@@ -88,7 +89,7 @@ export async function readCachedReport(storage: Pick<Storage, 'getItem'>, identi
   if (!entry) return { kind: 'miss' };
   if (!validReport(entry.report) || Number.isNaN(Date.parse(entry.savedAt))) return { kind: 'corrupt' };
   const acceptedId = entry.accepted?.planHash === hash ? entry.accepted.id : null;
-  return { kind: 'hit', report: entry.report, acceptedId, savedAt: entry.savedAt };
+  return { kind: 'hit', report: entry.report, acceptedId, savedAt: entry.savedAt, planHash: entry.planHash };
 }
 
 let queue: Promise<unknown> = Promise.resolve();
@@ -100,11 +101,13 @@ function enqueue<T>(task: () => Promise<T>): Promise<T> {
 
 export function writeCachedReport(storage: Pick<Storage, 'getItem' | 'setItem'>, entry: ReportIdentity & {
   report: ProductionVariants; accepted?: { id: string; planJson: string }; savedAt: string;
+  /** Hash of the plan the report was calculated for, when the caller only knows it from a restored entry. */
+  planHash?: string;
 }, isCurrent: () => boolean = () => true): Promise<'saved' | 'too-large' | 'failed' | 'skipped'> {
   return enqueue(async () => {
     try {
       const stored: StoredEntry = {
-        scope: entry.scope, planHash: await planDigest(entry.planJson), catalogVersion: entry.catalogVersion,
+        scope: entry.scope, planHash: entry.planHash ?? await planDigest(entry.planJson), catalogVersion: entry.catalogVersion,
         solverBuild: entry.solverBuild, report: entry.report, savedAt: entry.savedAt,
         ...(entry.accepted ? { accepted: { id: entry.accepted.id, planHash: await planDigest(entry.accepted.planJson) } } : {}),
       };

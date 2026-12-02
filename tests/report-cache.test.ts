@@ -51,7 +51,7 @@ describe('кеш отчёта', () => {
   it('запись и чтение того же плана, каталога и сборки → hit с тем же отчётом', async () => {
     const storage = memory(), id = identity(), rep = report();
     expect(await writeCachedReport(storage, entry(id, '2026-11-30T10:00:00Z', rep))).toBe('saved');
-    expect(await readCachedReport(storage, id)).toEqual({ kind: 'hit', report: rep, acceptedId: null, savedAt: '2026-11-30T10:00:00Z' });
+    expect(await readCachedReport(storage, id)).toEqual({ kind: 'hit', report: rep, acceptedId: null, savedAt: '2026-11-30T10:00:00Z', planHash: expect.stringMatching(/^[0-9a-f]{64}$/) });
   });
 
   it('порядок ключей плана не влияет: отчёт контрольного заказа находится после parseCatalogPlan', async () => {
@@ -72,6 +72,18 @@ describe('кеш отчёта', () => {
     expect(byAccepted.kind === 'hit' && byAccepted.acceptedId).toBe('alt-2');
     const bySent = await readCachedReport(storage, identity(sent));
     expect(bySent.kind === 'hit' && bySent.acceptedId).toBeNull();
+  });
+
+  it('повторное принятие после восстановления по варианту оставляет исходный заказ находимым', async () => {
+    const storage = memory();
+    const plan = (name: string) => ({ ...createDefaultPlan(catalog), name });
+    const [order, first, second] = [plan('A'), plan('B'), plan('C')];
+    await writeCachedReport(storage, { ...entry(identity(order), '2026-11-30T10:00:00Z'), accepted: { id: 'b', planJson: JSON.stringify(first) } });
+    const restored = await readCachedReport(storage, identity(first));
+    if (restored.kind !== 'hit') throw new Error('expected a hit');
+    await writeCachedReport(storage, { ...entry(identity(first), restored.savedAt, restored.report), planHash: restored.planHash, accepted: { id: 'c', planJson: JSON.stringify(second) } });
+    expect(await readCachedReport(storage, identity(order))).toMatchObject({ kind: 'hit', acceptedId: null });
+    expect(await readCachedReport(storage, identity(second))).toMatchObject({ kind: 'hit', acceptedId: 'c' });
   });
 
   it('принятый вариант с планом, равным отправленному, сохраняет acceptedId', async () => {
@@ -216,7 +228,7 @@ describe('кеш отчёта', () => {
     const pending = writeCachedReport(storage, entry(identity(undefined, reportCacheScope('u1', null)), '2026-11-30T10:03:00Z'));
     await clearOwnerReports(storage, 'u1');
     expect(await pending).toBe('saved');
-    expect(rawEntries(storage).map(item => item.scope).sort()).toEqual(['guest', 'user:u10:f1']);
+    expect(rawEntries(storage).map(item => item.scope).sort()).toEqual(['guest', 'user:u10:factory:f1']);
   });
 
   it('clearOwnerReports сбрасывает повреждённый ключ и не создаёт отсутствующий', async () => {
@@ -258,9 +270,18 @@ describe('кеш отчёта', () => {
 
   it('область кодирует части, чтобы разделитель в идентификаторе не склеивал владельцев', () => {
     expect(reportCacheScope(null, null)).toBe('guest');
-    expect(reportCacheScope(null, 'a:b')).toBe('guest:a%3Ab');
+    expect(reportCacheScope(null, 'a:b')).toBe('guest:factory:a%3Ab');
     expect(reportCacheScope('u:1', null)).toBe('user:u%3A1:draft');
-    expect(reportCacheScope('u', 'f/1')).toBe('user:u:f%2F1');
+    expect(reportCacheScope('u', 'f/1')).toBe('user:u:factory:f%2F1');
+  });
+
+  it('фабрика с ID draft не делит область с черновиком аккаунта и гостя', async () => {
+    expect(reportCacheScope('u', 'draft')).not.toBe(reportCacheScope('u', null));
+    expect(reportCacheScope(null, 'draft')).not.toBe(reportCacheScope(null, null));
+    const storage = memory();
+    await writeCachedReport(storage, entry(identity(undefined, reportCacheScope('u', null)), '2026-11-30T10:00:00Z'));
+    await writeCachedReport(storage, entry(identity(undefined, reportCacheScope('u', 'draft')), '2026-11-30T10:01:00Z'));
+    expect((await readCachedReport(storage, identity(undefined, reportCacheScope('u', null)))).kind).toBe('hit');
   });
 
   it('setUserItem: успешная запись кеш не трогает; нет места → кеш удалён, значение записано; без кеша → исключение', () => {

@@ -217,6 +217,31 @@ test('восстановленный обзор продолжается с ме
   expect(after.variants.length).toBeGreaterThanOrEqual(before.variants.length);
 });
 
+test('заказ → принят вариант → перезагрузка → принят другой вариант → исходный заказ находит отчёт', async ({ page }) => {
+  await seed(page);
+  await calculateAndStore(page);
+  const order = await draft(page);
+  const shown = page.getByRole('group', { name: 'Показанный вариант', exact: true });
+  await shown.getByRole('button', { name: 'Экономия энергии', exact: true }).click();
+  await page.getByRole('button', { name: 'Принять вариант', exact: true }).click();
+  await expect.poll(async () => (await stored(page)).entries[0].accepted?.id).toBe('economy');
+  await page.reload();
+  await nav(page, 'Результаты');
+  await expect(note(page)).toHaveText(RESTORED);
+  const names = await shown.getByRole('button').allInnerTexts();
+  const other = names.find(name => name !== 'Экономия энергии' && name !== 'Максимальный выпуск');
+  expect(other, `a third distinct variant among ${names.join(', ')}`).toBeTruthy();
+  await shown.getByRole('button', { name: other, exact: true }).click();
+  await page.getByRole('button', { name: 'Принять вариант', exact: true }).click();
+  await expect.poll(async () => (await stored(page)).entries[0].accepted?.id).not.toBe('economy');
+  expect(await draft(page)).not.toBe(order);
+  await page.evaluate(json => localStorage.setItem('ficsit-plan-v1', json!), order);
+  await page.reload();
+  await nav(page, 'Результаты');
+  await expect(note(page)).toHaveText(RESTORED);
+  await expect(page.getByText('Требуется пересчёт', { exact: true })).toHaveCount(0);
+});
+
 test('принятие, пересчёт и повторное принятие без перезагрузки остаются принятыми', async ({ page }) => {
   await seed(page);
   await page.goto('/');
@@ -282,7 +307,7 @@ test('фабрика мира: расчёт → перезагрузка → о�
   await openFactory(0);
   await nav(page, 'Результаты');
   await calculate(page);
-  await expect.poll(() => scopes(page)).toEqual([`guest:${factories[0].id}`]);
+  await expect.poll(() => scopes(page)).toEqual([`guest:factory:${factories[0].id}`]);
   const numbers = await board(page).innerText();
 
   await page.reload();
@@ -302,8 +327,25 @@ test('фабрика мира: расчёт → перезагрузка → о�
   await nav(page, 'Миры и фабрики');
   await openFactory(1);
   await nav(page, 'Результаты');
-  await expect(board(page)).toBeVisible();
+  await page.waitForTimeout(700);
+  await expect(board(page)).toHaveCount(0);
+  await expect(page.locator('.empty-result')).toBeVisible();
   await expect(note(page)).toHaveCount(0);
+
+  await calculate(page);
+  await expect.poll(() => scopes(page)).toHaveLength(2);
+  const savedAt = async (id: string) => (await stored(page)).entries.find(entry => entry.scope === `guest:factory:${id}`)!.savedAt;
+  const second = await savedAt(factories[1].id);
+  expect(second).not.toBe(await savedAt(factories[0].id));
+  await nav(page, 'Миры и фабрики');
+  await openFactory(0);
+  await nav(page, 'Результаты');
+  await expect(note(page)).toHaveText(RESTORED);
+  await nav(page, 'Миры и фабрики');
+  await openFactory(1);
+  await nav(page, 'Результаты');
+  await expect(note(page)).toHaveText(RESTORED);
+  await expect(note(page)).toContainText(new Date(second).toLocaleString('ru-RU'));
 });
 
 test('выход → вход → перезагрузка → отчёта аккаунта нет', async ({ page }) => {
@@ -318,7 +360,8 @@ test('выход → вход → перезагрузка → отчёта ак
   await expect(page.getByLabel('Логин', { exact: true })).toBeVisible();
   expect(await raw(page)).not.toContain(user.id);
   await nav(page, 'Результаты');
-  await expect(board(page)).toBeVisible();
+  await expect(board(page)).toHaveCount(0);
+  await expect(page.locator('.empty-result')).toBeVisible();
   await expect(note(page)).toHaveCount(0);
   await nav(page, 'Профили');
   await page.getByLabel('Логин', { exact: true }).fill(user.username);

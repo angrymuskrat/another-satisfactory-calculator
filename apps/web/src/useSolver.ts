@@ -13,7 +13,7 @@ import { renderMessage } from './i18n/renderMessage';
 import { errorText } from './i18n/errorText';
 import { lazyText, type LazyText } from './i18n/localized';
 
-interface CacheableReport { scope: string | null; planJson: string; savedAt: string; report: ProductionVariants }
+interface CacheableReport { scope: string | null; planJson: string; planHash?: string; savedAt: string; report: ProductionVariants }
 function browserStorage(): Storage | null {
   try { return window.localStorage; } catch { return null; }
 }
@@ -50,6 +50,7 @@ export function useSolver(catalog: Catalog, plan: Plan, kind: 'variants' | 'orde
   const currentScope = useRef(scope);
   currentScope.current = scope;
   const calculationId = useRef('');
+  const reportScope = useRef<string | null>(null);
   // Только завершённый или восстановленный отчёт: у прерванного расчёта выбор варианта ничего не сохраняет.
   const cacheable = useRef<CacheableReport | null>(null);
   const acceptedChoice = useRef<{ id: string; planJson: string } | null>(null);
@@ -66,8 +67,12 @@ export function useSolver(catalog: Catalog, plan: Plan, kind: 'variants' | 'orde
     }
   }, [fingerprint, stop]);
   useEffect(() => {
+    // У другой фабрики или владельца план может совпадать, но отчёт у неё свой: читается её запись.
+    if (scope !== null && reportScope.current !== null && reportScope.current !== scope) {
+      stop(); setRunning(false); clearReport(); reportScope.current = null;
+    }
     if (scope !== null && cacheable.current?.scope !== scope) setRestoredAt(null);
-    if (worker.current || report && fingerprint === solvedInput) return;
+    if (worker.current || report && fingerprint === solvedInput && reportScope.current === scope) return;
     setCacheIssue(null);
     const storage = browserStorage();
     if (scope === null || !storage) return;
@@ -79,7 +84,8 @@ export function useSolver(catalog: Catalog, plan: Plan, kind: 'variants' | 'orde
       const solved = [...cached.report.variants, ...cached.report.workingPlans ?? []].filter(v => hasSolution(v.result));
       if (!solved.every(v => readablePlan(v.plan, catalog))) { setCacheIssue('corrupt'); return; }
       const accepted = solved.find(v => v.id === cached.acceptedId) ?? null;
-      cacheable.current = { scope, planJson: fingerprint, savedAt: cached.savedAt, report: cached.report };
+      cacheable.current = { scope, planJson: fingerprint, planHash: cached.planHash, savedAt: cached.savedAt, report: cached.report };
+      reportScope.current = scope;
       acceptedChoice.current = null;
       setReport(cached.report); setPending([]); setError(null); setSolvedInput(fingerprint);
       setSelected(accepted && structuredClone(accepted)); setChoosing(!accepted); setBaseline(null);
@@ -93,18 +99,19 @@ export function useSolver(catalog: Catalog, plan: Plan, kind: 'variants' | 'orde
     const storage = browserStorage();
     if (!storage) { setCacheIssue('failed'); return; }
     void writeCachedReport(storage, {
-      scope, planJson: entry.planJson, catalogVersion: catalog.version, solverBuild, report: entry.report, savedAt: entry.savedAt,
+      scope, planJson: entry.planJson, planHash: entry.planHash, catalogVersion: catalog.version, solverBuild, report: entry.report, savedAt: entry.savedAt,
       ...(acceptedChoice.current ? { accepted: acceptedChoice.current } : {}),
     }, () => currentScope.current === scope).then(outcome => {
       if (outcome === 'skipped' || cacheable.current !== entry || currentScope.current !== scope) return;
       setCacheIssue(outcome === 'saved' ? null : outcome);
     });
   };
-  const dropRestored = () => {
+  const clearReport = () => {
     cacheable.current = null; acceptedChoice.current = null;
     setReport(null); setPending([]); setSelected(null); setBaseline(null); setChoosing(true); setSolvedInput('');
-    setRestored(false); setRestoredAt(null); setCacheIssue('corrupt');
+    setRestored(false); setRestoredAt(null);
   };
+  const dropRestored = () => { clearReport(); setCacheIssue('corrupt'); };
   const calculate = useCallback((continueSearch = false) => {
     const previous = continueSearch && fingerprint === solvedInput ? report ?? undefined : undefined;
     if (selected) setBaseline(structuredClone(selected));
@@ -114,7 +121,7 @@ export function useSolver(catalog: Catalog, plan: Plan, kind: 'variants' | 'orde
     setRestored(false); setRestoredAt(null); setCacheIssue(null);
     cacheable.current = null; acceptedChoice.current = null;
     const requestId = crypto.randomUUID(), requestScope = currentScope.current;
-    calculationId.current = requestId;
+    calculationId.current = requestId; reportScope.current = requestScope;
     requestInput.current = fingerprint; acceptedInput.current = null;
     try {
       const instance = new Worker(new URL('./solver.worker.ts', import.meta.url), { type: 'module' });

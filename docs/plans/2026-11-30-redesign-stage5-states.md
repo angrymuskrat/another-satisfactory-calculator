@@ -85,7 +85,7 @@ export function setUserItem(storage: Pick<Storage, 'setItem' | 'removeItem'>, ke
 ```
 
 Решения:
-- Область: `guest`, `guest:<factoryId>`, `user:<owner>:<factoryId|draft>`; части кодируются `encodeURIComponent`.
+- Область: `guest`, `guest:factory:<factoryId>`, `user:<owner>:draft`, `user:<owner>:factory:<factoryId>`; части кодируются `encodeURIComponent` (по ревью PR: фабрика с ID `draft` делила область с черновиком).
 - Записи и очистка идут через одну очередь модуля, чтобы поздний хеш не обогнал более новую запись. `isCurrent` проверяется непосредственно перед `setItem`.
 - Запись той же области заменяется. Вытеснение — по `savedAt`, пока записей больше 10 или сумма больше 2 МиБ.
 - Форма при чтении: `variants` — непустой массив, у каждого строки `id` и `label.code`, объект `plan`, известный `result.status`, массивы `products`, `steps`, `resources`, `warnings`, `diagnostics`; иначе `corrupt`. То же требуется от `workingPlans`, если они есть. У отчёта Парето (`report.pareto`) `variants` может быть пустым.
