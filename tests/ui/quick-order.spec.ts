@@ -1,5 +1,6 @@
 import { catalog } from './catalog';
 import { expect, test } from '@playwright/test';
+import { liveInserts, watchLiveInserts } from './liveInserts';
 import { createDefaultPlan } from '../../packages/domain/defaults';
 
 test('быстрый заказ показывает сырьё и постройку, затем открывается в отдельном редакторе', async ({ page }) => {
@@ -116,4 +117,55 @@ test('возврат из заказа сохраняет исходные да�
   await page.getByRole('button', { name: 'Вернуться к своей фабрике' }).click();
   await expect(page.getByRole('alert')).toContainText('Черновик не удалось загрузить');
   expect(await page.evaluate(() => localStorage.getItem('ficsit-plan-v1'))).toBe('{');
+});
+
+test('ход расчёта быстрого заказа показывает время без номера варианта', async ({ page }) => {
+  await watchLiveInserts(page);
+  await page.goto('/');
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route(/\/solver\.worker.*\.js/, async route => { await held; await route.continue().catch(() => {}); });
+  try {
+    await page.getByRole('button', { name: 'Рассчитать по продукту' }).click();
+    const quick = page.getByRole('region', { name: 'Рассчитать по продукту' });
+    await quick.getByRole('button', { name: 'Рассчитать заказ' }).click();
+    const progress = quick.locator('.solve-progress');
+    await expect(progress.locator('.solve-progress-text')).toHaveText(/Считаем заказ/);
+    await expect(quick.locator('[role="status"]').filter({ hasText: /Считаем заказ/ })).toHaveCount(1);
+    expect(await liveInserts(page)).toEqual([]);
+    await expect(progress.locator('.solve-progress-text')).not.toContainText('вариант');
+    await expect(progress.locator('.solve-progress-time')).toHaveText(/^\d+:\d\d$/);
+    await expect(quick.getByRole('button', { name: 'Отменить расчёт' })).toBeVisible();
+  } finally { release(); await page.unroute(/\/solver\.worker.*\.js/); }
+  await expect(page.locator('.quick-order .solve-progress')).toHaveCount(0);
+});
+
+test('раздел «Вся цепочка» свёрнут, открывается с клавиатуры, показывает конструктор', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Рассчитать по продукту' }).click();
+  const quick = page.getByRole('region', { name: 'Рассчитать по продукту' });
+  await quick.getByRole('button', { name: 'Рассчитать заказ' }).click();
+  const result = quick.getByRole('region', { name: 'Результат заказа' });
+  const summary = result.getByText('Вся цепочка · 2 блока');
+  await expect(summary).toBeVisible();
+  const chain = result.locator('details.quick-order-chain');
+  await expect(chain).not.toHaveAttribute('open', '');
+  await expect(chain.getByText(/конструктор/i)).toBeHidden();
+  await summary.focus();
+  await page.keyboard.press('Enter');
+  await expect(chain).toHaveAttribute('open', '');
+  const items = chain.getByRole('listitem');
+  await expect(items).toHaveCount(2);
+  await expect(items.nth(0)).toContainText(/плавильн/i);
+  await expect(items.nth(1)).toContainText(/конструктор/i);
+  await page.keyboard.press('Space');
+  await expect(chain).not.toHaveAttribute('open', '');
+  await quick.getByRole('button', { name: 'Продукт быстрого заказа', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Поиск: Продукт быстрого заказа' }).fill('Железный слиток');
+  await page.getByRole('dialog').getByRole('button', { name: /^Железный слиток/ }).click();
+  await quick.getByRole('button', { name: 'Рассчитать заказ' }).click();
+  await expect(result.getByRole('heading', { name: 'Первый производственный блок' })).toBeVisible();
+  await expect(result).toContainText(/плавильн/i);
+  await expect(result.locator('details.quick-order-chain')).toHaveCount(0);
+  await expect(result.getByText(/Вся цепочка/)).toHaveCount(0);
 });

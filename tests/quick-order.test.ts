@@ -1,5 +1,5 @@
 import { beforeAll, expect, it } from 'vitest';
-import { firstProductionBlock, quickOrderPlan } from '../apps/web/src/quickOrderPlan';
+import { firstProductionBlock, productionBlocks, quickOrderPlan } from '../apps/web/src/quickOrderPlan';
 import { buildConstruction } from '../packages/domain/construction';
 import { hasSolution, type Catalog } from '../packages/domain/types';
 import gameCatalog from '../packages/game-data/catalog.json';
@@ -58,4 +58,34 @@ it('для прямой подачи жидкости сохраняет рас�
   const model = buildConstruction(smallCatalog, plan, result);
   expect(firstProductionBlock(model.production)).toBeNull();
   expect(model.externalSources).toMatchObject([{ itemId: 'water', power: null }]);
+});
+
+it('20 пластин: два блока, плавильня раньше конструктора, простаивающих линий нет', () => {
+  const plan = quickOrderPlan(smallCatalog, product('iron-plate'), 20);
+  const result = solve(smallCatalog, plan, highs);
+  expect(hasSolution(result), renderMessage(result.message, ru)).toBe(true);
+  const { production } = buildConstruction(smallCatalog, plan, result);
+  const idle = { ...production[0], id: 'aaa', activeDuty: 0, averageInputs: [], averageOutputs: [] };
+  const blocks = productionBlocks([idle, ...production.slice().reverse()]);
+  expect(blocks.map(block => block.cyclic)).toEqual([false, false]);
+  expect(blocks.map(block => block.groups.map(group => group.recipeId))).toEqual([['iron-ingot'], ['iron-plate']]);
+  expect(blocks.map(block => block.groups.map(group => group.buildingId))).toEqual([['smelter'], ['constructor']]);
+  expect(firstProductionBlock(production)).toEqual(blocks[0]);
+});
+
+it('цикл остаётся одним блоком с cyclic', () => {
+  const loopCatalog = { ...smallCatalog, recipes: plateRecipes.map(recipe => recipe.id === 'iron-ingot'
+    ? { ...recipe, inputs: [...recipe.inputs, { itemId: 'water', amount: 1 }] }
+    : { ...recipe, outputs: [...recipe.outputs, { itemId: 'water', amount: recipe.inputs[0].amount }] }) };
+  const plan = quickOrderPlan(loopCatalog, product('iron-plate'), 20);
+  const result = solve(loopCatalog, plan, highs);
+  expect(hasSolution(result), renderMessage(result.message, ru)).toBe(true);
+  const blocks = productionBlocks(buildConstruction(loopCatalog, plan, result).production);
+  expect(blocks).toHaveLength(1);
+  expect(blocks[0].cyclic).toBe(true);
+  expect(blocks[0].groups.map(group => group.recipeId).sort()).toEqual(['iron-ingot', 'iron-plate']);
+});
+
+it('без производства нет блоков', () => {
+  expect(productionBlocks([])).toEqual([]);
 });

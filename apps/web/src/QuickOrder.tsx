@@ -1,12 +1,13 @@
 import { useEffect, useEffectEvent, useId, useMemo, useState } from 'react';
 import { Calculator, ChevronDown, Play, SlidersHorizontal, Square } from 'lucide-react';
-import { buildConstruction } from '../../../packages/domain/construction';
+import { buildConstruction, type ConstructionGroup } from '../../../packages/domain/construction';
 import { sourceLabel } from '../../../packages/domain/sourceLabel';
 import { hasSolution, type Catalog, type Plan, type ProductResult, type Result } from '../../../packages/domain/types';
 import { ItemIcon, ItemSelect, format, unit } from './controls';
-import { firstProductionBlock, quickOrderPlan } from './quickOrderPlan';
+import { productionBlocks, quickOrderPlan } from './quickOrderPlan';
 import { ShareOrder } from './ShareOrder';
 import { useSolver } from './useSolver';
+import { SolveProgress } from './SolveProgress';
 import { useT } from './i18n';
 import { statusText } from './statusText';
 import { gameName } from './i18n/gameNames';
@@ -74,14 +75,15 @@ export function OrderCalculation({ catalog, plan }: { catalog: Catalog; plan: Pl
 
 function SnapshotCalculation({ catalog, plan }: { catalog: Catalog; plan: Plan }) {
   const t = useT();
-  const { report, error, calculate, running, cancel } = useSolver(catalog, plan, 'order');
+  const { report, error, calculate, running, cancel, startedAt } = useSolver(catalog, plan, 'order');
   const start = useEffectEvent(() => calculate());
   useEffect(() => { start(); }, [catalog]);
   const variant = report?.variants.find(candidate => hasSolution(candidate.result)) ?? report?.variants[0];
   const paretoFailure = report?.pareto?.failures[0];
   const failure = variant ? (!hasSolution(variant.result) ? variant.result : null) : paretoFailure;
   return <section className="quick-order-result" aria-label={t.quickOrder.resultLabel}>
-    {running && <div className="quick-order-progress"><span role="status">{t.quickOrder.calculating}</span>
+    <p className="sr-only" role="status">{running ? t.quickOrder.calculating : ''}</p>
+    {running && <div className="quick-order-progress"><SolveProgress startedAt={startedAt} variant={null} text={t.quickOrder.calculating} />
       <button type="button" className="secondary-button" onClick={cancel}><Square size={14} aria-hidden="true" />{t.app.cancelCalculation}</button>
     </div>}
     {error && <p className="alert warning" role="status">{error}</p>}
@@ -111,7 +113,7 @@ function OrderSummary({ catalog, plan, result }: { catalog: Catalog; plan: Plan;
   const construction = useMemo(() => {
     try {
       const model = buildConstruction(catalog, plan, result);
-      return { block: firstProductionBlock(model.production), extraction: model.extraction.length > 0 };
+      return { blocks: productionBlocks(model.production), extraction: model.extraction.length > 0 };
     } catch (cause) {
       return { error: cause };
     }
@@ -122,6 +124,8 @@ function OrderSummary({ catalog, plan, result }: { catalog: Catalog; plan: Plan;
     const product = item(row.itemId);
     return `${itemName(row.itemId) ?? row.itemId} · ${flowRate(row.rate)} ${unit(product)}`;
   }).join(', ');
+  const first = 'error' in construction ? null : construction.blocks[0];
+  const machine = { catalog, flows };
   const used = result.resources.filter(source => source.rate > 0);
   return <>
     <div className="quick-order-totals">
@@ -135,18 +139,16 @@ function OrderSummary({ catalog, plan, result }: { catalog: Catalog; plan: Plan;
       </li>)}</ul> : <p>{t.quickOrder.noRawNeeded}</p>}</section>
     </div>
     <section className="quick-order-block"><h3>{t.quickOrder.firstBlock}</h3>
-      {'error' in construction ? <p role="alert">{errorText(construction.error, t, t.quickOrder.blockCheckFailed)}</p> : construction.block ? <>
-        {construction.block.cyclic && <p>{t.quickOrder.cyclic}</p>}
-        {construction.block.groups.map(group => <div key={group.id} className="quick-order-machine">
-          <strong>{(() => { const building = catalog.buildings.find(entry => entry.id === group.buildingId); return building ? gameName('building', building.id, building.name) : undefined; })()} × {format(group.count)}</strong>
-          <span>{t.quickOrder.recipeClock((() => { const recipe = catalog.recipes.find(entry => entry.id === group.recipeId); return recipe ? gameName('recipe', recipe.id, recipe.name) : renderMessage(group.name, t); })(), format(group.clock))}
-            {group.activeDuty < 1 - 1e-8 && t.quickOrder.dutyShare(format(group.activeDuty * 100, 4))}
-            {!!group.somersloops && t.quickOrder.amplifiersPerMachine(group.somersloops)}
-          </span>
-          {group.averageInputs.length > 0 && <p>{t.quickOrder.inputs(flows(group.averageInputs))}</p>}
-          {group.averageOutputs.length > 0 && <p>{t.quickOrder.outputs(flows(group.averageOutputs))}</p>}
-          {group.generatedPower !== undefined && <p>{t.quickOrder.generation(format(group.generatedPower))}</p>}
-        </div>)}
+      {'error' in construction ? <p role="alert">{errorText(construction.error, t, t.quickOrder.blockCheckFailed)}</p> : first ? <>
+        {first.cyclic && <p>{t.quickOrder.cyclic}</p>}
+        {first.groups.map(group => <QuickOrderMachine key={group.id} group={group} {...machine} />)}
+        {construction.blocks.length > 1 && <details className="quick-order-chain">
+          <summary>{t.quickOrder.fullChain(construction.blocks.length)}</summary>
+          <ol>{construction.blocks.map((block, index) => <li key={index}>
+            {block.cyclic && <p>{t.quickOrder.cyclic}</p>}
+            {block.groups.map(group => <QuickOrderMachine key={group.id} group={group} {...machine} />)}
+          </li>)}</ol>
+        </details>}
       </> : <p>{plan.batch?.items.every(row => row.stock >= row.required)
         ? t.quickOrder.batchInStock
         : construction.extraction ? t.quickOrder.fromExtraction
@@ -154,4 +156,20 @@ function OrderSummary({ catalog, plan, result }: { catalog: Catalog; plan: Plan;
         : t.quickOrder.noMachines}</p>}
     </section>
   </>;
+}
+
+function QuickOrderMachine({ group, catalog, flows }: { group: ConstructionGroup; catalog: Catalog; flows: (rows: ProductResult[]) => string }) {
+  const t = useT();
+  const building = catalog.buildings.find(entry => entry.id === group.buildingId);
+  const recipe = catalog.recipes.find(entry => entry.id === group.recipeId);
+  return <div className="quick-order-machine">
+    <strong>{building ? gameName('building', building.id, building.name) : undefined} × {format(group.count)}</strong>
+    <span>{t.quickOrder.recipeClock(recipe ? gameName('recipe', recipe.id, recipe.name) : renderMessage(group.name, t), format(group.clock))}
+      {group.activeDuty < 1 - 1e-8 && t.quickOrder.dutyShare(format(group.activeDuty * 100, 4))}
+      {!!group.somersloops && t.quickOrder.amplifiersPerMachine(group.somersloops)}
+    </span>
+    {group.averageInputs.length > 0 && <p>{t.quickOrder.inputs(flows(group.averageInputs))}</p>}
+    {group.averageOutputs.length > 0 && <p>{t.quickOrder.outputs(flows(group.averageOutputs))}</p>}
+    {group.generatedPower !== undefined && <p>{t.quickOrder.generation(format(group.generatedPower))}</p>}
+  </div>;
 }

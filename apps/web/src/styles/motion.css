@@ -1,0 +1,65 @@
+/* Keyframes hold only the starting frame: with animations off (reduced motion, no support) every element rests in its final, visible state. */
+:root {
+  --motion-fast: 120ms;
+  --motion-base: 180ms;
+  --motion-slow: 240ms;
+  --motion-ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+.result-board .board-panel {
+  animation: board-enter var(--motion-slow) var(--motion-ease);
+}
+.board-next-step {
+  animation: board-step-enter var(--motion-base) var(--motion-ease);
+}
+.board-cells i {
+  transition:
+    background-color var(--motion-base) var(--motion-ease),
+    border-color var(--motion-base) var(--motion-ease);
+}
+.board-segments > span > span {
+  transition: transform var(--motion-base) var(--motion-ease);
+}
+.result-section[open] > .result-section-body {
+  animation: section-reveal var(--motion-base) var(--motion-ease);
+}
+
+.solve-progress-fill {
+  transition: transform var(--motion-base) var(--motion-ease);
+}
+.solve-progress-fill.is-indeterminate {
+  position: relative;
+}
+.solve-progress-fill.is-indeterminate::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 40%;
+  background: var(--accent);
+  transform: translateX(250%);
+  animation: solve-progress-run 1.2s ease-in-out infinite;
+}
+
+@keyframes board-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes board-step-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@keyframes section-reveal {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes solve-progress-run {
+  from {
+    transform: translateX(-100%);
+  }
+}

@@ -1,5 +1,6 @@
 import { catalog } from './catalog';
 import { showVariantCards } from './chooseVariant';
+import { liveInserts, watchLiveInserts } from './liveInserts';
 import { expect, test, type Page } from '@playwright/test';
 import { createDefaultPlan } from '../../packages/domain/defaults';
 import { largeOrder } from '../largeOrderFixture';
@@ -151,7 +152,8 @@ test('основной вариант выбирается до конца ра�
   await maximum.getByRole('button', { name: 'Использовать вариант', exact: true }).click({ timeout: 30000 });
   await expect(page.getByRole('button', { name: 'Отменить расчёт', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Максимальный выпуск', exact: true })).toBeVisible();
-  await expect(page.locator('.results-column .spinner')).toHaveCount(0);
+  await expect(page.locator('.results-column .solve-progress')).toHaveCount(0);
+  await expect(page.locator('.solve-progress')).toBeVisible();
   await expect(page.locator('.board-goal')).toContainText('8,888');
   await expect(page.getByRole('button', { name: 'Отменить расчёт', exact: true })).toHaveCount(0, { timeout: 30000 });
   await page.getByRole('button', { name: 'Вернуться к вариантам', exact: true }).click();
@@ -203,6 +205,15 @@ test('рабочий план на 14 продуктов открывается 
   await page.getByRole('button', { name: 'Продолжить оптимизацию' }).click();
   await expect(working.getByRole('button').first()).toBeEnabled();
   await expect(page.getByRole('button', { name: 'Отменить расчёт' })).toBeVisible();
+});
+
+test('пока решается первый вариант, полоса хода расчёта бежит, а не стоит пустой', async ({ page }) => {
+  await page.addInitScript(value => localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)), largeOrder(catalog));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+  const firstVariant = page.locator('.solve-progress').filter({ hasText: /Решаем вариант 1 из \d+/ });
+  await expect(firstVariant.locator('.solve-progress-fill.is-indeterminate')).toBeVisible({ timeout: 20000 });
+  await page.getByRole('button', { name: 'Отменить расчёт', exact: true }).click();
 });
 
 const single = createDefaultPlan(catalog);
@@ -279,4 +290,59 @@ test('показ варианта, затем правка плана → «Тр
   await expect(page.getByText('Требуется пересчёт', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Принять вариант', exact: true })).toBeDisabled();
   await expect(page.getByRole('group', { name: 'Показанный вариант', exact: true }).getByRole('button').first()).toBeDisabled();
+});
+
+test('ход расчёта показывает номер варианта и растущее время без пустой иллюстрации', async ({ page }) => {
+  await page.addInitScript(value => localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)), plan);
+  await holdLaterVariants(page, 8000);
+  await watchLiveInserts(page);
+  await page.clock.install();
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+  const progress = page.locator('.solve-progress');
+  await expect(progress.locator('.solve-progress-text')).toHaveText('Решаем вариант 2 из 4', { timeout: 30000 });
+  await expect(page.locator('[role="status"]').filter({ hasText: 'Решаем вариант 2 из 4' })).toHaveCount(1);
+  await expect(page.locator('[role="status"]').filter({ hasText: /Подбираем рецепты/ })).toHaveCount(0);
+  expect(await liveInserts(page)).toEqual([]);
+  await expect(page.locator('.results-column .solve-progress')).toHaveCount(0);
+  await expect(page.locator('.empty-result')).toHaveCount(0);
+  await expect(page.locator('.results-column .status-badge.optimal')).toHaveCount(0);
+  const time = progress.locator('.solve-progress-time');
+  await expect(time).toHaveText(/^\d+:\d\d$/);
+  const before = await time.innerText();
+  await page.clock.fastForward(5000);
+  await expect.poll(() => time.innerText()).not.toBe(before);
+  await expect(page.locator('[role="status"]').filter({ hasText: /\d+:\d\d/ })).toHaveCount(0);
+  await page.getByRole('article', { name: 'Максимальный выпуск', exact: true }).getByRole('button', { name: 'Использовать вариант', exact: true }).click();
+  await expect(progress).toBeVisible();
+  await expect(page.locator('.results-column .spinner')).toHaveCount(0);
+});
+
+test('итоговая подсказка выбора объявляется уже существовавшей областью статуса', async ({ page }) => {
+  await page.addInitScript(value => localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)), plan);
+  await watchLiveInserts(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+  await expect(page.locator('.solve-progress')).toHaveCount(0, { timeout: 30000 });
+  await expect(page.getByRole('heading', { name: 'Максимальный выпуск', exact: true })).toBeVisible();
+  expect(await liveInserts(page)).toEqual([]);
+});
+
+test('«Продолжить оптимизацию» до первого ответа показывает общий текст, а не прошлый номер варианта', async ({ page }) => {
+  await page.addInitScript(value => localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)), plan);
+  await holdLaterVariants(page, 60000);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+  await expect(page.locator('.solve-progress-text')).toHaveText('Решаем вариант 2 из 4', { timeout: 30000 });
+  await page.getByRole('button', { name: 'Отменить расчёт', exact: true }).click();
+  await expect(page.locator('.solve-progress')).toHaveCount(0);
+  await page.unroute(/solver\.worker/);
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route(/solver\.worker/, async route => { await held; await route.continue().catch(() => {}); });
+  try {
+    await page.getByRole('button', { name: 'Продолжить оптимизацию', exact: true }).click();
+    await expect(page.locator('.solve-progress-text')).toHaveText('Подбираем рецепты и балансируем потоки…');
+    await expect(page.locator('.solve-progress-text')).not.toContainText('вариант');
+  } finally { release(); await page.unroute(/solver\.worker/); }
 });

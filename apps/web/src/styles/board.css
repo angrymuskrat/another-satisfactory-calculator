@@ -153,10 +153,18 @@
   display: block;
   height: 100%;
   background: var(--green);
+  transform: scaleX(var(--built-share, 0));
+  transform-origin: left;
 }
 
 .board-next.is-ready {
   border-color: var(--accent-line);
+}
+.board-next-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
 }
 .board-next-name {
   font: 600 var(--text-2xl) / 1.15 var(--font-label);

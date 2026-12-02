@@ -1,0 +1,98 @@
+import { catalog } from './catalog';
+import { chooseMaximum } from './chooseVariant';
+import { expect, test, type Page } from '@playwright/test';
+import { createDefaultPlan } from '../../packages/domain/defaults';
+
+const order = () => { const plan = createDefaultPlan(catalog); plan.settings.objective = 'smooth-power'; plan.mode = 'target'; plan.targets[0].rate = 7.5; return plan; };
+async function solve(page: Page) {
+  await page.addInitScript(value => { if (!localStorage.getItem('ficsit-plan-v1')) localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)); }, order());
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+  await chooseMaximum(page);
+  await expect(board(page)).toBeVisible({ timeout: 60000 });
+}
+const board = (page: Page) => page.getByRole('region', { name: 'Табло результата', exact: true });
+const markReady = (page: Page) => board(page).getByRole('button', { name: 'Отметить построенными', exact: true });
+const animationNames = (page: Page, selector: string) => page.locator(selector).evaluateAll(list => list.map(e => getComputedStyle(e).animationName));
+const energySection = (page: Page) => page.locator('.result-sections > details').filter({ has: page.getByRole('heading', { name: 'Энергия', exact: true }) });
+
+async function holdQuickOrder(page: Page, check: (fill: ReturnType<Page['locator']>) => Promise<void>) {
+  await page.goto('/');
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route(/\/solver\.worker.*\.js/, async route => { await held; await route.continue().catch(() => {}); });
+  try {
+    await page.getByRole('button', { name: 'Рассчитать по продукту' }).click();
+    const quick = page.getByRole('region', { name: 'Рассчитать по продукту' });
+    await quick.getByRole('button', { name: 'Рассчитать заказ' }).click();
+    const fill = quick.locator('.solve-progress-fill');
+    await expect(fill).toBeAttached();
+    await check(fill);
+  } finally { release(); await page.unroute(/\/solver\.worker.*\.js/); }
+}
+
+test('обычный режим: после расчёта у панелей табло есть анимация появления', async ({ page }) => {
+  await solve(page);
+  const names = await animationNames(page, '.board-panel');
+  expect(names).toHaveLength(5);
+  for (const name of names) expect(name).not.toBe('none');
+});
+
+test('обычный режим: отметка заменяет содержимое «Дальше строим» с анимацией, кнопки действия остаются прежними', async ({ page }) => {
+  await solve(page);
+  const step = await page.locator('.board-next-step').elementHandle({ timeout: 5000 });
+  const actions = await page.locator('.board-actions').elementHandle();
+  await markReady(page).click();
+  await expect(page.locator('.board-next')).toContainText('Плавильня');
+  expect(await step!.evaluate(e => e.isConnected)).toBe(false);
+  expect(await actions!.evaluate(e => e.isConnected)).toBe(true);
+  expect(await animationNames(page, '.board-next-step')).not.toEqual(['none']);
+});
+
+test('фокус: после «Отметить построенными» с клавиатуры фокус остаётся на кнопке действия', async ({ page }) => {
+  await solve(page);
+  await markReady(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.board-next')).toContainText('Плавильня');
+  await expect(page.locator('.board-built-count')).toContainText('1/ 14');
+  await expect(markReady(page)).toBeFocused();
+});
+
+test('обычный режим: раскрытый раздел проявляется, содержимое доступно сразу', async ({ page }) => {
+  await solve(page);
+  const section = energySection(page);
+  await section.locator('> summary').click();
+  await expect(section.getByText('Консервативный пик физических машин')).toBeVisible();
+  expect(await animationNames(page, '.result-sections > details[open] > .result-section-body')).not.toContain('none');
+});
+
+test('reducedMotion: отметка меняет «Дальше строим» и ячейку, document.getAnimations() пуст, панели непрозрачны', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await solve(page);
+  await markReady(page).click();
+  await expect(page.locator('.board-next')).toContainText('Плавильня');
+  const built = page.locator('.board-cells i.is-built');
+  await expect(built).toHaveCount(1);
+  expect(await built.evaluate(cell => getComputedStyle(cell).backgroundColor)).toBe('rgb(130, 195, 157)');
+  await energySection(page).locator('> summary').click();
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+  const opacities = await page.locator('.board-panel, .board-next-step, .result-section-body').evaluateAll(list => list.map(e => getComputedStyle(e).opacity));
+  expect(opacities.length).toBeGreaterThan(5);
+  for (const opacity of opacities) expect(opacity).toBe('1');
+});
+
+test('ход расчёта без номера варианта: бегущая полоса', async ({ page }) => {
+  await holdQuickOrder(page, async fill => {
+    expect(await fill.evaluate(e => getComputedStyle(e, '::after').animationName)).not.toBe('none');
+  });
+});
+
+test('reducedMotion: ход расчёта без номера варианта — статичная видимая полоса', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await holdQuickOrder(page, async fill => {
+    expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+    const box = (await fill.boundingBox())!;
+    expect(box.width).toBeGreaterThan(0);
+    expect(await fill.evaluate(e => getComputedStyle(e).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+  });
+});

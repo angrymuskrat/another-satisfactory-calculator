@@ -14,11 +14,13 @@ export function quickOrderPlan(catalog: Catalog, product: Item, rate: number, na
   };
 }
 
-export function firstProductionBlock(production: ConstructionGroup[]) {
+export function productionBlocks(production: ConstructionGroup[]) {
   const active = production.filter(group => group.activeDuty > 0);
-  const [first] = orderDependencies(active.map(group => ({
+  return orderDependencies(active.map(group => ({
     recipeId: group.id, inputs: group.averageInputs, outputs: group.averageOutputs,
-  })));
-  if (!first) return null;
-  return { cyclic: first.cyclic, groups: active.filter(group => first.recipeIds.includes(group.id)) };
+  }))).map(block => ({ cyclic: block.cyclic, groups: active.filter(group => block.recipeIds.includes(group.id)) }));
+}
+
+export function firstProductionBlock(production: ConstructionGroup[]) {
+  return productionBlocks(production)[0] ?? null;
 }

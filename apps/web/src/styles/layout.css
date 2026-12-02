@@ -1096,6 +1096,51 @@ main {
     transform: rotate(360deg);
   }
 }
+.solve-progress {
+  flex: 1 1 16rem;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: 15px;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+.solve-progress-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.solve-progress-text {
+  margin: 0;
+}
+.solve-progress-time {
+  font-family: var(--font-number);
+  color: var(--text-3);
+  flex-shrink: 0;
+}
+.solve-progress-track {
+  height: 4px;
+  margin-top: var(--space-2);
+  background: var(--surface-sunken);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+.solve-progress-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+  transform: scaleX(var(--solve-progress-share, 0));
+}
+.solve-progress-fill.is-indeterminate {
+  background: var(--accent-line);
+}
+.quick-order-progress .solve-progress {
+  margin-bottom: 0;
+}
 .result-problem {
   padding: 30px;
   text-align: center;

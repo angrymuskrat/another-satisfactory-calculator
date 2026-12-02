@@ -19,6 +19,7 @@ async function seed(page: Page) {
   await page.addInitScript(value => {
     if (!localStorage.getItem('ficsit-plan-v1')) localStorage.setItem('ficsit-plan-v1', JSON.stringify(value));
   }, plan);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
 }
 
@@ -28,6 +29,11 @@ async function open(page: Page, name: string) {
 }
 
 async function stableShot(page: Page, clip: Clip) {
+  await page.evaluate(async () => {
+    const images = [...document.images];
+    for (const img of images) img.loading = 'eager';
+    await Promise.all(images.map(img => img.complete ? undefined : new Promise(resolve => { img.addEventListener('load', resolve, { once: true }); img.addEventListener('error', resolve, { once: true }); })));
+  });
   const capture = () => page.screenshot({ fullPage: true, clip, animations: 'disabled', caret: 'hide' });
   let previous = await capture();
   for (let attempt = 0; attempt < STABLE_ATTEMPTS; attempt++) {
