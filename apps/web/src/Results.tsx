@@ -95,11 +95,10 @@ export function Results({ catalog, plan, result, stale, running, error, onEnable
   const exportName = (id: string) => plan.exports?.find(x => x.itemId === id)?.name?.trim();
   const complexity = result && hasSolution(result) ? buildComplexity(plan, result) : null;
   return <div className="results-column">
-    <p className="sr-only" role="status">{running ? text.balancing : error ? '' : result ? stale ? text.settingsChanged : empty ? text.zeroOutput : statusText(result, t).title : text.notCalculated}</p>
+    <p className="sr-only" role="status">{running || error ? '' : result ? stale ? text.settingsChanged : empty ? text.zeroOutput : statusText(result, t).title : text.notCalculated}</p>
     {result && <div className="results-heading"><span className={'status-badge ' + (stale ? 'stale' : result.status)}><span />{stale ? text.recalcNeeded : empty ? text.zeroOutput : statusText(result, t).title}</span></div>}
     {error && <div role="alert" className="alert error"><TriangleAlert size={18} />{error}</div>}
-    {running && <div className="alert"><span className="spinner" />{text.balancing}</div>}
-    {!result ? <div className="empty-result"><div className="factory-illustration"><span className="orbit one" /><span className="orbit two" /><Factory size={72} strokeWidth={1.2} /><span className="factory-dot" /></div><h3>{text.emptyTitle}</h3><p>{text.emptyBody()}</p><div className="empty-steps"><span><Boxes size={16} />{text.stepResources}</span><ArrowRight size={14} /><span><Factory size={16} />{text.stepProduction}</span><ArrowRight size={14} /><span><Layers size={16} />{text.stepProducts}</span></div></div>
+    {!result ? running ? null : <div className="empty-result"><div className="factory-illustration"><span className="orbit one" /><span className="orbit two" /><Factory size={72} strokeWidth={1.2} /><span className="factory-dot" /></div><h3>{text.emptyTitle}</h3><p>{text.emptyBody()}</p><div className="empty-steps"><span><Boxes size={16} />{text.stepResources}</span><ArrowRight size={14} /><span><Factory size={16} />{text.stepProduction}</span><ArrowRight size={14} /><span><Layers size={16} />{text.stepProducts}</span></div></div>
       : <div className={stale ? 'result-content stale-content' : 'result-content'}>
         {!stale && !!result.warnings.length && <div className="alert warning"><Info size={18} /><div>{result.warnings.map(w => renderMessage(w, t)).map(w => <p key={w}>{w}</p>)}</div></div>}
         {stale ? <section className="panel"><h3>{text.staleTitle}</h3><p>{text.staleBody}</p></section>

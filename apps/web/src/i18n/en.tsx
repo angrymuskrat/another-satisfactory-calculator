@@ -659,6 +659,7 @@ export const en: Messages = {
     rawUse: 'Raw consumption',
     noRawNeeded: 'No raw input is required.',
     firstBlock: 'First production block',
+    fullChain: (count: number) => `Full chain · ${count} ${plural('en-US', count, { one: 'block', other: 'blocks' })}`,
     cyclic: 'This is a closed loop. Prepare all the listed machines and start them together.',
     recipeClock: (name: string, clock: string) => `${name} · clock speed ${clock}%`,
     dutyShare: (percent: string) => ` · duty share ${percent}%`,
@@ -965,6 +966,7 @@ export const en: Messages = {
     pickProcessing: 'Find processing',
     lineCount: (count: number, fluid: boolean) => `${count} ${plural('en-US', count, fluid ? { one: 'pipe', other: 'pipes' } : { one: 'belt', other: 'belts' })}`,
     balancing: 'Picking recipes and balancing flows…',
+    solvingVariant: (index: number, total: number) => `Solving option ${index} of ${total}`,
     settingsChanged: 'Settings changed. Recalculation required.',
     zeroOutput: 'Zero output',
     notCalculated: 'The result has not been calculated yet.',
@@ -1296,6 +1298,12 @@ export const en: Messages = {
     timedOut: 'The calculation stopped at the time limit. Verified options are kept.',
     startFailed: 'The calculation did not start. Reload the page and try again.',
     cancelled: 'Calculation cancelled. The plan is unchanged.',
+  },
+  reportCache: {
+    restored: (when: string) => `Report restored from this browser. Calculated ${when}.`,
+    tooLarge: 'The report is too large to keep in this browser. Recalculate after reloading.',
+    failed: 'The browser did not keep the report. Recalculate after reloading.',
+    corrupt: 'The saved report is damaged and is not shown. Recalculate.',
   },
   construction: {
     copied: 'Number copied',

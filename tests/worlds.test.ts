@@ -91,7 +91,7 @@ describe('миры и фабрики', () => {
   });
   it('гостевое сохранение не затирает legacy draft или изменения другой вкладки', () => {
     const values = new Map([['ficsit-plan-v1', JSON.stringify(plan)]]);
-    const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } };
+    const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); }, removeItem: (key: string) => { values.delete(key); } };
     const workspace = fixture();
     const raw = saveGuestWorkspace(storage, workspace, null, ru);
     expect(parseCatalogWorkspace(JSON.parse(raw), catalog)).toEqual(workspace);

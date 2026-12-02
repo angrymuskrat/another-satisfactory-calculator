@@ -93,7 +93,9 @@ test('расчёт можно отменить после смены экран�
   try {
     await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
     await page.getByRole('button', { name: 'Цели и ограничения', exact: true }).click();
+    await expect(page.locator('.solve-progress')).toHaveCount(1);
     await page.getByRole('button', { name: 'Отменить расчёт', exact: true }).click();
+    await expect(page.locator('.solve-progress')).toHaveCount(0);
     await page.getByRole('button', { name: 'Результаты', exact: true }).click();
     await expect(page.getByText('Расчёт отменён. План не изменён.', { exact: true })).toBeVisible();
     release();
@@ -106,6 +108,7 @@ test('расчёт можно отменить после смены экран�
     await expect(page.getByRole('button', { name: 'Отменить расчёт', exact: true })).toBeVisible();
     await page.clock.fastForward(30_001);
     await expect(page.getByText(/Расчёт остановлен по времени/)).toBeVisible();
+    await expect(page.locator('.solve-progress')).toHaveCount(0);
     await expect(page.locator('.result-board')).toHaveCount(0);
   } finally { release(); await page.unroute(/\/solver\.worker.*\.js/); }
 });
@@ -124,4 +127,31 @@ for (const width of [390, 1440]) test(`рамки полей прилегают 
   await expect(number).toHaveAttribute('aria-invalid', 'true');
   await number.press('Tab');
   await expect(number).not.toHaveAttribute('aria-invalid', 'true');
+});
+
+test('«Рецепты» 1440×900: иконки ниже экрана не запрашиваются до прокрутки', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const requested = new Set<string>();
+  page.on('request', request => { const { pathname } = new URL(request.url()); if (pathname.startsWith('/icons/')) requested.add(pathname); });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Рецепты', exact: true }).click();
+  const cards = page.locator('.recipe-card');
+  await expect(cards.first()).toBeVisible();
+  await expect.poll(() => cards.first().locator('img').first().evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+
+  const dom = await page.evaluate(() => {
+    const icons = [...document.querySelectorAll<HTMLImageElement>('.recipe-card img')].map(img => ({ src: new URL(img.src).pathname, top: img.getBoundingClientRect().top + scrollY }));
+    const near = new Set(icons.filter(icon => icon.top < innerHeight + 3000).map(icon => icon.src));
+    const last = [...document.querySelectorAll('.recipe-card')].at(-1)!;
+    const far = [...last.querySelectorAll('img')].map(img => new URL(img.src).pathname).filter(src => !near.has(src));
+    return { all: new Set(icons.map(icon => icon.src)).size, far };
+  });
+  expect(dom.far.length, 'у последней карточки есть иконка, которой нет выше').toBeGreaterThan(0);
+  expect(requested.size, 'запрошена только часть иконок каталога').toBeLessThan(dom.all);
+  for (const src of dom.far) expect(requested.has(src), `${src} запрошена до прокрутки`).toBe(false);
+
+  await cards.last().scrollIntoViewIfNeeded();
+  const image = cards.last().locator(`img[src="${dom.far[0]}"]`).first();
+  await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+  expect(requested.has(dom.far[0])).toBe(true);
 });

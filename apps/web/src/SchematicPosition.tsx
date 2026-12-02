@@ -2,6 +2,7 @@ import { useRef, useState, type PointerEvent } from 'react';
 import { GripVertical } from 'lucide-react';
 import { useT } from './i18n';
 import { lazyText, type LazyText } from './i18n/localized';
+import { setUserItem } from './reportCache';
 import { SCHEMATIC_TOP, type Point } from './schematicLayout';
 
 type Positions = Record<string, Point>;
@@ -25,7 +26,7 @@ export function readPositions(storage: PositionStorage, key: string): SavedPosit
 export function writePositions(storage: PositionStorage, key: string, fingerprint: string, positions: Positions | null) {
   const entries = readPositions(storage, key).filter(entry => entry.fingerprint !== fingerprint);
   if (positions) entries.push({ fingerprint, positions });
-  if (entries.length) storage.setItem(key, JSON.stringify(entries.slice(-20)));
+  if (entries.length) setUserItem(storage, key, JSON.stringify(entries.slice(-20)));
   else storage.removeItem(key);
 }
 

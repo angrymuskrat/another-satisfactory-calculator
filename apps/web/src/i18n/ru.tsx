@@ -656,6 +656,7 @@ export const ru = {
     rawUse: 'Расход сырья',
     noRawNeeded: 'Подача сырья не требуется.',
     firstBlock: 'Первый производственный блок',
+    fullChain: (count: number) => `Вся цепочка · ${count} ${plural('ru', count, { one: 'блок', few: 'блока', many: 'блоков', other: 'блока' })}`,
     cyclic: 'Это замкнутый цикл. Подготовьте все указанные машины и запустите их совместно.',
     recipeClock: (name: string, clock: string) => `${name} · частота ${clock}%`,
     dutyShare: (percent: string) => ` · доля работы ${percent}%`,
@@ -962,6 +963,7 @@ export const ru = {
     pickProcessing: 'Подобрать переработку',
     lineCount: (count: number, fluid: boolean) => `${count} ${plural('ru', count, fluid ? { one: 'труба', few: 'трубы', many: 'труб', other: 'трубы' } : { one: 'лента', few: 'ленты', many: 'лент', other: 'ленты' })}`,
     balancing: 'Подбираем рецепты и балансируем потоки…',
+    solvingVariant: (index: number, total: number) => `Решаем вариант ${index} из ${total}`,
     settingsChanged: 'Настройки изменились. Требуется пересчёт.',
     zeroOutput: 'Нулевой выпуск',
     notCalculated: 'Результат ещё не рассчитан.',
@@ -1293,6 +1295,12 @@ export const ru = {
     timedOut: 'Расчёт остановлен по времени. Проверенные варианты сохранены.',
     startFailed: 'Расчёт не запустился. Обновите страницу и повторите.',
     cancelled: 'Расчёт отменён. План не изменён.',
+  },
+  reportCache: {
+    restored: (when: string) => `Отчёт восстановлен из браузера. Рассчитан ${when}.`,
+    tooLarge: 'Отчёт слишком большой для сохранения в браузере. После перезагрузки рассчитайте заново.',
+    failed: 'Браузер не сохранил отчёт. После перезагрузки рассчитайте заново.',
+    corrupt: 'Сохранённый отчёт повреждён и не показан. Рассчитайте заново.',
   },
   construction: {
     copied: 'Число скопировано',

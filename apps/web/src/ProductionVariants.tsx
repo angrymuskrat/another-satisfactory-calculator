@@ -10,6 +10,7 @@ import type { useSolver } from './useSolver';
 import { sourceLabel } from '../../../packages/domain/sourceLabel';
 import { useT, type Messages } from './i18n';
 import { statusText } from './statusText';
+import { isParetoView } from './SolveProgress';
 import { gameName } from './i18n/gameNames';
 import { renderMessage } from './i18n/renderMessage';
 
@@ -55,7 +56,7 @@ export function ProductionVariants({ catalog, plan, setPlan, solver, constructio
     autoShown.current = report;
     solver.preview(firstSolved.id);
   });
-  if ((plan.settings.pareto && (plan.mode === 'target' || plan.batch)) || report?.pareto) return <ParetoResults catalog={catalog} plan={plan} setPlan={setPlan} solver={solver} constructionScope={constructionScope} />;
+  if (isParetoView(plan, report)) return <ParetoResults catalog={catalog} plan={plan} setPlan={setPlan} solver={solver} constructionScope={constructionScope} />;
   const item = (id: string) => catalog.items.find(i => i.id === id);
   // Общий набор строк: одинаковые метрики стоят на одной высоте во всех вариантах.
   const solved = (variants ?? []).filter(v => hasSolution(v.result));
@@ -88,7 +89,7 @@ export function ProductionVariants({ catalog, plan, setPlan, solver, constructio
     {!showCards && selected && <button className="text-button variant-back" onClick={() => { solver.showChoices(); focusHeading(); }}><ArrowLeft size={14} />{text.backToVariants}</button>}
     <h2 className="variant-title" ref={heading} tabIndex={-1}>{showCards || running && !selected ? text.heading : selected ? title(selected, t) : text.headingCalculation}</h2>
     {showCards ? <section aria-label={text.chooseLabel} className="production-variants">
-      <p role="status">{stale ? text.recalcNeeded : running ? text.variantsAppearing : hasVariants ? text.chooseHint : text.noVariantDone}</p>
+      <p role="status">{stale ? text.recalcNeeded : running ? <span aria-hidden="true">{text.variantsAppearing}</span> : hasVariants ? text.chooseHint : text.noVariantDone}</p>
       {error && <p role="alert" className="alert error">{error}</p>}
       {!!report?.workingPlans?.length && <section className="panel" aria-label={text.workingPlansLabel}>
         <h3>{text.workingPlansTitle}</h3>

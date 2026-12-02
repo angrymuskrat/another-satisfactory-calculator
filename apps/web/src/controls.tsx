@@ -16,7 +16,7 @@ export function downloadJson(raw: string, name: string) {
 export function ItemIcon({ item, size = 32 }: { item?: { icon?: string; name: string }; size?: number }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [item?.icon]);
-  return <span className="item-icon" style={{ width: size, height: size }}>{item?.icon && !failed ? <img src={item.icon} alt="" onError={() => setFailed(true)} /> : <Box size={size * .6} />}</span>;
+  return <span className="item-icon" style={{ width: size, height: size }}>{item?.icon && !failed ? <img loading="lazy" decoding="async" src={item.icon} alt="" onError={() => setFailed(true)} /> : <Box size={size * .6} />}</span>;
 }
 export function NumberField({ value, onChange, label, min = 0, max, step = 'any', disabled, unlimited, suffix }: { value: number; onChange: (v: number) => void; label: string; min?: number; max?: number; step?: number | 'any'; disabled?: boolean; /** Поле без лимита: значение скрыто, чтобы не выглядеть действующим. */ unlimited?: boolean; suffix?: string }) {
   const t = useT();

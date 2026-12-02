@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { Check } from 'lucide-react';
 import type { Catalog, Plan, Result } from '../../../packages/domain/types';
 import type { ConstructionGroup, ConstructionModel } from '../../../packages/domain/construction';
@@ -82,31 +83,33 @@ export function ResultBoard({ catalog, plan, result, model, order, built, progre
         <p className="board-built-count"><strong className="board-number">{done}<small>/ {total}</small></strong><span>{text.machines}</span></p>
         {total <= BOARD_CELL_LIMIT
           ? <div className="board-cells" aria-hidden="true">{cells.flatMap(c => Array.from({ length: c.count }, (_, i) => <i key={c.id + i} className={i < c.built ? 'is-built' : i < c.built + c.ready ? 'is-ready' : undefined} />))}</div>
-          : <div className="board-segments" aria-hidden="true">{cells.map(c => <span key={c.id} style={{ flexGrow: c.count }}><span style={{ width: c.built / c.count * 100 + '%' }} /></span>)}</div>}
+          : <div className="board-segments" aria-hidden="true">{cells.map(c => <span key={c.id} style={{ flexGrow: c.count }}><span style={{ '--built-share': c.built / c.count } as CSSProperties} /></span>)}</div>}
       </div>
     </div>
     <div className={'board-panel board-next' + (step?.kind === 'ready' ? ' is-ready' : '')}><h3>{text.nextTitle}</h3>
       {!step ? <p className="board-next-note">{text.orderUnverified}</p>
         : step.kind === 'done' ? <><p className="board-next-name">{text.factoryBuilt}</p><p className="board-next-note">{text.allMarked}</p></>
           : !entry ? null : <>
-            <p className="board-next-name">{node ? renderMessage(node.label, t) : gameName(current!.kind === 'extraction' ? 'miner' : 'building', current!.buildingId, machine?.name ?? current!.buildingId)}{current && step.kind === 'ready' && <span className="board-number"> ×{step.ready}</span>}</p>
-            <p className="board-next-recipe">{supply ? text.supplyInstruction : node ? text.logisticsInstruction : renderMessage(current!.name, t)}</p>
-            {step.kind === 'waiting' ? <><p className="board-next-note">{text.waitingSuppliers(!!step.missing.length)}</p>
-              {!!step.missing.length && <ul className="board-missing">{step.missing.slice(0, SHOWN_ROWS).map(m => <li key={JSON.stringify([m.id, m.index, m.itemId])}>{m.itemId ? name(m.itemId) : text.wellLink} — {renderMessage(m.label, t)}</li>)}</ul>}</>
-              : <>
-                {current ? <><dl className="board-specs">
-                  <div><dt>{text.readyToBuild}</dt><dd className="board-number">{step.ready}<small>{text.ofRemaining(step.remaining)}</small></dd></div>
-                  <div><dt>{text.clock}</dt><dd className="board-number">{format(current.clock, 4)}<small>%</small></dd></div>
-                  <div><dt>{text.mwAverage}</dt><dd className="board-number">{format(current.averagePower)}</dd></div>
-                </dl>
-                <div className="board-flows">{flows(text.input, current.averageInputs)}{flows(text.output, current.averageOutputs)}</div></>
-                  : <div className="board-flows">{supply ? flows(text.supply, node!.outputs) : flows(text.flow, node!.inputs)}</div>}
-                {step.together && <p className="board-next-note">{text.closedLoop}</p>}
-                <div className="board-actions">
-                  <button type="button" className="primary-button" onClick={() => onMark(step.readyParts)}><Check size={16} />{supply ? text.markReady : node ? text.markBuiltSingle : text.markBuiltPlural}</button>
-                  <button type="button" className="text-button" onClick={() => onShow(step.id)}>{text.showOnScheme}</button>
-                </div>
-              </>}
+            <div className="board-next-step" key={step.id}>
+              <p className="board-next-name">{node ? renderMessage(node.label, t) : gameName(current!.kind === 'extraction' ? 'miner' : 'building', current!.buildingId, machine?.name ?? current!.buildingId)}{current && step.kind === 'ready' && <span className="board-number"> ×{step.ready}</span>}</p>
+              <p className="board-next-recipe">{supply ? text.supplyInstruction : node ? text.logisticsInstruction : renderMessage(current!.name, t)}</p>
+              {step.kind === 'waiting' ? <><p className="board-next-note">{text.waitingSuppliers(!!step.missing.length)}</p>
+                {!!step.missing.length && <ul className="board-missing">{step.missing.slice(0, SHOWN_ROWS).map(m => <li key={JSON.stringify([m.id, m.index, m.itemId])}>{m.itemId ? name(m.itemId) : text.wellLink} — {renderMessage(m.label, t)}</li>)}</ul>}</>
+                : <>
+                  {current ? <><dl className="board-specs">
+                    <div><dt>{text.readyToBuild}</dt><dd className="board-number">{step.ready}<small>{text.ofRemaining(step.remaining)}</small></dd></div>
+                    <div><dt>{text.clock}</dt><dd className="board-number">{format(current.clock, 4)}<small>%</small></dd></div>
+                    <div><dt>{text.mwAverage}</dt><dd className="board-number">{format(current.averagePower)}</dd></div>
+                  </dl>
+                  <div className="board-flows">{flows(text.input, current.averageInputs)}{flows(text.output, current.averageOutputs)}</div></>
+                    : <div className="board-flows">{supply ? flows(text.supply, node!.outputs) : flows(text.flow, node!.inputs)}</div>}
+                  {step.together && <p className="board-next-note">{text.closedLoop}</p>}
+                </>}
+            </div>
+            {step.kind === 'ready' && <div className="board-actions">
+              <button type="button" className="primary-button" onClick={() => onMark(step.readyParts)}><Check size={16} />{supply ? text.markReady : node ? text.markBuiltSingle : text.markBuiltPlural}</button>
+              <button type="button" className="text-button" onClick={() => onShow(step.id)}>{text.showOnScheme}</button>
+            </div>}
           </>}
     </div>
     <div className="board-stack">

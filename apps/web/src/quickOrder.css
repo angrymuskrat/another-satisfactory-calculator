@@ -144,3 +144,16 @@
   flex: 1 0 100%;
   margin: 0;
 }
+.quick-order-chain {
+  margin-top: var(--space-3);
+}
+.quick-order-chain summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.quick-order-chain ol {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+  padding-inline-start: var(--space-5);
+}
