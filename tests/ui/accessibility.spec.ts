@@ -143,6 +143,7 @@ test('основная навигация доступна клавиатуро�
   await page.setViewportSize({ width: 390, height: 844 });
   for (const [index, name] of names.entries()) {
     await page.getByRole('button', { name, exact: true }).click();
+    await expect(page.locator('.lazy-screen-loading')).toHaveCount(0);
     const width = await page.evaluate(() => ({ content: document.documentElement.scrollWidth, viewport: innerWidth }));
     expect(width.content, name).toBeLessThanOrEqual(width.viewport + 1);
     await page.screenshot({ path: `output/playwright/p1-mobile-${index}.png` });
@@ -172,6 +173,7 @@ test('контраст и размер основных второстепенн
   await page.goto('/');
   for (const name of ['Цели и ограничения', 'Рецепты', 'Технологии', 'Миры и фабрики']) {
     await page.getByRole('button', { name, exact: true }).click();
+    await expect(page.locator('.lazy-screen-loading')).toHaveCount(0);
     const samples = await page.locator('.constraint-summary, .field-label, .source-preview, .hint, .recipe-title small, .building-card small').evaluateAll(elements => {
       const rgb = (text: string) => text.match(/[\d.]+/g)?.map(Number) ?? [];
       const luminance = (color: number[]) => color.slice(0, 3).map(c => c / 255).map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4).reduce((a, v, i) => a + v * [.2126, .7152, .0722][i], 0);

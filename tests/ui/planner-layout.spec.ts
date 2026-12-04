@@ -135,6 +135,7 @@ test('«Рецепты» 1440×900: иконки ниже экрана не за
   page.on('request', request => { const { pathname } = new URL(request.url()); if (pathname.startsWith('/icons/')) requested.add(pathname); });
   await page.goto('/');
   await page.getByRole('button', { name: 'Рецепты', exact: true }).click();
+  await page.getByLabel('Сортировка рецептов', { exact: true }).selectOption('name');
   const cards = page.locator('.recipe-card');
   await expect(cards.first()).toBeVisible();
   await expect.poll(() => cards.first().locator('img').first().evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
@@ -154,4 +155,70 @@ test('«Рецепты» 1440×900: иконки ниже экрана не за
   const image = cards.last().locator(`img[src="${dom.far[0]}"]`).first();
   await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
   expect(requested.has(dom.far[0])).toBe(true);
+});
+
+test('без crypto.randomUUID (http не на localhost) расчёт и новый источник работают', async ({ page }) => {
+  await page.addInitScript(() => { Object.defineProperty(Crypto.prototype, 'randomUUID', { value: undefined, configurable: true }); });
+  await page.goto('/');
+  expect(await page.evaluate(() => typeof crypto.randomUUID)).toBe('undefined');
+  const sources = page.locator('.source-list > .source-card');
+  const before = await sources.count();
+  await page.getByRole('button', { name: 'Добавить источник', exact: true }).click();
+  await expect(sources).toHaveCount(before + 1);
+  await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+  await expect(page.locator('.result-board')).toBeVisible({ timeout: 30000 });
+});
+
+test('«Цели» 1920: секции идут одной колонкой в порядке задача, партия, ресурсы; справка раскрывается по запросу', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto('/');
+  const sections = page.locator('.planner-settings > .planner-inputs > *');
+  await expect(sections.first()).toBeVisible();
+  const boxes = await sections.evaluateAll(nodes => nodes.map(node => {
+    const box = node.getBoundingClientRect();
+    return { className: node.className, x: box.x, y: box.y, width: box.width };
+  }));
+  expect(boxes.slice(0, 3).map(box => box.className)).toEqual([
+    expect.stringContaining('mode-panel'),
+    expect.stringContaining('batch-panel'),
+    expect.stringContaining('planner-resources'),
+  ]);
+  for (const [index, box] of boxes.entries()) {
+    expect(box.x).toBeCloseTo(boxes[0]!.x, 0);
+    if (index > 0) expect(box.y).toBeGreaterThan(boxes[index - 1]!.y);
+    expect(box.width).toBeLessThanOrEqual(960);
+  }
+
+  const batch = page.locator('.batch-panel');
+  const hint = batch.getByText('Задайте количество, запас и срок', { exact: false });
+  await expect(hint).toBeHidden();
+  await batch.getByText('Как это работает', { exact: true }).click();
+  await expect(hint).toBeVisible();
+});
+
+test('предупреждения о введённых данных видны без раскрытия справки', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Добавить продукт', exact: true }).click();
+  await page.getByLabel('Минимум продукта 2', { exact: true }).fill('5');
+  await page.getByLabel('Без максимума продукта 2', { exact: true }).uncheck();
+  await page.getByLabel('Максимум продукта 2', { exact: true }).fill('2');
+  await expect(page.getByRole('alert').filter({ hasText: 'Минимум превышает максимум' })).toBeVisible();
+
+  await page.getByLabel('Тип источника 1', { exact: true }).selectOption('flow');
+  await page.getByLabel('Лимит ресурса 1', { exact: true }).fill('0');
+  await expect(page.getByText('Ресурс запрещён этим источником.', { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Заданный выпуск Выполнить производственный заказ' }).click();
+  await page.getByRole('textbox', { name: 'Количество продукта 2', exact: true }).fill('1');
+  await expect(page.getByText('Заказ вне границ продукта', { exact: false })).toBeVisible();
+  await expect(page.locator('details.field-help[open]')).toHaveCount(0);
+});
+
+test('«Цели» 390: одна колонка без горизонтальной прокрутки', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await expect(page.locator('.planner-settings .mode-panel')).toBeVisible();
+  for (const help of await page.locator('details.field-help > summary:visible').all()) await help.click();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
 });

@@ -68,7 +68,7 @@ test('глубина 4 остаётся порционной, смена глу�
   const schemes = page.getByRole('region', { name: 'Справочник распределений' });
   await schemes.getByLabel('Глубина справочника').selectOption('4');
   await expect(schemes.getByRole('button', { name: 'Продолжить перебор', exact: true })).toBeEnabled();
-  await expect(schemes.getByRole('status')).toContainText('Перебор не завершён');
+  await expect(schemes.getByRole('status')).toContainText('Поиск можно продолжить');
   await schemes.getByRole('button', { name: 'Продолжить перебор', exact: true }).click();
   await schemes.getByLabel('Глубина справочника').selectOption('1');
   await expect(schemes.getByRole('status')).toContainText('Перебор завершён');

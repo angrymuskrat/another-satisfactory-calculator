@@ -16,6 +16,12 @@
 .constraint-summary p {
   margin: 6px 0 0;
 }
+.constraint-summary summary {
+  align-items: flex-start;
+}
+.constraint-summary summary::before {
+  margin-top: 8px;
+}
 .target-entry {
   padding-bottom: 14px;
   border-bottom: 1px solid var(--border);
@@ -477,6 +483,7 @@ textarea:focus-visible,
 .setup-check {
   display: flex;
   align-items: center;
+  min-height: 24px;
   gap: var(--space-3);
   line-height: 1.6;
   margin: 10px 0;
@@ -533,14 +540,9 @@ textarea:focus-visible,
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: var(--space-5);
+  max-width: var(--planner-measure);
 }
-.planner-order-column {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  gap: var(--space-5);
-}
-.planner-order-column > .analysis-panel {
+.planner-settings > .planner-inputs > .analysis-panel {
   margin-top: 0;
 }
 .planner-settings .panel {
@@ -612,11 +614,6 @@ textarea:focus-visible,
 }
 [hidden] {
   display: none !important;
-}
-@media (min-width: 1100px) {
-  .planner-settings > .planner-inputs {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 @media (max-width: 600px) {
   .recipe-setup fieldset,
@@ -701,4 +698,46 @@ textarea:focus-visible,
   font-weight: 400;
   color: var(--muted);
   margin-top: 2px;
+}
+details.field-help {
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+details.field-help > summary.field-help-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 24px;
+  padding: 2px 0;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  line-height: 1.4;
+  list-style: none;
+  cursor: pointer;
+}
+details.field-help > summary.field-help-toggle::before {
+  content: none;
+}
+details.field-help > summary.field-help-toggle::-webkit-details-marker {
+  display: none;
+}
+details.field-help > summary.field-help-toggle:hover,
+details.field-help[open] > summary.field-help-toggle {
+  color: var(--text-2);
+}
+.field-help-body {
+  max-width: 70ch;
+  margin-top: var(--space-1);
+  color: var(--text-3);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+.field-help-body > p {
+  margin: 0 0 var(--space-2);
+}
+.field-help-body > p:last-child {
+  margin-bottom: 0;
 }

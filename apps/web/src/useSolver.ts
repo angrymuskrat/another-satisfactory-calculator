@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { randomId } from './randomId';
 import type { Catalog, Plan } from '../../../packages/domain/types';
 import { hasSolution } from '../../../packages/domain/types';
 import type { ProductionVariants, ProductionVariant } from '../../../packages/solver/variants';
@@ -120,10 +121,10 @@ export function useSolver(catalog: Catalog, plan: Plan, kind: 'variants' | 'orde
     setSelected(null); setChoosing(true);
     setRestored(false); setRestoredAt(null); setCacheIssue(null);
     cacheable.current = null; acceptedChoice.current = null;
-    const requestId = crypto.randomUUID(), requestScope = currentScope.current;
-    calculationId.current = requestId; reportScope.current = requestScope;
-    requestInput.current = fingerprint; acceptedInput.current = null;
     try {
+      const requestId = randomId(), requestScope = currentScope.current;
+      calculationId.current = requestId; reportScope.current = requestScope;
+      requestInput.current = fingerprint; acceptedInput.current = null;
       const instance = new Worker(new URL('./solver.worker.ts', import.meta.url), { type: 'module' });
       worker.current = instance;
       instance.onmessage = (event: MessageEvent<SolverMessage>) => {

@@ -130,6 +130,26 @@ test('отметка с табло видна в инструкции и схе�
   await expect(page.locator('.board-built-count')).toContainText('0/ 14');
 });
 
+test('390: табло на первом экране, панель плана уходит при прокрутке; «Построено» объявляет счётчик', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await solve(page, order());
+  await page.evaluate(() => scrollTo(0, 0));
+  await expect(page.getByRole('complementary', { name: 'Активные ограничения' }).locator('details')).not.toHaveAttribute('open', '');
+  const goal = (await page.locator('.board-goal').boundingBox())!;
+  expect(goal.y + 120).toBeLessThanOrEqual(844);
+  await expect(board(page).locator('.primary-button')).toHaveCount(0);
+  await expect(markReady(page)).toHaveClass(/secondary-button/);
+
+  await page.evaluate(() => scrollTo(0, 900));
+  const toolbar = (await page.locator('.plan-toolbar').boundingBox())!;
+  expect(toolbar.y + toolbar.height).toBeLessThanOrEqual(0);
+
+  const miner = page.getByRole('checkbox', { name: 'Построено: Железная руда', exact: true });
+  await expect(miner).toHaveAccessibleDescription(/^0 из \d+$/);
+  await miner.check();
+  await expect(miner).toHaveAccessibleDescription(/^(\d+) из \1$/);
+});
+
 test('все машины отмечены → «Фабрика собрана»', async ({ page }) => {
   await solve(page, order());
   for (let i = 0; i < 20 && await markReady(page).count(); i++) await markReady(page).click();

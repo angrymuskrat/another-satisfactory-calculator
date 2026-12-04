@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { randomId } from './randomId';
 import type { Catalog, Plan, SharedResourceNode, Unlock } from '../../../packages/domain/types';
 import { createDefaultPlan } from '../../../packages/domain/defaults';
 import { applyWorldUpdate, createFactory, createWorld, grantWorldUnlocks, mergeWorkspace, previewWorldUpdate, snapshotWorld, type World, type Workspace } from '../../../packages/domain/worlds';
@@ -58,9 +59,10 @@ export function Worlds({ catalog, plan, setPlan, store, activeFactoryId, setActi
   const dirty = active && JSON.stringify(active.plan) !== JSON.stringify(plan);
   const save = async (next: Workspace, notice: LazyText) => { await store.save(next); setMessage(notice); };
   const addWorld = async (fromPlan: boolean) => {
-    const created = createWorld(catalog, name, crypto.randomUUID(), fromPlan ? plan : undefined);
+    const created = createWorld(catalog, name, randomId(), fromPlan ? plan : undefined);
     await save({ ...workspace, worlds: [...workspace.worlds, created] }, lazyText(m => m.worlds.worldSaved));
     setSelectedWorld(created.id);
+    setName('');
   };
   const addFactory = async (copyCurrent: boolean) => {
     let source = copyCurrent ? plan : createDefaultPlan(catalog, t.app.firstPlanName);
@@ -70,7 +72,7 @@ export function Worlds({ catalog, plan, setPlan, store, activeFactoryId, setActi
       beltId: [...catalog.belts].sort((a, b) => b.rate - a.rate)[0].id,
       pipeId: [...catalog.pipes].sort((a, b) => b.rate - a.rate)[0].id,
     } };
-    const factory = createFactory(source, crypto.randomUUID(), world);
+    const factory = createFactory(source, randomId(), world);
     await save({ ...workspace, factories: [...workspace.factories, factory] }, lazyText(m => m.worlds.factorySaved));
     setActiveFactoryId(factory.id); setPlan(structuredClone(factory.plan));
   };
@@ -91,7 +93,7 @@ export function Worlds({ catalog, plan, setPlan, store, activeFactoryId, setActi
     await run(async () => {
       if (file.size > 8 * 1024 * 1024) throw new LocalizedError(m => m.worlds.workspaceTooLarge);
       const imported = parseCatalogWorkspace(JSON.parse(await file.text()), catalog);
-      await save(mergeWorkspace(workspace, imported, () => crypto.randomUUID()), lazyText(m => m.worlds.workspaceImported));
+      await save(mergeWorkspace(workspace, imported, () => randomId()), lazyText(m => m.worlds.workspaceImported));
     });
     if (input.current) input.current.value = '';
   };
@@ -103,7 +105,6 @@ export function Worlds({ catalog, plan, setPlan, store, activeFactoryId, setActi
     edit({ ...draft, resourceNodes: (draft.resourceNodes ?? []).map(node => node.id === id ? { ...node, ...patch } : node) });
   };
   return <div className="worlds-view"><section className="panel">
-    <h2>{t.worlds.title}</h2>
     <p className="hint">{store.ownerId ? t.worlds.accountWorkspaceHint : t.worlds.guestWorkspaceHint} {t.worlds.legacyHint}</p>
     {store.error && <p role="alert" className="form-error">{store.error} {t.worlds.dataNotOverwritten}</p>}
     {error && <p role="alert" className="form-error">{error.render(t)}</p>}
@@ -111,23 +112,23 @@ export function Worlds({ catalog, plan, setPlan, store, activeFactoryId, setActi
     <div className="toolbar-actions" style={{ flexWrap: 'wrap' }}>
       <button className="secondary-button" onClick={() => download(JSON.stringify({ ...workspace, locale: undefined }, null, 2), 'ficsit-workspace.json')} disabled={!ready}>{t.worlds.exportWorkspace}</button>
       <button className="secondary-button" disabled={locked || !!draft} onClick={() => input.current?.click()}>{t.worlds.importWorkspace}</button>
-      <button className="text-button" disabled={busy || !!draft} onClick={() => { void store.load(); }}>{t.worlds.reloadWorkspace}</button>
+      <button className="secondary-button" disabled={busy || !!draft} onClick={() => { void store.load(); }}>{t.worlds.reloadWorkspace}</button>
       {!ready && <button className="secondary-button" onClick={() => { const raw = localStorage.getItem(WORKSPACE_KEY); if (raw) download(raw, 'ficsit-workspace-recovery.json'); }}>{t.worlds.exportRawGuest}</button>}
       <input ref={input} hidden type="file" accept=".json,application/json" aria-label={t.worlds.workspaceFileLabel} onChange={e => void importWorkspace(e.target.files?.[0])} />
     </div>
-    <fieldset disabled={locked || !!draft}><legend>{t.worlds.newRun}</legend>
+    <fieldset disabled={locked || !!draft}><legend><h2>{t.worlds.newRun}</h2></legend>
       <label>{t.worlds.worldNameLabel}<input aria-label={t.worlds.worldNameLabel} value={name} maxLength={120} onChange={e => setName(e.target.value)} /></label>
       <div className="toolbar-actions" style={{ flexWrap: 'wrap' }}><button className="primary-button" disabled={!name.trim()} onClick={() => void run(() => addWorld(false))}>{t.worlds.createEmptyWorld}</button>
         <button className="secondary-button" disabled={!name.trim()} onClick={() => void run(() => addWorld(true))}>{t.worlds.createWorldFromPlan}</button></div>
       <p className="hint">{t.worlds.newWorldHint}</p>
     </fieldset>
-    <fieldset disabled={locked || !!draft}><legend>{t.worlds.worldsLegend}</legend>
+    <fieldset disabled={locked || !!draft}><legend><h2>{t.worlds.worldsLegend}</h2></legend>
       {workspace.worlds.map(w => <article className="saved-profile" key={w.id}><div><h3>{w.name}</h3><p>{t.worlds.worldSummary(w.revision, w.unlockedRecipeIds.length, w.unlockedBuildingIds.length, workspace.factories.filter(f => f.worldId === w.id).length)}</p></div><button className="secondary-button" onClick={e => { editorTrigger.current = e.currentTarget; setDraft(structuredClone(w)); setPreview(null); setSearch(''); }}>{t.worlds.editProgress(w.name)}</button></article>)}
       {!workspace.worlds.length && <p>{t.worlds.noWorlds}</p>}
     </fieldset>
-    <fieldset disabled={locked || !!draft}><legend>{t.worlds.factoriesLegend}</legend>
+    <fieldset disabled={locked || !!draft}><legend><h2>{t.worlds.factoriesLegend}</h2></legend>
       <label>{t.worlds.worldForNewFactory}<select aria-label={t.worlds.worldForNewFactory} value={selectedWorld} onChange={e => setSelectedWorld(e.target.value)}><option value="">{t.worlds.standalonePlan}</option>{workspace.worlds.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
-      <div className="toolbar-actions" style={{ flexWrap: 'wrap' }}><button className="primary-button" disabled={!!dirty} onClick={() => void run(() => addFactory(false))}>{t.worlds.newFactory}</button><button className="secondary-button" onClick={() => void run(() => addFactory(true))}>{t.worlds.saveCopy}</button>
+      <div className="toolbar-actions" style={{ flexWrap: 'wrap' }}><button className={active ? 'secondary-button' : 'primary-button'} disabled={!!dirty} onClick={() => void run(() => addFactory(false))}>{t.worlds.newFactory}</button><button className="secondary-button" onClick={() => void run(() => addFactory(true))}>{t.worlds.saveCopy}</button>
         {active && <button className="primary-button" onClick={() => void run(saveFactory)}>{t.worlds.saveFactory(active.name)}</button>}</div>
       <p className="hint">{t.worlds.factoriesHint}</p>
       {dirty && <p role="status">{t.worlds.unsavedChanges}</p>}
@@ -136,7 +137,7 @@ export function Worlds({ catalog, plan, setPlan, store, activeFactoryId, setActi
     </fieldset>
   </section>{draft && <section className="panel" ref={editor} tabIndex={-1} aria-label={t.worlds.draftRegion}><h2>{t.worlds.draftTitle(draft.name)}</h2>
     <p className="hint">{t.worlds.draftHint}</p>
-    <fieldset disabled={busy}><legend>{t.worlds.discoveriesLegend}</legend>
+    <fieldset disabled={busy}><legend><h3>{t.worlds.discoveriesLegend}</h3></legend>
       <label>{t.worlds.runNameLabel}<input aria-label={t.worlds.runNameLabel} value={draft.name} maxLength={120} onChange={e => edit({ ...draft, name: e.target.value })} /></label>
       <label>{t.worlds.searchDiscoveries}<input type="search" aria-label={t.worlds.searchDiscoveriesLabel} value={search} onChange={e => setSearch(e.target.value)} /></label>
       <ResearchGuide catalog={catalog} completed={draft.unlockedMilestoneIds} mark={grant} />
@@ -150,7 +151,7 @@ export function Worlds({ catalog, plan, setPlan, store, activeFactoryId, setActi
           {presetIds && <><p>{t.worlds.refineStages}</p>{catalog.unlocks.filter(u => u.kind === 'hub' && u.tier !== undefined && u.tier <= tier).map(u => <div key={u.id}><label><input type="checkbox" checked={presetIds.includes(u.id)} onChange={() => setPresetIds(toggle(presetIds, u.id))} />{t.worlds.hubStageLabel(gameName('schematic', u.id, u.name || u.id), u.tier!)}</label></div>)}
             <button className="secondary-button" onClick={() => { try { edit(grantWorldUnlocks(catalog, draft, presetIds)); setPresetIds(null); } catch (e) { setError(lazyText(m => errorText(e, m, m.worlds.unlockSchemesFailed))); } }}>{t.worlds.addSelectedStages}</button></>}
         </details>}
-        {(['hub', 'mam', 'other'] as const).map(kind => <details key={kind}><summary>{t.worlds.kindSummary[kind]}</summary>{catalog.unlocks?.filter(u => u.kind === kind && matches(`${u.name} ${u.id} ${searchNames('schematic', u.id, u.name)}`)).map(u => <article key={u.id} className="saved-profile"><div><h3>{gameName('schematic', u.id, u.name || u.id)}</h3><p>{t.worlds.kindLabel[kind]}{u.tier !== undefined && u.kind === 'hub' ? t.worlds.tierSuffix(u.tier) : ''}</p>
+        {(['hub', 'mam', 'other'] as const).map(kind => <details key={kind}><summary>{t.worlds.kindSummary[kind]}</summary>{catalog.unlocks?.filter(u => u.kind === kind && matches(`${u.name} ${u.id} ${searchNames('schematic', u.id, u.name)}`)).map(u => <article key={u.id} className="saved-profile"><div><h4>{gameName('schematic', u.id, u.name || u.id)}</h4><p>{t.worlds.kindLabel[kind]}{u.tier !== undefined && u.kind === 'hub' ? t.worlds.tierSuffix(u.tier) : ''}</p>
           {(u.prerequisiteGroups?.length ?? 0) > 0 ? <p>{t.worlds.knownConditions(u.prerequisiteGroups!.map(group => `(${group.map(unlockName).join(` ${t.worlds.or} `)})`).join(` ${t.worlds.and} `))}</p> : u.prerequisiteIds.length > 0 && <p>{t.worlds.knownPrerequisites(u.prerequisiteIds.map(unlockName).join(` ${t.worlds.and} `))}</p>}
           {!!u.schematicIds?.length && <p>{t.worlds.childSchematics(u.schematicIds.map(unlockName).join(', '))}</p>}</div>
           {u.kind === 'hub' && catalog.gamePhases?.length && <p className="hint">{hubPhaseLine(researchDescription(catalog, u.id, draft.unlockedMilestoneIds))}</p>}
@@ -169,7 +170,7 @@ export function Worlds({ catalog, plan, setPlan, store, activeFactoryId, setActi
         </article>)}
         <button className="secondary-button" disabled={!catalog.items.some(item => item.raw)} onClick={() => {
           const item = catalog.items.find(candidate => candidate.raw);
-          if (item) edit({ ...draft, resourceNodes: [...(draft.resourceNodes ?? []), { id: crypto.randomUUID(), name: t.worlds.defaultNodeName(gameName('item', item.id, item.name)), itemId: item.id, limit: 120 }] });
+          if (item) edit({ ...draft, resourceNodes: [...(draft.resourceNodes ?? []), { id: randomId(), name: t.worlds.defaultNodeName(gameName('item', item.id, item.name)), itemId: item.id, limit: 120 }] });
         }}>{t.worlds.addSharedNode}</button>
       </details>
       <fieldset><legend>{t.worlds.manualP2Legend}</legend>
@@ -188,7 +189,7 @@ export function Worlds({ catalog, plan, setPlan, store, activeFactoryId, setActi
       </details>
       <details><summary>{t.worlds.buildingsSummary(draft.unlockedBuildingIds.length, catalog.buildings.length + catalog.miners.length)}</summary>
         {catalog.buildings.filter(b => matches(`${b.name} ${b.nameEn} ${searchNames('building', b.id, b.name)}`)).map(b => <div key={b.id}><label><input type="checkbox" checked={draft.unlockedBuildingIds.includes(b.id)} onChange={() => edit({ ...draft, unlockedBuildingIds: toggle(draft.unlockedBuildingIds, b.id) })} />{gameName('building', b.id, b.name)}</label><p className="hint">{catalog.unlocks?.filter(u => u.buildingIds.includes(b.id)).map(u => gameName('schematic', u.id, u.name)).join(', ') || t.worlds.buildingSourceUnmatched}</p></div>)}
-        <h3>{t.worlds.minersHeading}</h3><p className="hint">{t.worlds.minersHint}</p>
+        <h4>{t.worlds.minersHeading}</h4><p className="hint">{t.worlds.minersHint}</p>
         {catalog.miners.filter(m => matches(`${m.name} ${searchNames('miner', m.id, m.name)}`)).map(m => <div key={m.id}><label><input type="checkbox" checked={draft.unlockedBuildingIds.includes(m.id)} onChange={() => edit({ ...draft, unlockedBuildingIds: toggle(draft.unlockedBuildingIds, m.id) })} />{gameName('miner', m.id, m.name)}</label><p className="hint">{catalog.unlocks?.filter(u => u.minerIds?.includes(m.id)).map(u => gameName('schematic', u.id, u.name)).join(', ') || t.worlds.buildingSourceUnmatched}</p></div>)}
       </details>
       <label>{t.worlds.maxBelt}<select aria-label={t.worlds.maxBelt} value={draft.beltId} onChange={e => edit({ ...draft, beltId: e.target.value })}>{catalog.belts.map(belt => <option key={belt.id} value={belt.id}>{gameName('belt', belt.id, belt.name)}</option>)}</select></label>

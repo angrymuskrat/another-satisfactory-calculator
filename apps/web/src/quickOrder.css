@@ -2,6 +2,7 @@
   margin-block-end: var(--space-4);
 }
 .quick-order-toggle {
+  min-height: 24px;
   display: flex;
   width: 100%;
   align-items: center;

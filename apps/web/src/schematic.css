@@ -42,7 +42,7 @@
   gap: 10px 14px;
   flex-wrap: wrap;
   padding: 0 22px 12px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--text-3);
 }
 .schematic-zoom {
@@ -100,7 +100,7 @@
   padding: 12px 14px;
   background: var(--surface-raised);
   border: 1px solid var(--border-hover);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow-2);
   font-size: 12px;
 }
@@ -160,7 +160,7 @@
   line-height: 0;
   background: var(--canvas-veil);
   border: 1px solid var(--border-strong);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
 }
 .schematic-minimap svg {
   cursor: pointer;
@@ -225,7 +225,7 @@
 }
 .schematic-recipe {
   display: block;
-  font-size: 11px;
+  font-size: var(--text-xs);
   line-height: 16px;
   color: var(--text-2);
   white-space: nowrap;
@@ -266,7 +266,7 @@
   height: 22px;
   padding: 0 10px;
   border-bottom: 1px solid var(--border-strong);
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--text-2);
   white-space: nowrap;
   overflow: hidden;
@@ -284,7 +284,7 @@
   gap: 5px;
   align-items: center;
   height: 18px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   white-space: nowrap;
   overflow: hidden;
 }
@@ -313,7 +313,7 @@
   color: var(--text);
 }
 .schematic-node.junction {
-  border-radius: 22px;
+  border-radius: var(--radius-pill);
   background: var(--surface);
 }
 .schematic-edges {
@@ -389,7 +389,7 @@
   background: var(--surface-sunken);
   padding: 12px;
   border: 1px solid var(--border-strong);
-  border-radius: 7px;
+  border-radius: var(--radius-md);
   overflow-wrap: anywhere;
 }
 .schematic-configurations span {
@@ -407,7 +407,7 @@
   text-align: left;
   background: var(--surface-raised);
   border: 1px solid var(--border-strong);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   padding: 10px 12px;
   display: flex;
   flex-direction: column;
@@ -454,7 +454,7 @@
   background: var(--surface);
   color: var(--text);
   border: 1px solid var(--border-hover);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   overflow: auto;
 }
 .schematic-dialog[open] {
@@ -488,7 +488,7 @@
   width: 26px;
   height: 26px;
   border: 1px solid var(--border-strong);
-  border-radius: 5px;
+  border-radius: var(--radius-md);
   background: var(--surface-raised);
   color: var(--text-2);
   cursor: grab;
@@ -508,7 +508,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   white-space: nowrap;
 }
 .schematic-progress label,
@@ -640,7 +640,7 @@
     max-height: 50dvh;
     border: 0;
     border-top: 1px solid var(--border-hover);
-    border-radius: 12px 12px 0 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
     background: var(--surface);
     box-shadow: var(--shadow-sheet);
   }

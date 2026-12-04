@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { Catalog } from '../../../packages/domain/types';
 import type { ConstructionGroup, ConstructionModel } from '../../../packages/domain/construction';
 import { orderDependencies } from '../../../packages/domain/dependencies';
@@ -33,6 +33,7 @@ export function Construction({ catalog, model, destinations, scope = defaultScop
   nextId?: string; focus?: string | null; onFocused?: () => void;
 }) {
   const t = useT();
+  const progressIdBase = useId();
   const saved = { ranges: marks.built, error: marks.error }, mark = marks.mark;
   const item = (id: string) => catalog.items.find(i => i.id === id);
   const name = (id: string) => gameName('item', id, item(id)?.name ?? id);
@@ -41,6 +42,7 @@ export function Construction({ catalog, model, destinations, scope = defaultScop
     const parts = [{ id: group.id, first: 0, count: group.count }];
     const done = builtCount(saved.ranges, parts);
     const groupName = renderMessage(group.name, t);
+    const progressId = `${progressIdBase}-${encodeURIComponent(group.id)}`;
     const machine = group.kind === 'extraction' ? catalog.miners.find(b => b.id === group.buildingId) : catalog.buildings.find(b => b.id === group.buildingId);
     return <details className="production-step" key={group.id} open>
       <summary><span className="step-title"><span className="step-number">{index}</span><ItemIcon item={item(group.averageOutputs[0]?.itemId ?? group.averageInputs[0]?.itemId ?? '')} size={32} /><span><strong>{groupName}</strong><small>{machine ? gameName(group.kind === 'extraction' ? 'miner' : 'building', machine.id, machine.name) : undefined}</small></span></span><span>{group.count}</span><span>{format(group.averagePower)}</span></summary>
@@ -48,7 +50,7 @@ export function Construction({ catalog, model, destinations, scope = defaultScop
         <div className="full-width"><p>{t.construction.machinesAndClock(<CopyNumber value={group.count} label={t.construction.machineCountLabel(groupName)} />, <CopyNumber value={group.clock} label={t.construction.clockLabel(groupName)} suffix="%" />)}</p>
           <p>{t.construction.existingLine(group.existing ?? 0, group.count - (group.existing ?? 0), group.somersloops ?? 0)}</p><p>{t.construction.dutyLine(<CopyNumber value={group.activeDuty * 100} label={t.construction.dutyLabel(groupName)} suffix="%" />)}</p>
           {group.kind === 'sink' && <p className="hint">{t.construction.sinkHint}</p>}
-          <label><input type="checkbox" aria-label={t.construction.builtLabel(groupName)} checked={done === group.count} ref={el => { if (el) el.indeterminate = done > 0 && done < group.count; }} onChange={e => mark(parts, e.target.checked ? group.count : 0)} /> {t.construction.builtLine(groupName, done, group.count)}</label>
+          <label><input type="checkbox" aria-label={t.construction.builtLabel(groupName)} aria-describedby={progressId} checked={done === group.count} ref={el => { if (el) el.indeterminate = done > 0 && done < group.count; }} onChange={e => mark(parts, e.target.checked ? group.count : 0)} /> {t.construction.builtLabel(groupName)} · <span id={progressId}>{t.construction.builtProgress(done, group.count)}</span></label>
         </div>
         {([['inputs', group.activeInputs, group.averageInputs], ['outputs', group.activeOutputs, group.averageOutputs]] as const).map(([direction, active, average]) => { const title = direction === 'inputs' ? t.construction.input : t.construction.output; return <div key={direction}><h4>{title}</h4>{!active.length && <p className="hint">{group.kind === 'sink' && direction === 'outputs' ? t.construction.sinkNoOutputs : t.construction.noFlows}</p>}{active.map((flow, index) => <div key={flow.itemId}><strong>{name(flow.itemId)}</strong><p>{t.construction.oneMachine(<CopyNumber value={flow.rate} label={t.construction.oneMachineLabel(groupName, title, name(flow.itemId))} suffix={unit(item(flow.itemId))} />)}</p><p>{t.construction.groupAverage(<CopyNumber value={average[index].rate} label={t.construction.groupAverageLabel(groupName, title, name(flow.itemId))} suffix={unit(item(flow.itemId))} />)}</p></div>)}</div>; })}
         <div className="full-width"><p>{t.construction.activePower(<CopyNumber value={group.activePower} label={t.construction.activePowerLabel(groupName)} suffix={t.construction.megawatt} />)}</p><p>{t.construction.averageAndPeak(<CopyNumber value={group.averagePower} label={t.construction.averagePowerLabel(groupName)} suffix={t.construction.megawatt} />, <CopyNumber value={group.peakPower} label={t.construction.peakPowerLabel(groupName)} suffix={t.construction.megawatt} />)}</p>{group.powerEstimated && <p className="hint">{t.construction.powerEstimated}</p>}</div>
@@ -91,6 +93,6 @@ export function CatalogStatus({ catalog }: { catalog: Catalog }) {
   const locale = useLocale();
   return <details className="panel"><summary>{t.construction.statusTitle}</summary>{locale.id !== NOTES_LANGUAGE && <p>{t.app.russianOnlyNotes}</p>}<p>{t.construction.statusSource(catalog.provenance.source)}</p><p>{t.construction.statusCatalog(catalog.version, catalog.provenance.commit, catalog.provenance.importedAt)}</p><p>{t.construction.statusFlag(catalog.provenance.verified)}</p>{sections.map(section => {
     const notes = catalog.provenance.notes.filter(note => section.pattern.test(note));
-    return <section key={section.name}><h4>{section.name}</h4>{notes.length ? notes.map(note => <p key={note} lang={NOTES_LANGUAGE}>{note}</p>) : <p>{t.construction.noSectionNotes}</p>}</section>;
+    return <section key={section.name}><h3>{section.name}</h3>{notes.length ? notes.map(note => <p key={note} lang={NOTES_LANGUAGE}>{note}</p>) : <p>{t.construction.noSectionNotes}</p>}</section>;
   })}<p>{t.construction.statusCosts(catalog.buildings.filter(b => 'buildCost' in b && Array.isArray(b.buildCost)).length, catalog.buildings.length, catalog.miners.filter(b => 'buildCost' in b && Array.isArray(b.buildCost)).length, catalog.miners.length)}</p>{catalog.version === mechanics.provenance.catalogVersion && <p>{t.construction.statusCompensator}</p>}</details>;
 }
