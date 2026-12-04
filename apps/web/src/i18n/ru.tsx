@@ -54,6 +54,8 @@ export const ru = {
     screenLoading: 'Открываю экран…',
     screenLoadFailed: 'Экран не загрузился: браузер не получил его файл. Так бывает после обновления приложения или при обрыве сети. План и расчёт не затронуты.',
     screenRetry: 'Повторить',
+    screenUpdateNeeded: 'Приложение обновилось. Обновите страницу, чтобы загрузить новую версию.',
+    screenReload: 'Обновить приложение',
     planFileLabel: 'Файл плана JSON',
     footerBrand: 'Плановый отдел',
     footerDisclaimer: 'неофициальный инструмент сообщества, не связан с Coffee Stain Studios',

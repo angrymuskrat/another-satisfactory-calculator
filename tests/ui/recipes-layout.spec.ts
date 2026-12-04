@@ -82,6 +82,44 @@ test('группы свёрнуты, кроме первой; поиск рас�
   for (let i = 0; i < found; i++) await expect(groups.nth(i)).toHaveAttribute('open', '');
 });
 
+test('после сброса фильтра раскрыты те же группы, что выбрал пользователь до него', async ({ page }) => {
+  await openRecipes(page);
+  const groups = page.locator('details.recipe-group');
+  await groups.nth(2).locator('summary').click();
+  const openStates = () => groups.evaluateAll(nodes => nodes.map(node => (node as HTMLDetailsElement).open));
+  const before = await openStates();
+  const cards = await page.locator('.recipe-card').count();
+  const filter = page.getByLabel('Фильтр рецептов', { exact: true });
+  await filter.selectOption('enabled');
+  await expect(groups.nth(1)).toHaveAttribute('open', '');
+  await filter.selectOption('all');
+  await expect.poll(openStates).toEqual(before);
+  await expect(page.locator('.recipe-card')).toHaveCount(cards);
+});
+
+for (const replace of ['импорт', 'сброс'] as const) test(`${replace} плана снимает отмену массового действия; новый план не меняется`, async ({ page }) => {
+  await openRecipes(page);
+  await page.getByLabel('Поиск рецептов', { exact: true }).fill('слиток');
+  await page.getByRole('button', { name: /^Выключить найденные: \d+$/ }).click();
+  const undo = page.getByRole('button', { name: 'Отменить', exact: true });
+  await expect(undo).toBeVisible();
+  let expected: string[];
+  if (replace === 'импорт') {
+    const imported = createDefaultPlan(catalog);
+    imported.name = 'Импортированный';
+    imported.settings.enabledRecipeIds = [];
+    expected = [];
+    await page.getByLabel('Файл плана JSON').setInputFiles({ name: 'imported.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(imported)) });
+    await expect.poll(async () => (await draft(page)).name).toBe('Импортированный');
+  } else {
+    expected = createDefaultPlan(catalog).settings.enabledRecipeIds;
+    await page.getByRole('button', { name: 'Сбросить план', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Сбросить', exact: true }).click();
+  }
+  await expect(undo).toHaveCount(0);
+  expect([...(await draft(page)).settings.enabledRecipeIds].sort()).toEqual([...expected].sort());
+});
+
 test('массовое выключение показывает число и отменяется в течение 10 с', async ({ page }) => {
   await openRecipes(page);
   const before = (await draft(page)).settings.enabledRecipeIds;

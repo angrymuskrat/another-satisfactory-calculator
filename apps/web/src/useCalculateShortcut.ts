@@ -14,7 +14,8 @@ export function useCalculateShortcut(enabled: boolean, run: () => void): void {
   useEffect(() => {
     if (!enabled) return;
     const listener = (event: KeyboardEvent) => {
-      if (!isCalculateShortcut(event)) return;
+      // Модальное окно перекрывает экран плана: расчёт за ним пользователь не увидит.
+      if (!isCalculateShortcut(event) || document.querySelector('dialog:modal, [aria-modal="true"]')) return;
       event.preventDefault();
       latest.current();
     };

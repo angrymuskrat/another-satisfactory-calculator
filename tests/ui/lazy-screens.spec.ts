@@ -46,6 +46,21 @@ test('экран, чей код не загрузился, объясняет п
   await expect(failure).toHaveCount(0);
 });
 
+test('файл экрана удалён после обновления: повтор не помог → «Обновить приложение» перезагружает страницу', async ({ page }) => {
+  await page.route(chunkPattern('Recipes'), route => route.abort());
+  await page.goto('/');
+  await nav(page).getByRole('button', { name: 'Рецепты', exact: true }).click();
+  const failure = page.getByRole('alert').filter({ hasText: 'Экран не загрузился' });
+  await expect(failure).toBeVisible();
+  await expect(failure.getByRole('button', { name: 'Обновить приложение' })).toHaveCount(0);
+  await failure.getByRole('button', { name: 'Повторить' }).click();
+  await expect(failure).toContainText('Обновите страницу, чтобы загрузить новую версию');
+  const reload = page.waitForEvent('framenavigated', frame => frame === page.mainFrame());
+  await failure.getByRole('button', { name: 'Обновить приложение' }).click();
+  await reload;
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+});
+
 test('«Миры»: фокус остаётся на пункте навигации, несохранённый ввод переживает смену вкладки', async ({ page }) => {
   await page.goto('/');
   const worlds = nav(page).getByRole('button', { name: 'Миры и фабрики', exact: true });

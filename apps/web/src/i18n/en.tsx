@@ -57,6 +57,8 @@ export const en: Messages = {
     screenLoading: 'Opening the screen…',
     screenLoadFailed: 'The screen did not load: the browser did not receive its file. This happens after an app update or a network drop. Your plan and calculation are unaffected.',
     screenRetry: 'Try again',
+    screenUpdateNeeded: 'The app has been updated. Reload the page to load the new version.',
+    screenReload: 'Reload the app',
     planFileLabel: 'Plan JSON file',
     footerBrand: 'Planning Department',
     footerDisclaimer: 'unofficial community tool, not affiliated with Coffee Stain Studios',

@@ -59,6 +59,29 @@ test('Ctrl+Enter ничего не делает во время расчёта, 
   } finally { release(); await page.unroute(/\/solver\.worker.*\.js/); }
 });
 
+test('Ctrl+Enter в открытом окне «Поделиться заказом» не запускает расчёт за ним', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Поделиться заказом', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Control+Enter');
+  await expect(dialog).toBeVisible();
+  await expect(nav(page).getByRole('button', { name: 'Цели и ограничения', exact: true })).toHaveAttribute('aria-current', 'page');
+});
+
+test('на экранах, где сочетание не работает, кнопка его не подсказывает', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto('/');
+  for (const tab of ['Рецепты', 'Технологии', 'Схемы разделителей']) {
+    await nav(page).getByRole('button', { name: tab, exact: true }).click();
+    await expect(calculate(page)).not.toHaveAttribute('aria-keyshortcuts');
+    await expect(calculate(page).locator('kbd')).toHaveCount(0);
+  }
+  await nav(page).getByRole('button', { name: 'Результаты', exact: true }).click();
+  await expect(calculate(page)).toHaveAttribute('aria-keyshortcuts', 'Control+Enter Meta+Enter');
+});
+
 for (const width of [1920, 390]) test(`кнопка «Рассчитать» сохраняет имя, подсказка сочетания ${width === 390 ? 'скрыта' : 'видна'}, ширина ${width}`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
   await page.goto('/');

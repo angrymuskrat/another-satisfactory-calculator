@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Search } from 'lucide-react';
 import type { Catalog, Plan, Recipe } from '../../../packages/domain/types';
 import { RecipeSetup, type RecipeSetupProps } from './RecipeSetup';
@@ -58,32 +58,44 @@ export function Recipes({ catalog, plan, setPlan, store, activeFactoryId }: Reci
   const changedBy = (ids: string[], on: boolean) => ids.filter(id => on
     ? !plan.settings.enabledRecipeIds.includes(id) && (!plan.world || plan.world.unlockedRecipeIds.includes(id))
     : plan.settings.enabledRecipeIds.includes(id));
+  const ownPlan = useRef<Plan | null>(null);
+  const writeEnabled = (enabled: Set<string>) => {
+    const next = { ...plan, settings: { ...plan.settings, enabledRecipeIds: [...enabled] } };
+    ownPlan.current = next;
+    setPlan(next);
+  };
   const toggle = (ids: string[], on: boolean) => {
     const enabled = new Set(plan.settings.enabledRecipeIds);
     for (const id of changedBy(ids, on)) {
       if (on) enabled.add(id); else enabled.delete(id);
     }
-    setPlan({ ...plan, settings: { ...plan.settings, enabledRecipeIds: [...enabled] } });
+    writeEnabled(enabled);
   };
   const [bulkChange, setBulkChange] = useState<{ ids: string[]; on: boolean } | null>(null);
+  // Импорт, сброс или набор из настройки подменяют план: старые ID отмены к нему не относятся.
+  useEffect(() => { if (bulkChange && plan !== ownPlan.current) setBulkChange(null); }, [plan, bulkChange]);
   useEffect(() => { if (!bulkChange) return; const timer = setTimeout(() => setBulkChange(null), 10000); return () => clearTimeout(timer); }, [bulkChange]);
   const toggleFound = (on: boolean) => {
     const ids = changedBy(filtered.map(r => r.id), on);
     toggle(ids, on);
     setBulkChange({ ids, on });
   };
-  // Отмена возвращает только изменённые рецепты: ручные переключения после массового действия сохраняются.
+  // Отмена затрагивает только рецепты, изменённые последней массовой операцией.
   const undoBulk = () => {
     if (!bulkChange) return;
     const enabled = new Set(plan.settings.enabledRecipeIds);
     for (const id of bulkChange.ids) { if (bulkChange.on) enabled.delete(id); else enabled.add(id); }
-    setPlan({ ...plan, settings: { ...plan.settings, enabledRecipeIds: [...enabled] } });
+    writeEnabled(enabled);
     setBulkChange(null);
   };
   const enableCount = changedBy(filtered.map(r => r.id), true).length;
   const disableCount = changedBy(filtered.map(r => r.id), false).length;
   const narrowed = !!query.trim() || !!category || filter !== 'all' || source !== 'all' || !!tree;
   const cardHeading = sort === 'category' ? 'h4' : 'h3';
+  const [chosenOpen, setChosenOpen] = useState<Record<string, boolean>>({});
+  const [narrowedOpen, setNarrowedOpen] = useState<Record<string, boolean>>({});
+  // Раскрытое поиском не должно оставаться раскрытым: без фильтра возвращается выбор пользователя.
+  useEffect(() => { if (!narrowed) setNarrowedOpen({}); }, [narrowed]);
   return <div className="catalog-view">
     <RecipeSetup catalog={catalog} plan={plan} setPlan={setPlan} store={store} activeFactoryId={activeFactoryId} />
     <div className="panel catalog-toolbar">
@@ -115,7 +127,10 @@ export function Recipes({ catalog, plan, setPlan, store, activeFactoryId }: Reci
     </div>
     {groups.map((group, index) => {
       const all = group.products.flatMap(p => p.recipes);
-      return <RecipeGroup key={sort + group.products[0].itemId + group.category} defaultOpen={index === 0 || narrowed} title={t.recipes.groupSummary(sort === 'category' ? gameName('category', group.category, group.category) : group.category, all.filter(r => recipeAvailability(catalog, plan, r, t).opened).length, all.filter(r => plan.settings.enabledRecipeIds.includes(r.id)).length, all.length)}>{() => <>
+      const key = sort + group.products[0].itemId + group.category;
+      const open = narrowed ? narrowedOpen[key] ?? true : chosenOpen[key] ?? index === 0;
+      const setOpen = (next: boolean) => (narrowed ? setNarrowedOpen : setChosenOpen)(current => ({ ...current, [key]: next }));
+      return <RecipeGroup key={key} open={open} onOpenChange={setOpen} title={t.recipes.groupSummary(sort === 'category' ? gameName('category', group.category, group.category) : group.category, all.filter(r => recipeAvailability(catalog, plan, r, t).opened).length, all.filter(r => plan.settings.enabledRecipeIds.includes(r.id)).length, all.length)}>{() => <>
         {group.products.map(product => <section key={product.itemId}>
           {sort === 'category' && <h3>{(() => { const entry = catalog.items.find(i => i.id === product.itemId); return entry ? gameName('item', entry.id, entry.name) : product.itemId; })()}</h3>}
           <div className="recipe-grid">{product.recipes.map(recipe => <RecipeCard key={recipe.id} catalog={catalog} plan={plan} recipe={recipe} mode={mode} clock={clock} heading={cardHeading}
@@ -131,11 +146,9 @@ export function Recipes({ catalog, plan, setPlan, store, activeFactoryId }: Reci
   </div>;
 }
 
-function RecipeGroup({ title, defaultOpen, children }: { title: string; defaultOpen: boolean; children: () => ReactNode }) {
-  const [open, setOpen] = useState(defaultOpen);
-  useEffect(() => { if (defaultOpen) setOpen(true); }, [defaultOpen]);
+function RecipeGroup({ title, open, onOpenChange, children }: { title: string; open: boolean; onOpenChange: (open: boolean) => void; children: () => ReactNode }) {
   // Свёрнутая группа не строит карточки: все группы вместе — более десяти тысяч узлов DOM.
-  return <details className="panel recipe-group" open={open} onToggle={event => setOpen(event.currentTarget.open)}>
+  return <details className="panel recipe-group" open={open} onToggle={event => { if (event.currentTarget.open !== open) onOpenChange(event.currentTarget.open); }}>
     <summary><h2 className="recipe-group-title">{title}</h2></summary>
     {open && children()}
   </details>;
