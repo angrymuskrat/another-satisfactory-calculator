@@ -185,7 +185,7 @@ test('правка плана после раннего выбора остан�
   await page.getByRole('article', { name: 'Максимальный выпуск', exact: true }).getByRole('button', { name: 'Использовать вариант', exact: true }).click({ timeout: 30000 });
   await expect(page.getByRole('button', { name: 'Отменить расчёт', exact: true })).toBeVisible();
   await page.getByRole('navigation', { name: 'Основная навигация' }).getByRole('button', { name: 'Цели и ограничения', exact: true }).click();
-  await page.locator('summary').filter({ hasText: 'Энергия и ограничения' }).click();
+  await page.locator(':not(.field-help) > summary').filter({ hasText: 'Энергия и ограничения' }).click();
   await page.getByLabel('Резерв сети', { exact: true }).fill('5');
   await expect(page.getByRole('button', { name: 'Отменить расчёт', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Рассчитать', exact: true })).toBeVisible();

@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import type { BeltRoutingSettings as RoutingSettings, Plan } from '../../../packages/domain/types';
 import { useT } from './i18n';
+import { FieldHelp } from './FieldHelp';
 
 export function BeltRoutingSettings({ plan, setPlan }: { plan: Plan; setPlan: (plan: Plan) => void }) {
   const t = useT();
@@ -15,7 +16,6 @@ export function BeltRoutingSettings({ plan, setPlan }: { plan: Plan; setPlan: (p
         {[1, 2, 3, 4].map(depth => <option key={depth} value={depth}>{depth}</option>)}
       </select></label>
     </div>
-    <p className="hint" id={`${id}-depth`}>{t.beltRoutingSettings.depthHint}</p>
-    <p className="hint">{routing.enabled ? t.beltRoutingSettings.onHint : t.beltRoutingSettings.offHint}</p>
+    <FieldHelp label={t.beltRoutingSettings.title}><p id={`${id}-depth`}>{t.beltRoutingSettings.depthHint}</p><p>{routing.enabled ? t.beltRoutingSettings.onHint : t.beltRoutingSettings.offHint}</p></FieldHelp>
   </section>;
 }

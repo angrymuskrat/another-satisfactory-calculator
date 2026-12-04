@@ -25,6 +25,7 @@ async function seed(page: Page) {
 
 async function open(page: Page, name: string) {
   await page.getByRole('navigation', { name: 'Основная навигация' }).getByRole('button', { name, exact: true }).click();
+  await expect(page.locator('.lazy-screen-loading')).toHaveCount(0);
   await page.evaluate(() => window.scrollTo(0, 0));
 }
 

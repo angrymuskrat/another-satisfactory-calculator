@@ -26,6 +26,15 @@ small,
 html {
   scroll-padding-top: calc(var(--sticky-top,0px) + 76px);
 }
+/* На узком экране панель плана переносится в три строки и вместе с шапкой съедает четверть экрана. */
+@media (max-width: 720px) {
+  .plan-toolbar {
+    position: static;
+  }
+  html {
+    scroll-padding-top: calc(var(--sticky-top,0px) + var(--space-3));
+  }
+}
 .page-heading {
   margin-bottom: var(--space-5);
 }
@@ -39,6 +48,7 @@ summary {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  min-height: 24px;
   color: var(--text-2);
   font-weight: 500;
 }
@@ -147,6 +157,7 @@ details.panel > summary {
 }
 .variant-back {
   padding: 0;
+  min-height: 24px;
   margin-top: var(--space-2);
 }
 
@@ -155,6 +166,7 @@ details.panel > summary {
   align-items: baseline;
   gap: 4px;
   padding: 1px 5px;
+  min-height: 24px;
   margin: 0 1px;
   border-radius: var(--radius-sm);
   color: var(--text);
@@ -186,9 +198,16 @@ td .copy-value {
   border-radius: var(--radius-md);
   background: var(--surface-sunken);
 }
-.building-tile.enabled {
-  border-color: var(--accent-line);
-  background: var(--accent-soft);
+.building-tile.off {
+  background: transparent;
+  border-style: dashed;
+}
+.building-tile.off .building-card strong,
+.building-tile.off .building-card small {
+  color: var(--muted);
+}
+.building-tile.limited {
+  border-color: var(--steel-line);
 }
 .building-tile .building-card {
   border: 0;
@@ -227,13 +246,28 @@ td .copy-value {
 }
 
 .worlds-view fieldset {
-  background: var(--surface-sunken);
-  border-color: var(--border);
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  padding: var(--space-4) 0 0;
+}
+.worlds-view fieldset fieldset {
+  border-top: 0;
+  padding-top: 0;
 }
 .worlds-view legend {
   font-weight: 600;
   color: var(--text);
-  padding: 0 var(--space-2);
+  padding: 0 var(--space-2) 0 0;
+}
+.worlds-view legend > h2,
+.worlds-view legend > h3 {
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
 }
 .segmented {
   align-self: flex-start;
@@ -245,4 +279,51 @@ td .copy-value {
   display: inline-flex;
   width: max-content;
   max-width: 100%;
+}
+.catalog-toolbar {
+  align-items: end;
+}
+.catalog-filter {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.catalog-filter > .field-label {
+  margin-bottom: var(--space-1);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.catalog-filter > select {
+  width: 100%;
+}
+.catalog-toolbar > .setup-check {
+  min-height: 39px;
+  margin: 0;
+}
+.recipe-group-title {
+  display: inline;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  text-transform: none;
+}
+@media (min-width: 1100px) {
+  .catalog-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .catalog-toolbar .search-field {
+    flex: 1 1 100%;
+  }
+  .catalog-toolbar > .catalog-filter {
+    flex: 1 1 auto;
+  }
+  .catalog-filter > select {
+    field-sizing: content;
+  }
+  .catalog-toolbar > .setup-check {
+    flex: 0 0 auto;
+  }
 }

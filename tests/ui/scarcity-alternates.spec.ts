@@ -13,8 +13,8 @@ const seed = (page: import('@playwright/test').Page) => page.addInitScript(value
 test('веса по редкости карты по умолчанию и переключение наборов', async ({ page }) => {
   await seed(page);
   await page.goto('/');
-  await page.locator('summary').filter({ hasText: 'Энергия и ограничения' }).click();
-  await page.locator('summary').filter({ hasText: 'Веса первичного сырья' }).click();
+  await page.locator(':not(.field-help) > summary').filter({ hasText: 'Энергия и ограничения' }).click();
+  await page.locator(':not(.field-help) > summary').filter({ hasText: 'Веса первичного сырья' }).click();
   const uranium = page.getByLabel('Вес сырья Уран', { exact: true });
   await expect(uranium).toHaveValue('43.857');
   await expect(page.getByText('запас карты 2 100 шт/мин')).toBeVisible();

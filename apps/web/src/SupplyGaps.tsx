@@ -1,4 +1,5 @@
 import { purity } from '../../../packages/domain/gameMechanics';
+import { randomId } from './randomId';
 import { useMemo, useState } from 'react';
 import { ArrowRight, Drill } from 'lucide-react';
 import { hasSolution, type Catalog, type Plan, type Source } from '../../../packages/domain/types';
@@ -16,7 +17,7 @@ export function SupplyGaps({ catalog, plan, gaps, setPlan }: { catalog: Catalog;
   const miners = (id: string) => catalog.miners.filter(m => m.resourceIds.includes(id) && (!plan.world || plan.world.unlockedBuildingIds.includes(m.id)));
   const [editing, setEditing] = useState(false);
   const [choices, setChoices] = useState<Record<string, Choice>>(() => Object.fromEntries(gaps.map(g => [g.itemId, {
-    rate: Math.ceil(g.extra * 1e6) / 1e6, minerId: miners(g.itemId)[0]?.id ?? null, purity: 1, sourceId: crypto.randomUUID(),
+    rate: Math.ceil(g.extra * 1e6) / 1e6, minerId: miners(g.itemId)[0]?.id ?? null, purity: 1, sourceId: randomId(),
   }])));
   const change = (id: string, values: Partial<Choice>) => setChoices(current => ({ ...current, [id]: { ...current[id], ...values } }));
   const preview = useMemo(() => {

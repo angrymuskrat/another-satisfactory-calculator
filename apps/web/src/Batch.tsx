@@ -4,6 +4,7 @@ import { batchEstimate } from '../../../packages/domain/batch';
 import { format, ItemSelect, NumberField, unit } from './controls';
 import { messages, useT } from './i18n';
 import { gameName } from './i18n/gameNames';
+import { FieldHelp } from './FieldHelp';
 
 export interface BatchEditorProps {
   catalog: Catalog;
@@ -42,7 +43,8 @@ export function BatchEditor({ catalog, plan, setPlan }: BatchEditorProps) {
       <div><h2>{t.batch.title}</h2></div>
       <label className="switch"><input aria-label={t.batch.modeLabel} type="checkbox" checked={!!batch} onChange={event => setEnabled(event.target.checked)} /><span /></label>
     </div>
-    {!batch ? <p className="hint">{t.batch.hint}</p> : <>
+    <FieldHelp label={t.batch.title}><p>{t.batch.hint}</p><p>{t.batch.convertHint}</p></FieldHelp>
+    {batch && <>
       <label><span className="field-label">{t.batch.timeLabel}</span><NumberField label={t.batch.timeFieldLabel} value={batch.minutes} min={0.000001} onChange={minutes => setPlan({ ...plan, batch: { ...batch, minutes } })} /></label>
       <div className="targets-header" style={{ gridTemplateColumns: 'minmax(140px, 1fr) 90px 90px 28px' }}><span>{t.batch.itemHeader}</span><span>{t.batch.requiredHeader}</span><span>{t.batch.stockHeader}</span><span /></div>
       <div className="target-list">{batch.items.map((row, index) => {
@@ -56,7 +58,6 @@ export function BatchEditor({ catalog, plan, setPlan }: BatchEditorProps) {
         </div></div>;
       })}</div>
       <button type="button" className="secondary-button" disabled={!addable} onClick={() => addable && setPlan({ ...plan, batch: { ...batch, items: [...batch.items, { itemId: addable.id, required: 100, stock: 0 }] } })}><Plus size={15} />{t.batch.addItem}</button>
-      <p className="hint">{t.batch.convertHint}</p>
     </>}
   </section>;
 }

@@ -63,7 +63,7 @@ function DistributionGraph({ distribution, labels }: { distribution: Distributio
     })}
     {graph.nodes.map(node => {
       const position = positions.get(node.id)!;
-      return <g key={node.id} transform={`translate(${position.x},${position.y})`} className={`splitter-node ${node.kind}`}><rect x={-64} y={-19} width={128} height={38} rx={7} /><text textAnchor="middle" dominantBaseline="central">{labels.get(node.id)}</text></g>;
+      return <g key={node.id} transform={`translate(${position.x},${position.y})`} className={`splitter-node ${node.kind}`}><rect x={-64} y={-19} width={128} height={38} rx={3} /><text textAnchor="middle" dominantBaseline="central">{labels.get(node.id)}</text></g>;
     })}
   </svg></div>;
 }
@@ -74,7 +74,6 @@ export function SplitterSchemes() {
   const [catalog, setCatalog] = useState<Distribution[]>([]);
   const [complete, setComplete] = useState(false);
   const [busy, setBusy] = useState(true);
-  const [visited, setVisited] = useState(0);
   const [error, setError] = useState<LazyText | null>(null);
   const [query, setQuery] = useState('');
   const [outputs, setOutputs] = useState('');
@@ -85,7 +84,7 @@ export function SplitterSchemes() {
   const worker = useRef<Worker | null>(null);
 
   useEffect(() => {
-    setCatalog([]); setComplete(false); setVisited(0); setBusy(true); setError(null); setSelectedId(''); setPage(0);
+    setCatalog([]); setComplete(false); setBusy(true); setError(null); setSelectedId(''); setPage(0);
     let instance: Worker;
     try {
       instance = new Worker(new URL('./splitterCatalog.worker.ts', import.meta.url), { type: 'module' });
@@ -97,7 +96,7 @@ export function SplitterSchemes() {
         const { errorKey, error: failed } = batch;
         const failure = errorKey ? lazyText(m => m.splitterCatalogWorker[errorKey]) : failed ? lazyText(m => renderMessage(failed, m)) : null;
         if (failure) { setError(failure); instance.terminate(); worker.current = null; return; }
-        setCatalog(previous => [...previous, ...batch.results]); setComplete(batch.complete); setVisited(batch.visited);
+        setCatalog(previous => [...previous, ...batch.results]); setComplete(batch.complete);
         if (batch.complete) { instance.terminate(); worker.current = null; }
       };
       instance.onerror = () => {
@@ -114,6 +113,15 @@ export function SplitterSchemes() {
   const filter = useMemo(() => makeFilter(query, t), [query, t]);
   const filtered = useMemo(() => catalog.filter(value => (!outputs || value.shares.length === Number(outputs)) && filter.matches(value)), [catalog, outputs, filter]);
   const selected = filtered.find(value => value.id === selectedId) ?? filtered[0];
+  const details = useRef<HTMLElement>(null);
+  const [revealId, setRevealId] = useState('');
+  // В одну колонку детали стоят под всем списком: без перехода выбор не виден.
+  useEffect(() => {
+    if (!revealId || !matchMedia('(max-width: 720px)').matches) return;
+    details.current?.focus({ preventScroll: true });
+    details.current?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }, [revealId]);
+  const showDetails = (id: string) => { setSelectedId(id); setRevealId(`${id}:${Date.now()}`); };
   const labels = useMemo(() => selected ? graphLabels(selected.graph, t) : new Map<string, string>(), [selected, t]);
   const rate = inputRate.trim() === '' ? null : Number(inputRate.replace(',', '.'));
   const capacity = beltRate.trim() === '' ? null : Number(beltRate.replace(',', '.'));
@@ -126,24 +134,24 @@ export function SplitterSchemes() {
     <p className="hint">{t.splitterSchemes.intro}</p>
     <div className="splitter-filters">
       <label>{t.splitterSchemes.depth}<select value={depth} onChange={event => { const next = Number(event.target.value) as typeof depth; setDepth(next); if (Number(outputs) > 3 ** next) setOutputs(''); }}>{[1, 2, 3, 4].map(value => <option key={value} value={value}>{t.splitterSchemes.upTo(value)}</option>)}</select></label>
-      <label>{t.splitterSchemes.fractionOrRatio}<input value={query} placeholder={t.splitterSchemes.fractionPlaceholder} onChange={event => { setQuery(event.target.value); setPage(0); }} /></label>
+      <label>{t.splitterSchemes.fractionOrRatio}<input value={query} aria-invalid={!!filter.error} placeholder={t.splitterSchemes.fractionPlaceholder} onChange={event => { setQuery(event.target.value); setPage(0); }} /></label>
       <label>{t.splitterSchemes.outputCount}<select value={outputs} onChange={event => { setOutputs(event.target.value); setPage(0); }}><option value="">{t.splitterSchemes.any}</option>{Array.from({ length: 3 ** depth }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1}</option>)}</select></label>
     </div>
-    <p role="status" aria-live="polite">{t.splitterSchemes.status(format(catalog.length), complete, format(visited))}{busy && t.splitterSchemes.generatingNext}</p>
+    <p role="status" aria-live="polite">{t.splitterSchemes.status(format(catalog.length), complete)}{busy && t.splitterSchemes.generatingNext}</p>
     {!complete && <p className="hint">{t.splitterSchemes.filtersHint}</p>}
     {error && <p role="alert" className="alert warning">{error.render(t)}</p>}
-    {filter.error && <p role="alert" className="alert warning">{filter.error}</p>}
+    {filter.error && <p role="alert" className="form-error">{filter.error}</p>}
     {!complete && !error && <button className="secondary-button" disabled={busy} onClick={() => { if (worker.current) { setBusy(true); worker.current.postMessage({}); } }}>{t.splitterSchemes.continueSearch}</button>}
     <div className="splitter-catalog-layout">
       <div className="splitter-distributions"><h3>{t.splitterSchemes.foundByFilter(format(filtered.length))}</h3>
         {filtered.length === 0 && !busy && <p>{t.splitterSchemes.noMatches}</p>}
-        {filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map(value => <button key={value.id} className="splitter-distribution" aria-label={t.splitterSchemes.distributionLabel(value.shares.map(fraction).join(' + '))} aria-pressed={selected?.id === value.id} onClick={() => setSelectedId(value.id)}><strong>{value.shares.map(fraction).join(' + ')}</strong><small>{t.splitterSchemes.distributionMeta(value.shares.length, value.depth, value.splitters + value.mergers)}</small></button>)}
+        {filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map(value => <button key={value.id} className="splitter-distribution" aria-label={t.splitterSchemes.distributionLabel(value.shares.map(fraction).join(' + '))} aria-pressed={selected?.id === value.id} onClick={() => showDetails(value.id)}><strong>{value.shares.map(fraction).join(' + ')}</strong><small>{t.splitterSchemes.distributionMeta(value.shares.length, value.depth, value.splitters + value.mergers)}</small></button>)}
         {filtered.length > PAGE_SIZE && <nav className="splitter-pagination" aria-label={t.splitterSchemes.pages}><button className="secondary-button" disabled={page === 0} onClick={() => setPage(value => value - 1)}>{t.splitterSchemes.previous}</button><span>{page + 1} / {Math.ceil(filtered.length / PAGE_SIZE)}</span><button className="secondary-button" disabled={(page + 1) * PAGE_SIZE >= filtered.length} onClick={() => setPage(value => value + 1)}>{t.splitterSchemes.next}</button></nav>}
       </div>
-      {selected && <article className="splitter-details"><h3>{t.splitterSchemes.verified}</h3>
+      {selected && <article className="splitter-details" ref={details} tabIndex={-1}><h3>{t.splitterSchemes.verified}</h3>
         <p>{t.splitterSchemes.verifiedMeta(selected.depth, selected.splitters, selected.mergers)}</p>
-        <div className="splitter-filters"><label>{t.splitterSchemes.trialInput}<input inputMode="decimal" value={inputRate} placeholder={t.splitterSchemes.notSet} onChange={event => setInputRate(event.target.value)} /></label><label>{t.splitterSchemes.beltCapacity}<input inputMode="decimal" value={beltRate} placeholder={t.splitterSchemes.notSetFeminine} onChange={event => setBeltRate(event.target.value)} /></label></div>
-        {(rate !== null && !validRate || capacity !== null && !validCapacity) && <p role="alert">{t.splitterSchemes.invalidRates}</p>}
+        <div className="splitter-filters"><label>{t.splitterSchemes.trialInput}<input inputMode="decimal" aria-invalid={rate !== null && !validRate} value={inputRate} placeholder={t.splitterSchemes.notSet} onChange={event => setInputRate(event.target.value)} /></label><label>{t.splitterSchemes.beltCapacity}<input inputMode="decimal" aria-invalid={capacity !== null && !validCapacity} value={beltRate} placeholder={t.splitterSchemes.notSetFeminine} onChange={event => setBeltRate(event.target.value)} /></label></div>
+        {(rate !== null && !validRate || capacity !== null && !validCapacity) && <p role="alert" className="form-error">{t.splitterSchemes.invalidRates}</p>}
         {validRate && validCapacity && (overloaded.length ? <p role="alert" className="alert warning">{t.splitterSchemes.overloaded(overloaded.length)}</p> : <p className="green">{t.splitterSchemes.allFit}</p>)}
         <table aria-label={t.splitterSchemes.finalOutputs}><thead><tr><th>{t.splitterSchemes.outputHeader}</th><th>{t.splitterSchemes.shareHeader}</th><th>%</th>{validRate && <th>{t.splitterSchemes.itemsPerMinute}</th>}</tr></thead><tbody>{selected.graph.nodes.filter(node => node.kind === 'output').map(node => {
           const edge = selected.graph.edges.find(value => value.to === node.id)!;

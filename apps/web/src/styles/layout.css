@@ -18,7 +18,6 @@
   align-items: center;
   gap: var(--space-3);
   padding: 0 9px;
-  font-size: 27px;
   letter-spacing: 1px;
   font-weight: 800;
   line-height: 1;
@@ -68,9 +67,6 @@
 }
 .nav-item:hover {
   background: var(--tint-2);
-}
-.nav-item svg:last-child:not(:first-child) {
-  margin-left: auto;
 }
 .main-shell {
   margin-left: 215px;
@@ -169,10 +165,13 @@
 .language-menu button[aria-current="true"] {
   color: var(--accent-text);
 }
+.main-shell {
+  --page-gutter: 39px;
+}
 main {
   max-width: 1660px;
   margin: 0 auto;
-  padding: 35px 39px 0;
+  padding: 35px var(--page-gutter) 0;
 }
 .page-heading {
   margin-bottom: 27px;
@@ -244,7 +243,8 @@ main {
   margin: 0 11px;
 }
 .primary-button,
-.secondary-button {
+.secondary-button,
+.danger-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -265,6 +265,18 @@ main {
   background: var(--accent-hover);
   border-color: var(--accent-hover);
 }
+.shortcut-hint {
+  margin-left: var(--space-1);
+  padding: 1px 4px;
+  border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+  border-radius: var(--radius-sm);
+  font: 500 var(--text-xs) / 1.2 var(--font-number);
+}
+@media (max-width: 720px) {
+  .shortcut-hint {
+    display: none;
+  }
+}
 .secondary-button {
   background: var(--surface-raised);
   border: 1px solid var(--border-strong);
@@ -272,6 +284,14 @@ main {
 }
 .secondary-button:hover {
   background: var(--surface-hover);
+}
+.danger-button {
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  color: var(--danger);
+}
+.danger-button:hover {
+  border-color: var(--danger);
 }
 .planner-layout {
   display: grid;
@@ -551,10 +571,12 @@ main {
   font-size: var(--text-sm);
 }
 .hint {
+  max-width: 70ch;
   font-size: var(--text-sm);
   color: var(--text-3);
   line-height: 1.7;
   margin: 10px 0 0;
+  text-wrap: pretty;
 }
 .source-list {
   display: flex;
@@ -614,6 +636,7 @@ main {
 .inline-check {
   display: flex;
   align-items: center;
+  min-height: 24px;
   gap: var(--space-2);
   font-size: var(--text-sm);
   color: var(--text-3);
@@ -842,7 +865,7 @@ main {
   font-size: var(--text-sm);
 }
 .output-row .output-rate {
-  font-size: 23px;
+  font-size: var(--text-xl);
   color: var(--text);
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -1151,14 +1174,14 @@ main {
 }
 .result-problem h3 {
   margin-bottom: 10px;
-  font-size: 18px;
+  font-size: var(--text-lg);
 }
 .result-problem p {
   font-size: var(--text-sm);
 }
 .page-footer {
   border-top: 1px solid var(--border-subtle);
-  margin-top: 35px;
+  margin: 35px max(var(--page-gutter), calc((100% - 1660px) / 2 + var(--page-gutter))) 0;
   padding: 19px 0;
   display: flex;
   justify-content: space-between;
@@ -1236,7 +1259,7 @@ main {
   position: relative;
   display: inline-block;
   width: 30px;
-  height: 18px;
+  height: 24px;
   flex-shrink: 0;
 }
 .switch input {
@@ -1250,11 +1273,12 @@ main {
 }
 .switch > span {
   display: block;
+  margin-top: 3px;
   width: 30px;
   height: 18px;
   border-radius: var(--radius-lg);
   background: var(--border-strong);
-  transition: 0.2s;
+  transition: background-color 0.2s;
 }
 .switch > span:before {
   content: "";
@@ -1265,8 +1289,8 @@ main {
   background: var(--text-3);
   position: absolute;
   left: 3px;
-  top: 3px;
-  transition: 0.2s;
+  top: 6px;
+  transition: transform 0.2s, background-color 0.2s;
 }
 .switch input:checked + span {
   background: var(--accent-line);
@@ -1327,6 +1351,7 @@ main {
 .range-labels button {
   font-size: var(--text-sm);
   color: var(--accent);
+  min-height: 24px;
 }
 .building-grid {
   display: grid;
@@ -1384,7 +1409,7 @@ main {
 }
 .profile-account h2 {
   line-height: 1.5;
-  font-size: 20px;
+  font-size: var(--text-lg);
 }
 .profile-account form {
   margin-top: 22px;

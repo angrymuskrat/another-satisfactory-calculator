@@ -107,7 +107,7 @@ export function ResultBoard({ catalog, plan, result, model, order, built, progre
                 </>}
             </div>
             {step.kind === 'ready' && <div className="board-actions">
-              <button type="button" className="primary-button" onClick={() => onMark(step.readyParts)}><Check size={16} />{supply ? text.markReady : node ? text.markBuiltSingle : text.markBuiltPlural}</button>
+              <button type="button" className="secondary-button" onClick={() => onMark(step.readyParts)}><Check size={16} />{supply ? text.markReady : node ? text.markBuiltSingle : text.markBuiltPlural}</button>
               <button type="button" className="text-button" onClick={() => onShow(step.id)}>{text.showOnScheme}</button>
             </div>}
           </>}

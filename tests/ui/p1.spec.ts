@@ -13,7 +13,7 @@ test('границы продукта, сеть и именованные ист
   await page.getByLabel('Без максимума продукта 1', { exact: true }).uncheck();
   await page.getByLabel('Максимум продукта 1', { exact: true }).fill('10');
   await expect(page.getByText('Доступно:', { exact: false }).first()).toContainText('120');
-  await page.locator('summary').filter({ hasText: 'Энергия и ограничения' }).click();
+  await page.locator(':not(.field-help) > summary').filter({ hasText: 'Энергия и ограничения' }).click();
   await page.getByLabel('Без ограничения максимальной нагрузки', { exact: true }).uncheck();
   await page.getByLabel('Максимальная нагрузка сети', { exact: true }).fill('10');
   await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();

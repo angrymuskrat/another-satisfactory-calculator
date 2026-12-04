@@ -70,6 +70,7 @@ async function lowContrastTexts(page: Page) {
 
 async function open(page: Page, name: string) {
   await page.getByRole('navigation', { name: 'Основная навигация' }).getByRole('button', { name, exact: true }).click();
+  await expect(page.locator('.lazy-screen-loading')).toHaveCount(0);
 }
 
 test('видимый текст и значения полей на основных экранах контрастны своему фону', async ({ page }) => {
