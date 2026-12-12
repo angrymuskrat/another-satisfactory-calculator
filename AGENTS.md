@@ -178,6 +178,7 @@
 | --- | --- |
 | [docs/invariants.md](docs/invariants.md) | Инварианты реализованного поведения по подсистемам |
 | [docs/STATUS.md](docs/STATUS.md) | Текущий прогресс, проверки, ограничения и следующий шаг |
+| [docs/backlog.md](docs/backlog.md) | Бэклог удобства по опыту игры: модели игрока и неразобранные пункты |
 | [PRODUCT.md](PRODUCT.md) | Продуктовый контекст интерфейса: пользователи, назначение, голос |
 | [DESIGN.md](DESIGN.md) | Визуальная система интерфейса: токены, гарнитуры, правила цвета и компонентов |
 | [docs/construction-schematics.md](docs/construction-schematics.md) | Схемы рассчитанного плана |
