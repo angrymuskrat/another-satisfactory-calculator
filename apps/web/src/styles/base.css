@@ -85,20 +85,20 @@ p {
   margin-top: 0;
 }
 h1 {
-  font-size: 29px;
+  font-size: var(--text-3xl);
   line-height: 1.25;
   letter-spacing: -1px;
   font-weight: 600;
   margin-bottom: 9px;
 }
 h2 {
-  font-size: 17px;
+  font-size: var(--text-lg);
   font-weight: 600;
   letter-spacing: -0.25px;
   margin-bottom: 0;
 }
 h3 {
-  font-size: 14px;
+  font-size: var(--text-md);
   font-weight: 600;
   margin-bottom: 0;
 }

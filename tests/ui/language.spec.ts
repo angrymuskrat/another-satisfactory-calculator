@@ -156,7 +156,7 @@ test.describe('английский браузер', () => {
     await nav(page, en, 'planner');
     await calculate(page, en);
     await expectEnglish(page, 'result and instructions');
-    await page.getByRole('group', { name: en.construction.viewLabel }).getByRole('button', { name: en.construction.viewSchematic, exact: true }).click();
+    await page.getByRole('tablist', { name: en.construction.viewLabel }).getByRole('tab', { name: en.construction.viewSchematic, exact: true }).click();
     await expect(page.getByRole('heading', { name: en.schematic.title, exact: true }).first()).toBeVisible();
     await expectEnglish(page, 'schematic');
   });

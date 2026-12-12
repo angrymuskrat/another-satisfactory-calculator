@@ -20,6 +20,7 @@ test('партия: запас, срок, готовые позиции и со�
   await chooseMaximum(page);
   await expect(page.locator('.batch-result')).toContainText('готов', { timeout: 30000 });
   await page.reload();
+  await page.getByRole('navigation', { name: 'Основная навигация' }).getByRole('button', { name: 'Цели и ограничения', exact: true }).click();
   await expect(page.getByLabel(/^На складе:/)).toHaveValue('100');
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);

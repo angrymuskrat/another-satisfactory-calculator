@@ -124,7 +124,7 @@ for (const viewport of viewports) {
       await freeze(page, `results-step-${viewport.width}`);
       await expect(page.getByRole('heading', { name: 'Инструкция для строительства', exact: true })).toBeVisible();
       await freeze(page, `instruction-${viewport.width}`);
-      await page.getByRole('button', { name: 'Схема', exact: true }).click();
+      await page.getByRole('tab', { name: 'Схема', exact: true }).click();
       await expect(page.getByRole('region', { name: 'Схема строительства', exact: true }).locator('.schematic-node').first()).toBeVisible({ timeout: 30000 });
       await freeze(page, `schematic-${viewport.width}`);
     });

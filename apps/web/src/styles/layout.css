@@ -662,7 +662,7 @@ main {
 .advanced summary::after {
   content: "+";
   margin-left: 7px;
-  font-size: 17px;
+  font-size: var(--text-lg);
   color: var(--muted);
 }
 .advanced[open] > summary::after {
@@ -776,7 +776,7 @@ main {
   box-sizing: content-box;
 }
 .empty-result h3 {
-  font-size: 17px;
+  font-size: var(--text-lg);
   margin: 0 0 12px;
   color: var(--text-2);
   font-weight: 500;
@@ -833,7 +833,7 @@ main {
 }
 .kpi > strong {
   display: block;
-  font-size: 25px;
+  font-size: var(--text-2xl);
   margin-top: 13px;
   font-weight: 500;
   letter-spacing: -0.5px;
@@ -1444,7 +1444,7 @@ main {
   padding-bottom: 0;
 }
 .saved-profile h3 {
-  font-size: 14px;
+  font-size: var(--text-md);
   margin-bottom: 7px;
 }
 .saved-profile small {

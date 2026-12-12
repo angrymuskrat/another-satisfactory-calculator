@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Search } from 'lucide-react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Search, SlidersHorizontal } from 'lucide-react';
 import type { Catalog, Plan, Recipe } from '../../../packages/domain/types';
 import { RecipeSetup, type RecipeSetupProps } from './RecipeSetup';
 import { buildRecipeProgress, compareRecipeProgress, type RecipeProgress } from '../../../packages/domain/recipeProgress';
@@ -13,6 +13,7 @@ import { gameName, nameCollator } from './i18n/gameNames';
 import { renderMessage } from './i18n/renderMessage';
 import type { Message } from '../../../packages/domain/messages';
 
+const NARROW = '(max-width: 720px)';
 export function Recipes({ catalog, plan, setPlan, store, activeFactoryId }: RecipeSetupProps) {
   const t = useT();
   const [query, setQuery] = useState('');
@@ -25,9 +26,21 @@ export function Recipes({ catalog, plan, setPlan, store, activeFactoryId }: Reci
   const progress = useMemo(() => buildRecipeProgress(catalog), [catalog]);
   const [scope, setScope] = useState<SearchScope>('all');
   const [mode, setMode] = useState<QuantityMode>('cycle');
+  // На телефоне фильтры и пустая панель сравнения вытесняют список из первого экрана: фильтры свёрнуты, панель видна, только когда есть что сравнивать.
+  const [narrow, setNarrow] = useState(() => matchMedia(NARROW).matches);
+  const [filtersOpen, setFiltersOpen] = useState(!narrow);
+  useEffect(() => {
+    const media = matchMedia(NARROW);
+    const update = () => { setNarrow(media.matches); if (!media.matches) setFiltersOpen(true); };
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+  const filtersId = useId();
+  const changedFilters = [scope !== 'all', !!category, source !== 'all', !!tree, filter !== 'all', sort !== 'progress', mode !== 'cycle', hideClosed].filter(Boolean).length;
   const clock = plan.settings.clock;
   const [comparisonIds, setComparisonIds] = useState<string[]>([]);
   const analysis = useAnalysis(catalog, plan);
+  const comparing = comparisonIds.length > 0 || analysis.running || !!analysis.report || !!analysis.error;
   useEffect(() => setComparisonIds([]), [catalog, JSON.stringify(plan.world), JSON.stringify(plan.settings.enabledRecipeIds), JSON.stringify(plan.settings.enabledBuildingIds)]);
   const filtered = useMemo(() => catalog.recipes.filter(recipe => {
     const a = recipeAvailability(catalog, plan, recipe, t);
@@ -100,14 +113,17 @@ export function Recipes({ catalog, plan, setPlan, store, activeFactoryId }: Reci
     <RecipeSetup catalog={catalog} plan={plan} setPlan={setPlan} store={store} activeFactoryId={activeFactoryId} />
     <div className="panel catalog-toolbar">
       <div className="search-field"><Search size={18} /><input aria-label={t.recipes.searchLabel} placeholder={t.recipes.searchPlaceholder} value={query} onChange={e => setQuery(e.target.value)} /></div>
-      <label className="catalog-filter"><span className="field-label">{t.recipes.filterCaption.scope}</span><select aria-label={t.recipes.scopeLabel} value={scope} onChange={e => setScope(e.target.value as SearchScope)}><option value="all">{t.recipes.scope.all}</option><option value="produces">{t.recipes.scope.produces}</option><option value="uses">{t.recipes.scope.uses}</option></select></label>
-      <label className="catalog-filter"><span className="field-label">{t.recipes.filterCaption.category}</span><select aria-label={t.recipes.categoryLabel} value={category} onChange={e => setCategory(e.target.value)}><option value="">{t.recipes.allCategories}</option>{catalog.categories.map(c => <option key={c} value={c}>{gameName('category', c, c)}</option>)}</select></label>
-      <label className="catalog-filter"><span className="field-label">{t.recipes.filterCaption.source}</span><select aria-label={t.recipes.sourceLabel} value={source} onChange={e => { setSource(e.target.value); if (e.target.value !== 'mam') setTree(''); }}><option value="all">{t.recipes.source.all}</option><option value="hub">{t.recipes.source.hub}</option><option value="hard-drive">{t.recipes.source.hardDrive}</option><option value="mam">{t.recipes.source.mam}</option><option value="other">{t.recipes.source.other}</option></select></label>
-      {source === 'mam' && <label className="catalog-filter"><span className="field-label">{t.recipes.filterCaption.tree}</span><select aria-label={t.recipes.mamTreeLabel} value={tree} onChange={e => setTree(e.target.value)}><option value="">{t.recipes.allMamTrees}</option>{catalog.researchTrees?.filter(r => !r.seasonal).map(r => <option key={r.id} value={r.id}>{gameName('researchTree', r.id, r.name)}</option>)}</select></label>}
-      <label className="catalog-filter"><span className="field-label">{t.recipes.filterCaption.filter}</span><select aria-label={t.recipes.filterLabel} value={filter} onChange={e => setFilter(e.target.value)}><option value="all">{t.recipes.filter.all}</option><option value="alternate">{t.recipes.filter.alternate}</option><option value="enabled">{t.recipes.filter.enabled}</option><option value="disabled">{t.recipes.filter.disabled}</option><option value="opened">{t.recipes.filter.opened}</option><option value="closed">{t.recipes.filter.closed}</option><option value="available">{t.recipes.filter.available}</option></select></label>
-      <label className="catalog-filter"><span className="field-label">{t.recipes.filterCaption.sort}</span><select aria-label={t.recipes.sortLabel} value={sort} onChange={e => setSort(e.target.value)}><option value="progress">{t.recipes.sort.progress}</option><option value="name">{t.recipes.sort.name}</option><option value="category">{t.recipes.sort.category}</option></select></label>
-      <label className="catalog-filter"><span className="field-label">{t.recipes.filterCaption.mode}</span><select aria-label={t.recipes.modeLabel} value={mode} onChange={e => setMode(e.target.value as QuantityMode)}><option value="cycle">{t.recipes.mode.cycle}</option><option value="minute">{t.recipes.mode.minute}</option><option value="unit">{t.recipes.mode.unit}</option></select></label>
-      <label className="setup-check"><input type="checkbox" checked={hideClosed} onChange={e => setHideClosed(e.target.checked)} />{t.recipes.hideClosed}</label>
+      <button type="button" className="secondary-button catalog-filters-toggle" aria-expanded={filtersOpen} aria-controls={filtersId} onClick={() => setFiltersOpen(open => !open)}><SlidersHorizontal size={16} aria-hidden="true" />{t.recipes.filtersToggle(changedFilters)}</button>
+      <div className="catalog-filters" id={filtersId} hidden={!filtersOpen}>
+        <label className="catalog-filter"><span className="field-label">{t.recipes.filterCaption.scope}</span><select aria-label={t.recipes.scopeLabel} value={scope} onChange={e => setScope(e.target.value as SearchScope)}><option value="all">{t.recipes.scope.all}</option><option value="produces">{t.recipes.scope.produces}</option><option value="uses">{t.recipes.scope.uses}</option></select></label>
+        <label className="catalog-filter"><span className="field-label">{t.recipes.filterCaption.category}</span><select aria-label={t.recipes.categoryLabel} value={category} onChange={e => setCategory(e.target.value)}><option value="">{t.recipes.allCategories}</option>{catalog.categories.map(c => <option key={c} value={c}>{gameName('category', c, c)}</option>)}</select></label>
+        <label className="catalog-filter"><span className="field-label">{t.recipes.filterCaption.source}</span><select aria-label={t.recipes.sourceLabel} value={source} onChange={e => { setSource(e.target.value); if (e.target.value !== 'mam') setTree(''); }}><option value="all">{t.recipes.source.all}</option><option value="hub">{t.recipes.source.hub}</option><option value="hard-drive">{t.recipes.source.hardDrive}</option><option value="mam">{t.recipes.source.mam}</option><option value="other">{t.recipes.source.other}</option></select></label>
+        {source === 'mam' && <label className="catalog-filter"><span className="field-label">{t.recipes.filterCaption.tree}</span><select aria-label={t.recipes.mamTreeLabel} value={tree} onChange={e => setTree(e.target.value)}><option value="">{t.recipes.allMamTrees}</option>{catalog.researchTrees?.filter(r => !r.seasonal).map(r => <option key={r.id} value={r.id}>{gameName('researchTree', r.id, r.name)}</option>)}</select></label>}
+        <label className="catalog-filter"><span className="field-label">{t.recipes.filterCaption.filter}</span><select aria-label={t.recipes.filterLabel} value={filter} onChange={e => setFilter(e.target.value)}><option value="all">{t.recipes.filter.all}</option><option value="alternate">{t.recipes.filter.alternate}</option><option value="enabled">{t.recipes.filter.enabled}</option><option value="disabled">{t.recipes.filter.disabled}</option><option value="opened">{t.recipes.filter.opened}</option><option value="closed">{t.recipes.filter.closed}</option><option value="available">{t.recipes.filter.available}</option></select></label>
+        <label className="catalog-filter"><span className="field-label">{t.recipes.filterCaption.sort}</span><select aria-label={t.recipes.sortLabel} value={sort} onChange={e => setSort(e.target.value)}><option value="progress">{t.recipes.sort.progress}</option><option value="name">{t.recipes.sort.name}</option><option value="category">{t.recipes.sort.category}</option></select></label>
+        <label className="catalog-filter"><span className="field-label">{t.recipes.filterCaption.mode}</span><select aria-label={t.recipes.modeLabel} value={mode} onChange={e => setMode(e.target.value as QuantityMode)}><option value="cycle">{t.recipes.mode.cycle}</option><option value="minute">{t.recipes.mode.minute}</option><option value="unit">{t.recipes.mode.unit}</option></select></label>
+        <label className="setup-check"><input type="checkbox" checked={hideClosed} onChange={e => setHideClosed(e.target.checked)} />{t.recipes.hideClosed}</label>
+      </div>
     </div>
     <div className="catalog-notes">
       <p className="hint">{t.recipes.previewHint(format(clock))}</p>
@@ -120,11 +136,11 @@ export function Recipes({ catalog, plan, setPlan, store, activeFactoryId }: Reci
       <button className="text-button" disabled={!enableCount} onClick={() => toggleFound(true)}>{t.recipes.enableFound(enableCount)}</button>
       <button className="text-button muted" disabled={!disableCount} onClick={() => toggleFound(false)}>{t.recipes.disableFound(disableCount)}</button>
     </div></div>
-    <div className="panel analysis-panel"><button className="primary-button" disabled={!comparisonIds.length || analysis.running} onClick={() => analysis.calculate({ kind: 'recipes', recipeIds: comparisonIds })}>{t.recipes.compareSelected(comparisonIds.length)}</button>
+    {(!narrow || comparing) && <div className="panel analysis-panel"><button className="primary-button" disabled={!comparisonIds.length || analysis.running} onClick={() => analysis.calculate({ kind: 'recipes', recipeIds: comparisonIds })}>{t.recipes.compareSelected(comparisonIds.length)}</button>
       <p>{t.recipes.compareHint}</p>
       <p>{t.recipes.compareClock(format(plan.settings.clock))}</p>
       <AnalysisFeedback analysis={analysis} catalog={catalog} plan={plan} />
-    </div>
+    </div>}
     {groups.map((group, index) => {
       const all = group.products.flatMap(p => p.recipes);
       const key = sort + group.products[0].itemId + group.category;

@@ -448,6 +448,7 @@ export const ru = {
     sort: { progress: 'По прогрессу: ранние сначала', name: 'По названию', category: 'По категориям' },
     modeLabel: 'Единицы карточек рецептов',
     mode: { cycle: 'Количество за цикл', minute: 'Количество в минуту', unit: 'На единицу выхода' },
+    filtersToggle: (count: number) => count ? `Фильтры · ${count}` : 'Фильтры',
     hideClosed: 'Скрыть закрытые',
     helpLabel: 'Каталог рецептов',
     filterCaption: { scope: 'Область поиска', category: 'Категория', source: 'Источник открытия', tree: 'Направление MAM', filter: 'Фильтр', sort: 'Сортировка', mode: 'Единицы' },

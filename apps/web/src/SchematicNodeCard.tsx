@@ -72,7 +72,7 @@ export function SchematicNodeCard({ node, level, rect, items, progress, built, m
     style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
     className={`schematic-node ${level} ${readiness ?? ''} ${junction ? 'junction' : ''} ${item(node.itemId)?.fluid ? 'fluid' : ''} ${selected ? 'selected' : muted ? 'muted-node' : ''} ${next ? 'next' : ''} ${simple ? 'simple' : ''}`}>
     {next && <span className="schematic-next-tag">{t.schematicNodeCard.next}</span>}
-    <button type="button" ref={buttonRef} className="schematic-node-button" aria-pressed={selected} aria-controls={detailId} onClick={onSelect} title={simple ? `${label}${node.count ? ` ×${node.count}` : ''} · ${subtitle}` : undefined}>
+    <button type="button" ref={buttonRef} className="schematic-node-button" aria-pressed={selected} aria-controls={detailId} onClick={onSelect} title={simple ? `${label}${node.count ? ` ×${node.count}` : ''} · ${subtitle}` : label}>
       <span className="schematic-node-title">{junction ? <GitFork size={16} /> : simple && node.count ? <ItemIcon item={item(node.outputs[0]?.itemId ?? node.inputs[0]?.itemId)} size={30} /> : node.count ? <Factory size={16} /> : <ItemIcon item={item(node.itemId)} size={18} />}
         {node.count > 0 && !junction && <b>×{node.count}</b>}<strong>{label}</strong></span>
       <span className="schematic-recipe">{subtitle}</span>

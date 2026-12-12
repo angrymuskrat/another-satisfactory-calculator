@@ -206,7 +206,7 @@ function SchematicView({ catalog, graph, built, mark, dependencies, manual, tran
     {readyOnly && <div className="schematic-ready-list" aria-label={t.schematic.readyBlocks}>{[...progress].filter(([, p]) => p.ready).map(([id, p]) => <button type="button" className="text-button" key={id} onClick={() => goTo(p.firstReady!)}>{nodeLabel(id)} · {p.ready}</button>)}{![...progress.values()].some(p => p.ready) && t.schematic.allBuilt}</div>}
     <div className="schematic-stage"><div className="schematic-frame"><div className={`schematic-viewport${dragging ? ' is-dragging' : ''}`} ref={viewport} {...bindings} tabIndex={0} role="group" aria-label={t.schematic.canvasLabel} aria-description={t.schematic.canvasDescription}>
       <div className="schematic-scaled" style={{ width: layout.width * zoom, height: layout.height * zoom }}>
-        <div className="schematic-canvas" data-layout="elk" data-level={level} style={{ transform: `scale(${zoom})`, width: layout.width, height: layout.height }}>
+        <div className="schematic-canvas" data-layout="elk" data-level={level} style={{ transform: `scale(${zoom})`, width: layout.width, height: layout.height, '--zoom': zoom } as CSSProperties}>
           <svg className="schematic-edges" width={layout.width} height={layout.height} aria-hidden="true"><defs><marker id={marker} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" style={{ fill: 'var(--edge-marker)' }} /></marker></defs>{graph.edges.map(visibleEdge)}</svg>
           {graph.nodes.map(node => {
             const rect = layout.rects[node.id];

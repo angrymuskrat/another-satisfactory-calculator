@@ -11,7 +11,7 @@
 }
 .constraint-summary strong {
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 .constraint-summary p {
   margin: 6px 0 0;
@@ -68,7 +68,7 @@
 .catalog-view details > summary {
   cursor: pointer;
   padding: 14px 0;
-  font-size: 14px;
+  font-size: var(--text-md);
   line-height: 1.6;
 }
 .catalog-view details {
@@ -118,7 +118,7 @@ table th {
 }
 .construction-panel details > summary {
   cursor: pointer;
-  font-size: 14px;
+  font-size: var(--text-md);
   line-height: 1.7;
   padding: 12px 0;
 }
@@ -151,7 +151,7 @@ table th {
 }
 .worlds-view summary {
   cursor: pointer;
-  font-size: 14px;
+  font-size: var(--text-md);
   line-height: 1.7;
 }
 .worlds-view .inline-check {
@@ -213,7 +213,7 @@ table th {
 }
 .analysis-panel > p {
   color: var(--text-2);
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 .analysis-panel .panel {
   margin: 14px 0;
@@ -257,7 +257,7 @@ table th {
     margin-top: 18px;
   }
   .kpi > strong {
-    font-size: 25px;
+    font-size: var(--text-2xl);
   }
 }
 @media (max-width: 720px) {
@@ -456,7 +456,7 @@ textarea:focus-visible,
 }
 
 .recipe-setup > summary {
-  font-size: 17px;
+  font-size: var(--text-lg);
   font-weight: 600;
   color: var(--text);
 }
@@ -550,7 +550,7 @@ textarea:focus-visible,
 }
 .analysis-panel > summary {
   cursor: pointer;
-  font-size: 15px;
+  font-size: var(--text-md);
   font-weight: 600;
 }
 .analysis-panel[open] > summary {

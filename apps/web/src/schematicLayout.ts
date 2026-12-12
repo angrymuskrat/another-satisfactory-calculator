@@ -4,7 +4,7 @@ export type Rect = { x: number; y: number; width: number; height: number };
 type Size = Pick<Rect, 'width' | 'height'>;
 export type Point = { x: number; y: number };
 export type SchematicLayout = { width: number; height: number; rects: Record<string, Rect> };
-export const MEDIUM_NODE: Size = { width: 200, height: 56 };
+export const MEDIUM_NODE: Size = { width: 200, height: 72 };
 const padding = 90, GUTTER = 48;
 /** Cards start below the gutter that routeSchematicEdges uses for long and return links. */
 export const SCHEMATIC_TOP = 96;
@@ -24,7 +24,7 @@ export function placeSchematicNodes<L extends SchematicLayout>(initial: L, posit
 }
 
 export function closeNodeSize(node: SchematicNode): Size {
-  return { width: CLOSE_WIDTH, height: 64 + 18 * (node.inputs.length + node.outputs.length) + (node.parts?.length ? 30 : 0) };
+  return { width: CLOSE_WIDTH, height: 80 + 18 * (node.inputs.length + node.outputs.length) + (node.parts?.length ? 30 : 0) };
 }
 
 /** Maps a manual position, stored in medium coordinates, onto the close layout. */

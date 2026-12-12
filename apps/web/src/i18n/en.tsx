@@ -451,6 +451,7 @@ export const en: Messages = {
     sort: { progress: 'By progress: early first', name: 'By name', category: 'By category' },
     modeLabel: 'Recipe card units',
     mode: { cycle: 'Amount per cycle', minute: 'Amount per minute', unit: 'Per unit of output' },
+    filtersToggle: (count: number) => count ? `Filters · ${count}` : 'Filters',
     hideClosed: 'Hide locked',
     helpLabel: 'Recipe catalog',
     filterCaption: { scope: 'Search scope', category: 'Category', source: 'Unlock source', tree: 'MAM tree', filter: 'Filter', sort: 'Sorting', mode: 'Card units' },

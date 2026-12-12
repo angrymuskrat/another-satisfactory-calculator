@@ -121,10 +121,10 @@ test('отметка с табло видна в инструкции и схе�
   await expect(next).toContainText('3из 3');
   const miner = page.getByRole('checkbox', { name: 'Построено: Железная руда', exact: true });
   await expect(miner).toBeChecked();
-  await page.getByRole('group', { name: 'Вид строительства' }).getByRole('button', { name: 'Схема', exact: true }).click();
+  await page.getByRole('tablist', { name: 'Вид строительства' }).getByRole('tab', { name: 'Схема', exact: true }).click();
   await expect(page.locator('.schematic-node[data-progress="built"]')).toHaveCount(1, { timeout: 30000 });
   await expect(page.locator('.schematic-node.next')).toContainText('Плавильня');
-  await page.getByRole('group', { name: 'Вид строительства' }).getByRole('button', { name: 'Инструкция', exact: true }).click();
+  await page.getByRole('tablist', { name: 'Вид строительства' }).getByRole('tab', { name: 'Инструкция', exact: true }).click();
   await miner.uncheck();
   await expect(next).toContainText('Буровая установка');
   await expect(page.locator('.board-built-count')).toContainText('0/ 14');
@@ -162,7 +162,7 @@ test('«Показать на схеме» открывает схему и вы
   await page.setViewportSize({ width: 1920, height: 1080 });
   await solve(page, order());
   await board(page).getByRole('button', { name: 'Показать на схеме', exact: true }).click();
-  await expect(page.getByRole('group', { name: 'Вид строительства' }).getByRole('button', { name: 'Схема', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('tablist', { name: 'Вид строительства' }).getByRole('tab', { name: 'Схема', exact: true })).toHaveAttribute('aria-selected', 'true');
   const node = page.locator('.schematic-node.next');
   await expect(node).toHaveClass(/selected/, { timeout: 30000 });
   await expect(node.locator('.schematic-next-tag')).toHaveText('Дальше');
@@ -174,7 +174,7 @@ test('схема при отдалении упрощает карточки, р
   test.setTimeout(150000);
   await page.setViewportSize({ width: 1920, height: 1080 });
   await openLargeOrder(page);
-  await page.getByRole('group', { name: 'Вид строительства' }).getByRole('button', { name: 'Схема', exact: true }).click();
+  await page.getByRole('tablist', { name: 'Вид строительства' }).getByRole('tab', { name: 'Схема', exact: true }).click();
   const first = page.locator('.schematic-node[data-kind="building"]').first();
   await expect(first).toBeVisible({ timeout: 60000 });
   await page.getByRole('button', { name: 'Масштаб 100 процентов', exact: true }).click();

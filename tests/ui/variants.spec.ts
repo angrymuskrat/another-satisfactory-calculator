@@ -105,6 +105,8 @@ test('изменённые настройки запрещают выбор ст
   await expect(page.getByText('Требуется пересчёт', { exact: true })).toBeVisible();
   for (const button of await page.getByRole('button', { name: 'Использовать вариант' }).all()) await expect(button).toBeDisabled();
   await page.reload();
+  await expect(page.getByRole('button', { name: 'Результаты', exact: true })).toHaveAttribute('aria-current', 'page');
+  await page.getByRole('button', { name: 'Цели и ограничения', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Потеря выпуска для экономичных вариантов' })).toHaveValue('7');
   await expect(page.getByRole('textbox', { name: 'Дополнительные машины для экономии' })).toHaveValue('2');
   await page.setViewportSize({ width: 390, height: 844 });
