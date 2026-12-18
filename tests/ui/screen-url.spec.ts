@@ -67,3 +67,31 @@ test('предпросмотр заказа не трогает адрес и и
   expect(new URL(page.url()).hash).toBe('#order=1.gz.bad');
   expect(await page.evaluate(() => history.length)).toBe(before + 1);
 });
+
+for (const [hidden, title] of [['profiles', 'Профили'], ['worlds', 'Миры и фабрики']] as const) {
+  test(`«Назад» в заказе по ссылке не открывает «${title}»`, async ({ page, browser, baseURL }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Поделиться заказом' }).click();
+    const field = page.getByRole('textbox', { name: 'Ссылка на заказ' });
+    await expect(field).toHaveValue(/#order=1\./);
+    const link = new URL(await field.inputValue());
+    link.search = `?screen=${hidden}`;
+    const receiver = await browser.newContext({ baseURL });
+    try {
+      const other = await receiver.newPage();
+      const api: string[] = [];
+      other.on('request', request => { if (new URL(request.url()).pathname.startsWith('/api/')) api.push(request.url()); });
+      await other.goto(link.href);
+      await other.getByRole('button', { name: 'Расширенные настройки' }).click();
+      await expect(screen(other, 'Цели и ограничения')).toHaveAttribute('aria-current', 'page');
+      await other.goBack();
+      await expect(other.getByRole('heading', { level: 1 })).not.toHaveText(title);
+      await expect(screen(other, 'Цели и ограничения')).toHaveAttribute('aria-current', 'page');
+      await expect(other.getByRole('button', { name: 'Вернуться к своей фабрике' })).toBeVisible();
+      expect(new URL(other.url()).hash).toBe(link.hash);
+      expect(api).toEqual([]);
+    } finally {
+      await receiver.close();
+    }
+  });
+}
