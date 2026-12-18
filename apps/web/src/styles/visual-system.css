@@ -75,7 +75,7 @@ summary:hover {
 }
 .panel > details > summary,
 details.panel > summary {
-  font-size: 15px;
+  font-size: var(--text-md);
   font-weight: 600;
   color: var(--text);
   line-height: 1.5;
@@ -131,7 +131,8 @@ details.panel > summary {
   color: var(--text);
   background: var(--tint-2);
 }
-.segmented > button[aria-pressed="true"] {
+.segmented > button[aria-pressed="true"],
+.segmented > button[aria-selected="true"] {
   background: var(--surface-raised);
   color: var(--accent);
   box-shadow: inset 0 0 0 1px var(--accent-line);
@@ -283,6 +284,19 @@ td .copy-value {
 .catalog-toolbar {
   align-items: end;
 }
+.catalog-filters {
+  display: contents;
+}
+.catalog-filters[hidden],
+.catalog-toolbar .catalog-filters-toggle {
+  display: none;
+}
+@media (max-width: 720px) {
+  .catalog-toolbar .catalog-filters-toggle {
+    display: inline-flex;
+    justify-self: start;
+  }
+}
 .catalog-filter {
   display: flex;
   flex-direction: column;
@@ -297,7 +311,7 @@ td .copy-value {
 .catalog-filter > select {
   width: 100%;
 }
-.catalog-toolbar > .setup-check {
+.catalog-filters > .setup-check {
   min-height: 39px;
   margin: 0;
 }
@@ -317,13 +331,13 @@ td .copy-value {
   .catalog-toolbar .search-field {
     flex: 1 1 100%;
   }
-  .catalog-toolbar > .catalog-filter {
+  .catalog-filters > .catalog-filter {
     flex: 1 1 auto;
   }
   .catalog-filter > select {
     field-sizing: content;
   }
-  .catalog-toolbar > .setup-check {
+  .catalog-filters > .setup-check {
     flex: 0 0 auto;
   }
 }

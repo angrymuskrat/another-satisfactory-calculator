@@ -52,7 +52,7 @@ colors:
 typography:
   heading-page:
     fontFamily: "Fira Sans Condensed, Arial Narrow, sans-serif"
-    fontSize: "29px"
+    fontSize: "28px"
     fontWeight: 600
     lineHeight: 1.25
     letterSpacing: "0.005em"
@@ -104,43 +104,33 @@ typography:
     fontFeature: "tnum"
   brand:
     fontFamily: "Fira Sans Condensed, Arial Narrow, sans-serif"
-    fontSize: "19px"
+    fontSize: "17px"
     fontWeight: 600
     lineHeight: 1.1
     letterSpacing: "0.01em"
   brand-sub:
     fontFamily: "Fira Sans Condensed, Arial Narrow, sans-serif"
-    fontSize: "11px"
+    fontSize: "12px"
     letterSpacing: "0.14em"
   brand-mark:
     fontFamily: "Fira Sans Condensed, Arial Narrow, sans-serif"
-    fontSize: "16px"
+    fontSize: "17px"
     fontWeight: 600
     letterSpacing: "0.04em"
   text-xs:
-    fontSize: "12px"
+    fontSize: "0.857rem"
   text-sm:
-    fontSize: "13px"
+    fontSize: "0.929rem"
   text-md:
-    fontSize: "14px"
+    fontSize: "1rem"
   text-lg:
-    fontSize: "17px"
+    fontSize: "1.214rem"
   text-xl:
-    fontSize: "22px"
+    fontSize: "1.571rem"
   text-2xl:
-    fontSize: "28px"
-  text-xs-1600:
-    fontSize: "13px"
-  text-sm-1600:
-    fontSize: "14px"
-  text-md-1600:
-    fontSize: "15px"
-  text-lg-1600:
-    fontSize: "19px"
-  text-xl-1600:
-    fontSize: "24px"
-  text-2xl-1600:
-    fontSize: "30px"
+    fontSize: "1.786rem"
+  text-3xl:
+    fontSize: "2rem"
 rounded:
   sm: "2px"
   md: "3px"
@@ -262,9 +252,9 @@ extensions:
   hazard-frame-width: "4px (панели и предупреждения), 2px (значок статуса)"
   select-arrow: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2397938c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")"
   focus-ring: "outline 2px solid {colors.accent}, offset 3px"
-  root-font-size: "14px; 15px от 1600px"
+  root-font-size: "87.5% (14px при шрифте браузера 16px); 93.75% (15px) от 1600px"
   breakpoints:
-    wide: "min-width 1600px — шаг шкалы text-*-1600 и корневой размер 15px"
+    wide: "min-width 1600px — корневой размер 93.75% (15px)"
     narrow-shell: "max-width 1180px — направляющая 180px"
     mobile-shell: "max-width 720px — направляющая становится липкой полосой сверху"
   motion:
@@ -339,7 +329,7 @@ extensions:
 **Character:** Узкий гротеск даёт трафаретную маркировку табличек, Golos — спокойный русский текст, моноширинный — числа, которые сверяют столбцом. Загружены начертания Golos 400/500/600, Fira Sans Condensed 500/600, JetBrains Mono 400/500.
 
 ### Hierarchy
-- **Heading-page** (Fira Sans Condensed 600, 29px, 1.25): заголовок экрана, один на странице.
+- **Heading-page** (Fira Sans Condensed 600, 28px, 1.25): заголовок экрана, один на странице.
 - **Heading-plan** (600, `text-xl`): название варианта плана — обычный заголовок, не ярлык таблички.
 - **Heading-section** (600, 17px, 0.01em): заголовки h2/h3 вне ярлыков панелей.
 - **Panel-label** (600, `text-sm`, 0.1em, прописные): ярлык таблички — заголовок секции и панели, легенда, свёрнутая панель.
@@ -347,7 +337,7 @@ extensions:
 - **Body** (Golos 400, 14px, 1.65): абзацы. **Body-sm** (13px, 1.7): подсказки, кнопки, поля, навигация. **Caption** (`text-xs`): мелкие подписи.
 - **Number-kpi** (JetBrains Mono 500, 25px, табличные цифры): значения KPI. **Number-inline**: скорости выпуска, счётчики, значения мощности, числа этапов. Единица измерения внутри числа (`small`) возвращается к Golos.
 
-Шкала `text-xs`…`text-2xl` и корневой размер (14px) на экранах от 1600 px шире переходят на шаг `*-1600` (корень 15px) — под чтение со второго монитора.
+Шкала `text-xs`…`text-3xl` задана в rem (при корне 14px: 12, 13, 14, 17, 22, 25, 28px), корень — в процентах, поэтому интерфейс крупнеет вместе с размером шрифта браузера. От 1600 px корень 93.75% (15px) — под чтение со второго монитора. Размеры текста вне шкалы не используются, кроме крупного числа табло `--board-number` (2.857rem — 40px при корне 14px; от 1600 px 3.067rem — 46px). Исключение — холсты схем: текст внутри узлов и рёбер задан в px, потому что размеры узлов в px считает раскладка.
 
 ### Named Rules
 **The Label vs. Heading Rule.** Ярлык панели — Fira прописными с разрядкой 0.1em в размере `text-sm`; это маркировка, а не заголовок. Название плана (варианта) набирается как заголовок шага `text-xl` без прописных, потому что это имя объекта, которое читают, а не табличка, которую узнают.
@@ -418,7 +408,7 @@ extensions:
 - **Error:** рамка `danger` (`aria-invalid`) и сообщение `form-error` под полем; предупреждение о введённых данных всегда видно и не прячется в справку.
 - **Цели касания:** переключатель 30×24 px (дорожка 30×18 по центру), строки флажков и `summary` — не ниже 24 px.
 - **Справка по запросу** («Как это работает»): `details` с кнопкой-призраком `text-3`, иконкой 14 px и скрытым для глаза именем секции; тело — `text-sm`, мера 70ch. В неё уходит только статичное пояснение; состояние (частота предпросмотра, «разгон закрыт», запрещённый ресурс) остаётся видимым.
-- **Фильтры каталога:** у каждого списка видимая подпись `field-label`, повторяющая начало доступного имени; от 1600 px поиск и списки в одну строку, от 1100 px — в две.
+- **Фильтры каталога:** у каждого списка видимая подпись `field-label`, повторяющая начало доступного имени; от 1600 px поиск и списки в одну строку, от 1100 px — в две; до 720 px списки и флажок свёрнуты под кнопку «Фильтры · N» (N — число полей не по умолчанию), поиск остаётся на виду.
 
 ### Navigation
 - Пункт: `text-sm`, `text-3`, отступ 13px 12px, 3px; наведение `tint-2`; активный — оранжевый текст на `accent-soft` с внутренней рамкой `accent-line`, без шеврона. На телефоне направляющая уходит в липкую верхнюю полосу.

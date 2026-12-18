@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import type { Catalog } from '../../../packages/domain/types';
 import type { ConstructionGroup, ConstructionModel } from '../../../packages/domain/construction';
 import { orderDependencies } from '../../../packages/domain/dependencies';
@@ -34,6 +34,19 @@ export function Construction({ catalog, model, destinations, scope = defaultScop
 }) {
   const t = useT();
   const progressIdBase = useId();
+  const views = [['instruction', t.construction.viewInstruction], ['types', t.construction.viewSchematic]] as const;
+  const tabId = (value: ConstructionView) => `${progressIdBase}-view-${value}`, panelId = `${progressIdBase}-view-panel`;
+  const tabs = useRef<Partial<Record<ConstructionView, HTMLButtonElement | null>>>({});
+  const moveTab = (event: KeyboardEvent<HTMLDivElement>) => {
+    const index = views.findIndex(([value]) => value === view);
+    const steps: Partial<Record<string, number>> = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: views.length - 1 };
+    const next = steps[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    const [value] = views[(next + views.length) % views.length];
+    onView(value);
+    tabs.current[value]?.focus();
+  };
   const saved = { ranges: marks.built, error: marks.error }, mark = marks.mark;
   const item = (id: string) => catalog.items.find(i => i.id === id);
   const name = (id: string) => gameName('item', id, item(id)?.name ?? id);
@@ -58,7 +71,8 @@ export function Construction({ catalog, model, destinations, scope = defaultScop
     </details>;
   };
   return <div className="construction-panel">
-    <div className="construction-views segmented" role="group" aria-label={t.construction.viewLabel}>{([['instruction', t.construction.viewInstruction], ['types', t.construction.viewSchematic]] as const).map(([value, label]) => <button type="button" key={value} aria-pressed={view === value} onClick={() => onView(value)}>{label}</button>)}</div>
+    <div className="construction-views segmented" role="tablist" aria-label={t.construction.viewLabel} onKeyDown={moveTab}>{views.map(([value, label]) => <button type="button" role="tab" key={value} id={tabId(value)} ref={el => { tabs.current[value] = el; }} aria-selected={view === value} aria-controls={panelId} tabIndex={view === value ? 0 : -1} onClick={() => onView(value)}>{label}</button>)}</div>
+    <div role="tabpanel" id={panelId} aria-labelledby={tabId(view)}>
     {view !== 'instruction' && saved.error && <p role="alert">{saved.error}</p>}
     {view !== 'instruction' ? <Schematic key={view} catalog={catalog} model={model} destinations={destinations} mode={view} scope={scope} built={saved.ranges} mark={mark} residueItemIds={residueItemIds} nextId={nextId} focus={focus} onFocused={onFocused} /> : <>
     <section className="panel"><h3>{t.construction.instructionTitle}</h3><p>{t.construction.instructionIntro}</p><p className="hint">{t.construction.activeRatesHint}</p><p className="hint">{t.construction.marksHint}</p>{saved.error && <p role="alert">{saved.error}</p>}</section>
@@ -79,6 +93,7 @@ export function Construction({ catalog, model, destinations, scope = defaultScop
       })}</tbody></table></div>
       {model.materials.complete ? <p className="hint">{t.construction.allCounted}</p> : <p className="hint">{t.construction.incompleteList}</p>}{model.materials.unknown.map(b => <p key={b.buildingId}>{t.construction.unknownCost(renderMessage(b.name, t), b.count)}</p>)}<p className="hint">{t.construction.notIncluded}</p></section>
     </>}
+    </div>
   </div>;
 }
 

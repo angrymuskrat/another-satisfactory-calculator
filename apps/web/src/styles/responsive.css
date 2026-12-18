@@ -93,13 +93,13 @@
     width: 12px;
   }
   .kpi > strong {
-    font-size: 22px;
+    font-size: var(--text-xl);
   }
   .kpi-grid {
     gap: var(--space-2);
   }
   .empty-result h3 {
-    font-size: 15px;
+    font-size: var(--text-md);
   }
   .empty-steps {
     gap: var(--space-2);
@@ -191,7 +191,7 @@
     font-size: var(--text-sm);
   }
   .page-heading h1 {
-    font-size: 25px;
+    font-size: var(--text-2xl);
   }
   .technology-controls {
     gap: var(--space-4);
@@ -200,7 +200,7 @@
     font-size: var(--text-sm);
   }
   .kpi > strong {
-    font-size: 29px;
+    font-size: var(--text-3xl);
   }
   .kpi {
     padding: 18px;
@@ -293,7 +293,7 @@
     margin-bottom: 20px;
   }
   .page-heading h1 {
-    font-size: 25px;
+    font-size: var(--text-2xl);
     max-width: 360px;
     line-height: 1.2;
   }
@@ -371,13 +371,13 @@
     grid-template-columns: 1fr;
   }
   .section-heading h2 {
-    font-size: 17px;
+    font-size: var(--text-lg);
   }
   .empty-result {
     min-height: 430px;
   }
   .empty-result h3 {
-    font-size: 17px;
+    font-size: var(--text-lg);
   }
   .empty-steps {
     font-size: var(--text-sm);
@@ -389,7 +389,7 @@
     font-size: var(--text-sm);
   }
   .kpi > strong {
-    font-size: 25px;
+    font-size: var(--text-2xl);
   }
   .kpi-grid {
     gap: var(--space-2);
@@ -523,7 +523,7 @@
     font-size: var(--text-sm);
   }
   .kpi > strong {
-    font-size: 22px;
+    font-size: var(--text-xl);
   }
   .target-row {
     grid-template-columns: minmax(100px, 1fr) 80px 25px;

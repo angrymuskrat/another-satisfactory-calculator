@@ -22,7 +22,7 @@ test('стандартная фабрика с глубиной 4 даёт дв�
   const calculationMs = Date.now() - started;
   await maximum.getByRole('button', { name: 'Использовать вариант', exact: true }).click();
   await expect(page.locator('.results-heading .status-badge')).toHaveText('Допустимое приближение');
-  await page.getByRole('button', { name: 'Схема', exact: true }).click();
+  await page.getByRole('tab', { name: 'Схема', exact: true }).click();
   const graph = page.getByRole('region', { name: 'Схема строительства', exact: true });
   await expect(graph.locator('.schematic-node.junction').first()).toBeVisible();
   await expect(graph).not.toContainText('УСЛОВНЫЙ БЛОК');
@@ -40,7 +40,7 @@ test('стандартная фабрика с глубиной 4 даёт дв�
   await economy.getByRole('button', { name: 'Использовать вариант', exact: true }).click();
   await openSection(page, 'Готовая продукция');
   await expect(page.getByRole('button', { name: 'Скопировать: Выпуск: Усиленная железная пластина', exact: true })).toHaveText('9 шт/мин');
-  await page.getByRole('button', { name: 'Схема', exact: true }).click();
+  await page.getByRole('tab', { name: 'Схема', exact: true }).click();
   await expect(graph.locator('.schematic-node.junction').first()).toBeVisible();
   await expect(graph).not.toContainText('УСЛОВНЫЙ БЛОК');
   expect(errors).toEqual([]);
@@ -66,7 +66,7 @@ test('выключение учёта на стандартной фабрике
   await expect(maximum.getByRole('button', { name: 'Использовать вариант', exact: true })).toBeEnabled({ timeout: 30_000 });
   await maximum.getByRole('button', { name: 'Использовать вариант', exact: true }).click();
   await expect(page.locator('.results-heading .status-badge')).toHaveText('Допустимое приближение');
-  await page.getByRole('button', { name: 'Схема', exact: true }).click();
+  await page.getByRole('tab', { name: 'Схема', exact: true }).click();
   const graph = page.getByRole('region', { name: 'Схема строительства', exact: true });
   await expect(graph.locator('.schematic-node').first()).toBeVisible();
   expect(await graph.locator('.schematic-node[data-kind="building"]').evaluateAll(nodes => nodes.reduce((sum, n) => sum + Number(n.getAttribute('data-count')), 0))).toBe(15);

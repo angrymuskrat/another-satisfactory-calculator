@@ -62,7 +62,7 @@ h3 {
 }
 
 .brand {
-  font-size: 19px;
+  font-size: var(--text-lg);
   font-weight: 600;
   letter-spacing: 0.01em;
   line-height: 1.1;
@@ -75,7 +75,7 @@ h3 {
 }
 .brand-mark {
   font-family: var(--font-label);
-  font-size: 16px;
+  font-size: var(--text-lg);
   font-weight: 600;
   letter-spacing: 0.04em;
 }

@@ -3,7 +3,8 @@
   color: var(--text);
   background: var(--bg);
   font-synthesis: none;
-  font-size: 14px;
+  /* Проценты, а не px: размер шрифта из настроек браузера должен масштабировать весь интерфейс. */
+  font-size: 87.5%;
   color-scheme: dark;
   --font-text:"Golos Text", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-label:"Fira Sans Condensed", "Arial Narrow", sans-serif;
@@ -72,21 +73,16 @@
   --space-5:20px;
   --space-6:24px;
   --space-7:32px;
-  --text-xs:12px;
-  --text-sm:13px;
-  --text-md:14px;
-  --text-lg:17px;
-  --text-xl:22px;
-  --text-2xl:28px;
+  --text-xs:0.857rem;
+  --text-sm:0.929rem;
+  --text-md:1rem;
+  --text-lg:1.214rem;
+  --text-xl:1.571rem;
+  --text-2xl:1.786rem;
+  --text-3xl:2rem;
 }
 @media (min-width: 1600px) {
   :root {
-    font-size: 15px;
-    --text-xs:13px;
-    --text-sm:14px;
-    --text-md:15px;
-    --text-lg:19px;
-    --text-xl:24px;
-    --text-2xl:30px;
+    font-size: 93.75%;
   }
 }

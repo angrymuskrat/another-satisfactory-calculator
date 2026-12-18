@@ -34,7 +34,7 @@ test('уровни заголовков h1 → h2 → h3 без пропуско
 test('1920: поиск над фильтрами, все списки в одной строке и без обрезки выбранного значения', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await openRecipes(page);
-  const filters = page.locator('.catalog-toolbar > :not(.search-field)');
+  const filters = page.locator('.catalog-filters > *');
   const bottoms = () => filters.evaluateAll(nodes => nodes.map(node => Math.round(node.getBoundingClientRect().bottom)));
   expect(new Set(await bottoms()).size).toBe(1);
   await expect(page.getByText('Область поиска', { exact: true })).toBeVisible();
@@ -51,6 +51,40 @@ test('1920: поиск над фильтрами, все списки в одн�
   expect(clipped).toEqual([]);
   await page.setViewportSize({ width: 1280, height: 900 });
   await expect.poll(async () => new Set(await bottoms()).size).toBeGreaterThan(1);
+  await expect(page.getByRole('button', { name: /^Фильтры/ })).toBeHidden();
+});
+
+test('390: фильтры свёрнуты под кнопку, список рецептов начинается в первом экране', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openRecipes(page);
+  const toggle = page.getByRole('button', { name: 'Фильтры', exact: true });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByLabel('Сортировка рецептов', { exact: true })).toBeHidden();
+  expect((await page.locator('.recipe-group').first().boundingBox())!.y).toBeLessThan(844);
+  await toggle.focus();
+  await page.keyboard.press('Enter');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await page.getByLabel('Фильтр рецептов', { exact: true }).selectOption('alternate');
+  await expect(page.getByRole('button', { name: 'Фильтры · 1', exact: true })).toBeVisible();
+});
+
+test('390: панель сравнения появляется, когда выбран рецепт', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openRecipes(page);
+  const compare = page.getByRole('button', { name: /^Сравнить выбранные рецепты/ });
+  await expect(compare).toHaveCount(0);
+  const group = page.locator('.recipe-group').first();
+  for (const more of await group.getByText('Подробнее и сравнение', { exact: true }).all()) await more.click();
+  await group.getByRole('checkbox', { name: /^Выбрать для совместного сравнения/ }).and(page.locator(':enabled')).first().check();
+  await expect(compare).toHaveText('Сравнить выбранные рецепты (1)');
+});
+
+test('свёрнутые на телефоне фильтры видны после расширения окна', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openRecipes(page);
+  await expect(page.getByLabel('Сортировка рецептов', { exact: true })).toBeHidden();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(page.getByLabel('Сортировка рецептов', { exact: true })).toBeVisible();
 });
 
 test('разгон закрыт в мире → предупреждение видно без раскрытия справки', async ({ page }) => {

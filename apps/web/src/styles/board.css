@@ -1,5 +1,5 @@
 .result-board {
-  --board-number: 40px;
+  --board-number: 2.857rem;
   display: grid;
   gap: var(--space-3);
   grid-template-columns: minmax(0, 1fr);
@@ -18,7 +18,7 @@
 }
 @media (min-width: 1600px) {
   .result-board {
-    --board-number: 46px;
+    --board-number: 3.067rem;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 0.9fr);
   }
   .result-board > .board-stack:last-child {
@@ -118,7 +118,7 @@
 }
 .board-built-count strong {
   color: var(--text);
-  font-size: var(--text-2xl);
+  font-size: var(--text-3xl);
   line-height: 1;
 }
 .board-cells {
@@ -167,7 +167,7 @@
   min-width: 0;
 }
 .board-next-name {
-  font: 600 var(--text-2xl) / 1.15 var(--font-label);
+  font: 600 var(--text-3xl) / 1.15 var(--font-label);
   letter-spacing: 0.01em;
   text-wrap: balance;
 }
@@ -254,7 +254,7 @@
 }
 .board-energy-values strong {
   color: var(--text);
-  font-size: var(--text-2xl);
+  font-size: var(--text-3xl);
   line-height: 1;
 }
 .board-raw-row {

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowRight, Boxes, Factory, Info, Layers, TriangleAlert } from 'lucide-react';
 import type { Catalog, Plan, Result } from '../../../packages/domain/types';
 import { hasSolution } from '../../../packages/domain/types';
@@ -14,6 +14,7 @@ import { sourceLabel } from '../../../packages/domain/sourceLabel';
 import { CatalogStatus, Construction, CopyNumber, type ConstructionView } from './Construction';
 import { buildOrder, ResultBoard } from './ResultBoard';
 import { useConstructionMarks } from './useConstructionMarks';
+import { ConstructionViewContext } from './screenUrl';
 import { usedResources } from './resultResources';
 import { BatchResult } from './Batch';
 import { AlternatesRanking } from './AlternatesRanking';
@@ -32,7 +33,9 @@ function Section({ title, count, className = '', open, children, sectionRef }: {
 function ResultBody({ catalog, plan, result, model, scope, residueItemIds, children }: { catalog: Catalog; plan: Plan; result: Result; model: ConstructionModel; scope?: string; residueItemIds: readonly string[]; children: ReactNode }) {
   const text = useT().results;
   const marks = useConstructionMarks(model, scope);
-  const [view, setView] = useState<ConstructionView>('instruction');
+  const shared = useContext(ConstructionViewContext);
+  const [ownView, setOwnView] = useState<ConstructionView>('instruction');
+  const view = shared?.view ?? ownView, setView = shared?.onView ?? setOwnView;
   const [focus, setFocus] = useState<string | null>(null);
   const build = useRef<HTMLDetailsElement>(null);
   // A new object on every render would restart the schematic layout worker.

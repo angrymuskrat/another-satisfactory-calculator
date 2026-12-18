@@ -86,12 +86,32 @@ test('отказ буфера обмена даёт ошибку и точное
 
 test('переключатель вида содержит ровно «Инструкция» и «Схема»', async ({ page }) => {
   await seed(page); await build(page);
-  const views = page.getByRole('group', { name: 'Вид строительства', exact: true });
-  await expect(views.getByRole('button')).toHaveText(['Инструкция', 'Схема']);
-  await expect(views.getByRole('button', { name: 'Инструкция', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await views.getByRole('button', { name: 'Схема', exact: true }).click();
+  const views = page.getByRole('tablist', { name: 'Вид строительства', exact: true });
+  await expect(views.getByRole('tab')).toHaveText(['Инструкция', 'Схема']);
+  await expect(views.getByRole('tab', { name: 'Инструкция', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await views.getByRole('tab', { name: 'Схема', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Схема строительства', exact: true })).toBeVisible();
-  await expect(views.getByRole('button', { name: 'Схема', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await views.getByRole('button', { name: 'Инструкция', exact: true }).click();
+  await expect(views.getByRole('tab', { name: 'Схема', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await views.getByRole('tab', { name: 'Инструкция', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Инструкция для строительства', exact: true })).toBeVisible();
+});
+
+test('вкладки вида переключаются стрелками, Home и End, панель подписана активной вкладкой', async ({ page }) => {
+  await seed(page); await build(page);
+  const views = page.getByRole('tablist', { name: 'Вид строительства', exact: true });
+  const instruction = views.getByRole('tab', { name: 'Инструкция', exact: true }), schematic = views.getByRole('tab', { name: 'Схема', exact: true });
+  await expect(schematic).toHaveAttribute('tabindex', '-1');
+  await expect(page.getByRole('tabpanel', { name: 'Инструкция', exact: true })).toBeVisible();
+  await instruction.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(schematic).toHaveAttribute('aria-selected', 'true');
+  await expect(schematic).toBeFocused();
+  await expect(page.getByRole('tabpanel', { name: 'Схема', exact: true })).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(instruction).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('End');
+  await expect(schematic).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(instruction).toHaveAttribute('aria-selected', 'true');
+  await expect(instruction).toBeFocused();
 });

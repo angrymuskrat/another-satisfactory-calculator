@@ -104,8 +104,8 @@ describe('близкая раскладка', () => {
 
   it('считает размер близкой карточки по входам, выходам и отметкам', () => {
     const node = { inputs: [{}, {}], outputs: [{}], parts: [{}] } as unknown as SchematicNode;
-    expect(closeNodeSize(node)).toEqual({ width: 250, height: 64 + 18 * 3 + 30 });
-    expect(closeNodeSize({ ...node, parts: [] })).toEqual({ width: 250, height: 64 + 18 * 3 });
+    expect(closeNodeSize(node)).toEqual({ width: 250, height: 80 + 18 * 3 + 30 });
+    expect(closeNodeSize({ ...node, parts: [] })).toEqual({ width: 250, height: 80 + 18 * 3 });
   });
 
   it('ручная позиция одна на оба уровня', () => {
