@@ -1450,6 +1450,8 @@ export const en: Messages = {
     zoomIn: 'Zoom in',
     zoom100: 'Zoom 100 percent',
     fit: 'Fit',
+    detailGroup: 'Card detail',
+    detail: { full: 'Detailed', brief: 'Brief' },
     searchLabel: 'Find on the schematic',
     searchPlaceholder: 'Building, recipe or item',
     searchCount: (position: number, total: number) => `${position} of ${total}`,

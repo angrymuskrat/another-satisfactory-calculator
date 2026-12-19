@@ -173,27 +173,33 @@ test('«Показать на схеме» открывает схему и вы
   await expect(page.getByRole('region', { name: 'Подробности узла' })).toContainText('Буровая установка');
 });
 
-test('схема при отдалении упрощает карточки, ручная позиция сохраняется', async ({ page }) => {
+test('масштаб не меняет состав карточки на большой схеме, ручная позиция сохраняется', async ({ page }) => {
   test.setTimeout(150000);
   await page.setViewportSize({ width: 1920, height: 1080 });
   await openLargeOrder(page);
   await page.getByRole('tablist', { name: 'Вид строительства' }).getByRole('tab', { name: 'Схема', exact: true }).click();
   const first = page.locator('.schematic-node[data-kind="building"]').first();
   await expect(first).toBeVisible({ timeout: 60000 });
-  await page.getByRole('button', { name: 'Масштаб 100 процентов', exact: true }).click();
-  await expect(page.locator('.schematic-node.simple')).toHaveCount(0);
+  const zoom = page.getByRole('button', { name: 'Масштаб 100 процентов', exact: true });
+  await zoom.click();
+  const composition = () => page.locator('.schematic-canvas').evaluate(n => ({
+    cards: [...n.querySelectorAll<HTMLElement>('.schematic-node')].map(card => [card.style.width, card.style.height, card.querySelectorAll('svg, img').length, card.innerText]),
+    labels: [...n.querySelectorAll('.schematic-edges text')].map(label => label.textContent),
+  }));
   const handle = first.getByRole('button', { name: /^Переместить:/ });
   const saved = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([key]) => key.startsWith('satisfactory:schematic-layout:v2:'))));
   const untouched = await saved();
   await handle.focus(); await page.keyboard.press('ArrowRight');
   await expect.poll(saved).not.toBe(untouched);
   const before = await saved();
+  const full = await composition();
+  expect(full.labels.length).toBeGreaterThan(0);
   await page.getByRole('button', { name: 'Уместить', exact: true }).click();
-  await expect(first).toHaveClass(/simple/);
-  await expect(first.locator('.schematic-node-title b')).toBeVisible();
-  await expect(page.locator('.schematic-edges text')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Масштаб 100 процентов', exact: true }).click();
-  await expect(page.locator('.schematic-node.simple')).toHaveCount(0);
+  await expect.poll(async () => Number.parseInt(await zoom.innerText())).toBeLessThan(60);
+  expect(await composition()).toEqual(full);
+  await zoom.click();
+  await expect(zoom).toHaveText('100%');
+  expect(await composition()).toEqual(full);
   expect(await saved()).toBe(before);
 });
 

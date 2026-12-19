@@ -1447,6 +1447,8 @@ export const ru = {
     zoom100: 'Масштаб 100 процентов',
     zoomIn: 'Увеличить масштаб',
     fit: 'Уместить',
+    detailGroup: 'Уровень карточек',
+    detail: { full: 'Подробно', brief: 'Кратко' },
     searchLabel: 'Найти на схеме',
     searchPlaceholder: 'Здание, рецепт или предмет',
     searchCount: (position: number, total: number) => `${position} из ${total}`,

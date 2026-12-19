@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { closeNodeSize, placeFlowLabels, placeSchematicNodes, routeSchematicEdges, toCloseCoordinates, zoomAnchor, type Point, type SchematicLayout } from '../apps/web/src/schematicLayout';
+import { closeNodeSize, nearestNode, placeFlowLabels, placeSchematicNodes, routeSchematicEdges, toCloseCoordinates, zoomAnchor, type Point, type SchematicLayout } from '../apps/web/src/schematicLayout';
 import { layoutBoth, layoutWithElk, type MediumLayout } from '../apps/web/src/schematicElk';
 import { readPositions, schematicPositionsKey, writePositions } from '../apps/web/src/SchematicPosition';
 import type { SchematicNode } from '../packages/domain/schematic';
@@ -117,7 +117,17 @@ describe('близкая раскладка', () => {
     expect(toCloseCoordinates({ x: 70, y: 80 }, empty, empty)).toEqual({ x: 70, y: 80 });
   });
 
-  it('оставляет узел под курсором на месте при переходе через 100%', () => {
+  it('находит карточку под точкой и ближайшую к точке мимо карточек', () => {
+    const layout: SchematicLayout = { width: 900, height: 400, rects: {
+      wide: { x: 0, y: 100, width: 400, height: 50 }, small: { x: 500, y: 100, width: 50, height: 50 },
+    } };
+    expect(nearestNode(layout, { x: 390, y: 120 })).toBe('wide');
+    expect(nearestNode(layout, { x: 420, y: 200 })).toBe('wide');
+    expect(nearestNode(layout, { x: 480, y: 200 })).toBe('small');
+    expect(nearestNode({ width: 0, height: 0, rects: {} }, { x: 0, y: 0 })).toBe('');
+  });
+
+  it('оставляет узел на месте экрана при смене раскладки и масштаба', () => {
     const scrollBefore = { scrollLeft: 400, scrollTop: 300 };
     const s = zoomAnchor(medium, close, 'b', { x: 300, y: 200 }, 0.9, 1, scrollBefore);
     const screenBefore = medium.rects.b.x * 0.9 - scrollBefore.scrollLeft;

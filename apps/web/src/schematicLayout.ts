@@ -32,6 +32,16 @@ export function toCloseCoordinates(point: Point, medium: SchematicLayout, close:
   return { x: medium.width ? point.x * close.width / medium.width : point.x, y: medium.height ? point.y * close.height / medium.height : point.y };
 }
 
+/** Id of the card closest to the point, '' for an empty layout. */
+export function nearestNode(layout: SchematicLayout, { x, y }: Point): string {
+  let id = '', best = Infinity;
+  for (const [key, r] of Object.entries(layout.rects)) {
+    const distance = Math.hypot(Math.max(r.x - x, 0, x - r.x - r.width), Math.max(r.y - y, 0, y - r.y - r.height));
+    if (distance < best) { best = distance; id = key; }
+  }
+  return id;
+}
+
 /** Scroll that keeps `nodeId` at the same screen position across a zoom (and
  * layout) change; without the node the content point under the pointer stays.
  * Scroll is clamped at 0, so a node near the canvas origin may still move. */

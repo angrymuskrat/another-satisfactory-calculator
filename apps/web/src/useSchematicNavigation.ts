@@ -2,21 +2,22 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEve
 
 const MIN_ZOOM = .1, MAX_ZOOM = 1.5;
 type Scroll = { scrollLeft: number; scrollTop: number };
-/** Overrides the scroll after a zoom, e.g. when the zoom switches the layout. */
-export type ZoomScroll = (change: { from: number; to: number; pointer: { x: number; y: number }; scroll: Scroll }) => Scroll | null;
 
 /** Mouse navigation only; touch scrolling and keyboard navigation stay native.
  * `minZoom` is raised to 0.1 at least. */
-export function useSchematicNavigation(viewport: RefObject<HTMLDivElement | null>, rescroll?: ZoomScroll, minZoom = MIN_ZOOM) {
-  const [zoom, setZoom] = useState(.9), [dragging, setDragging] = useState(false);
+export function useSchematicNavigation(viewport: RefObject<HTMLDivElement | null>, minZoom = MIN_ZOOM) {
+  const [view, setView] = useState<{ zoom: number; scroll: Scroll | null }>({ zoom: .9, scroll: null }), [dragging, setDragging] = useState(false);
+  const { zoom } = view;
   const requestedZoom = useRef(zoom), renderedZoom = useRef(zoom);
-  const anchor = useRef<{ x: number; y: number; contentX: number; contentY: number; from: number; scroll: Scroll } | null>(null);
-  const override = useRef(rescroll);
-  override.current = rescroll;
   const minimum = useRef(minZoom);
   minimum.current = Math.max(MIN_ZOOM, minZoom);
   const drag = useRef<{ pointerId: number; x: number; y: number; left: number; top: number; moved: boolean } | null>(null);
   const suppressClick = useRef(false);
+  /** Applies the zoom and the scroll in the commit that draws them, e.g. together with another layout. */
+  const show = useCallback((next: number, scroll: Scroll) => {
+    requestedZoom.current = next;
+    setView({ zoom: next, scroll });
+  }, []);
   const zoomTo = useCallback((value: number, clientX?: number, clientY?: number) => {
     const element = viewport.current;
     const next = Math.max(minimum.current, Math.min(MAX_ZOOM, value));
@@ -24,19 +25,15 @@ export function useSchematicNavigation(viewport: RefObject<HTMLDivElement | null
     const rect = element.getBoundingClientRect();
     const x = clientX === undefined ? element.clientWidth / 2 : clientX - rect.left - element.clientLeft;
     const y = clientY === undefined ? element.clientHeight / 2 : clientY - rect.top - element.clientTop;
-    anchor.current = { x, y, contentX: (element.scrollLeft + x) / renderedZoom.current, contentY: (element.scrollTop + y) / renderedZoom.current,
-      from: renderedZoom.current, scroll: { scrollLeft: element.scrollLeft, scrollTop: element.scrollTop } };
-    requestedZoom.current = next;
-    setZoom(next);
-  }, [viewport]);
+    const ratio = next / renderedZoom.current;
+    show(next, { scrollLeft: (element.scrollLeft + x) * ratio - x, scrollTop: (element.scrollTop + y) * ratio - y });
+  }, [viewport, show]);
   useLayoutEffect(() => {
-    renderedZoom.current = zoom;
-    const element = viewport.current, point = anchor.current;
-    if (element && point) {
-      const scroll = override.current?.({ from: point.from, to: zoom, pointer: { x: point.x, y: point.y }, scroll: point.scroll });
-      element.scrollLeft = scroll ? scroll.scrollLeft : point.contentX * zoom - point.x;
-      element.scrollTop = scroll ? scroll.scrollTop : point.contentY * zoom - point.y;
-      anchor.current = null;
+    renderedZoom.current = view.zoom;
+    const element = viewport.current;
+    if (element && view.scroll) {
+      element.scrollLeft = view.scroll.scrollLeft;
+      element.scrollTop = view.scroll.scrollTop;
       // Finish an in-flight drag before switching to a wheel gesture.
       const gesture = drag.current;
       if (gesture) {
@@ -46,7 +43,7 @@ export function useSchematicNavigation(viewport: RefObject<HTMLDivElement | null
       }
       setDragging(false);
     }
-  }, [zoom, viewport]);
+  }, [view, viewport]);
   useEffect(() => {
     const element = viewport.current;
     if (!element) return;
@@ -72,7 +69,7 @@ export function useSchematicNavigation(viewport: RefObject<HTMLDivElement | null
     drag.current = null; setDragging(false);
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
   };
-  return { zoom, zoomTo, dragging, bindings: {
+  return { zoom, zoomTo, show, dragging, bindings: {
     onPointerDown: (event: PointerEvent<HTMLDivElement>) => {
       if (event.pointerType !== 'mouse' || ![0, 1].includes(event.button)) return;
       const element = event.currentTarget, rect = element.getBoundingClientRect();
