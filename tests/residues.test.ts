@@ -190,6 +190,23 @@ describe('побочные продукты, которым нужен отво�
     expect(shipped('heavy-oil-residue', 10, 'Соседняя фабрика', true)).toEqual(['polymer-resin', 'heavy-oil-residue']);
   });
 
+  it('в заказе и партии отгрузка закрывает остаток только целиком, при максимуме — с любым положительным лимитом', () => {
+    const shipped = (plan: Plan, limit: number) => {
+      plan.exports = [{ itemId: 'polymer-resin', limit, name: 'Соседняя фабрика' }];
+      return diagnoseResidues(catalog, plan, highs);
+    };
+    const resin = [{ itemId: 'polymer-resin', rate: expect.closeTo(150, 6) }];
+    const target = order([['fuel', 200]], [['crude-oil', 300]], ['fuel']);
+    expect(solve(catalog, { ...target, exports: [{ itemId: 'polymer-resin', limit: 100, name: 'Соседняя фабрика' }] }, highs).products).toEqual([]);
+    expect(shipped(target, 100)).toEqual(resin);
+    expect(shipped(target, 150)).toEqual([]);
+    const batch = { ...fuel(), batch: { minutes: 10, items: [{ itemId: 'fuel', required: 2000, stock: 0 }] } };
+    expect(shipped(batch, 100)).toEqual(resin);
+    expect(shipped(batch, 150)).toEqual([]);
+    expect(solve(catalog, { ...fuel(), exports: [{ itemId: 'polymer-resin', limit: 100, name: 'Соседняя фабрика' }] }, highs).products[0].rate).toBeGreaterThan(0);
+    expect(shipped(fuel(), 100)).toEqual([]);
+  });
+
   it('с собственной электростанцией не даёт неполного списка без отходов генератора', () => {
     const plan = fuel(null);
     plan.settings.selfSupply = 'uranium';

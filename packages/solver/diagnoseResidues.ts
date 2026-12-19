@@ -45,10 +45,17 @@ export function diagnoseResidues(catalog: Catalog, input: Plan, highs: Awaited<R
     const cycles = run(power);
     if (!cycles) return [];
     const sink = plan.settings.allowSink && sinkAvailable(catalog, plan);
-    const hasOutlet = (item: Item) => sink && sinkAccepts(item) || !!plan.exports?.some(e => e.itemId === item.id && shipmentLimit(plan, item, e) > 0);
-    return catalog.items.filter(item => !targets.has(item.id) && !hasOutlet(item))
-      .map(item => ({ itemId: item.id, rate: dot(balances.get(item.id)!, cycles) }))
-      .filter(f => f.rate > MIN_RESIDUE)
+    const hasOutlet = (item: Item, rate: number) => {
+      if (sink && sinkAccepts(item)) return true;
+      const shipment = plan.exports?.find(e => e.itemId === item.id);
+      const limit = shipment ? shipmentLimit(plan, item, shipment) : 0;
+      // A short shipment only lowers a maximum, but makes a fixed order infeasible.
+      return limit > 0 && (plan.mode === 'maximize' || limit >= rate - MIN_RESIDUE);
+    };
+    return catalog.items.filter(item => !targets.has(item.id))
+      .map(item => ({ item, rate: dot(balances.get(item.id)!, cycles) }))
+      .filter(({ item, rate }) => rate > MIN_RESIDUE && !hasOutlet(item, rate))
+      .map(({ item, rate }) => ({ itemId: item.id, rate }))
       .sort((a, b) => Math.abs(a.rate - b.rate) > MIN_RESIDUE ? b.rate - a.rate : a.itemId < b.itemId ? -1 : 1);
   } catch {
     // The calculation's own validation error takes precedence over optional suggestions.
