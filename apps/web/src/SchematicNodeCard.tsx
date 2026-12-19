@@ -34,10 +34,13 @@ export function BuildMark({ node, progress, built, mark, items, onGoTo, adjustab
   const missing = progress.missing[0];
   const missingItem = missing && items.get(missing.itemId ?? '');
   const label = renderMessage(node.label, t);
+  const ready = !missing && done < total && progress.ready > 0;
+  // A 250 px card fits the status only next to a short label: the word or the count, not both.
+  const tight = !adjustable && (!!missing || ready);
   return <div className="schematic-progress">
     <label><input type="checkbox" aria-label={t.schematicNodeCard.checkLabel(verb, label)} checked={done === total}
       ref={el => { if (el) el.indeterminate = done > 0 && done < total; }} onChange={e => set(e.target.checked ? total : 0)} />
-      {verb}{!counted && t.schematicNodeCard.progress(done, total)}</label>
+      {(!tight || total === 1) && verb}{!counted && (adjustable || total > 1) && t.schematicNodeCard.progress(done, total)}</label>
     {counted && <span className="schematic-count">
       <button type="button" className="icon-button" aria-label={t.schematicNodeCard.removeOne(label)} disabled={done <= 0} onClick={() => set(done - 1)}><Minus size={14} /></button>
       <input type="number" min={0} max={total} step={1} aria-label={t.schematicNodeCard.builtCount(label)} value={done}
@@ -46,7 +49,7 @@ export function BuildMark({ node, progress, built, mark, items, onGoTo, adjustab
       {t.schematicNodeCard.ofTotal(total)}</span>}
     {missing
       ? <button className="text-button" type="button" title={`${missingItem ? gameName('item', missingItem.id, missingItem.name) : t.schematicNodeCard.connection} · ${renderMessage(missing.label, t)}`} onClick={() => onGoTo(missing)}>{t.schematicNodeCard.waitsSupply}</button>
-      : done < total && progress.ready > 0 && <small>{progress.together ? t.schematicNodeCard.buildTogether : t.schematicNodeCard.canBuild}</small>}
+      : ready && <small>{progress.together ? t.schematicNodeCard.buildTogether : t.schematicNodeCard.canBuild}</small>}
   </div>;
 }
 
@@ -66,16 +69,16 @@ export function SchematicNodeCard({ node, level, rect, items, progress, built, m
     : junction ? `${number(node.inputs[0]?.rate ?? 0)} ${unit(item(node.itemId))}` : t.schematicNodeCard.kinds[node.kind];
   const differentClocks = new Set(node.configurations.map(g => g.clock)).size > 1;
   const flow = (direction: 'inputs' | 'outputs') => node[direction].map(f => <li key={direction + f.itemId} className={direction}>
-    <ItemIcon item={item(f.itemId)} size={14} /><span>{gameName('item', f.itemId, item(f.itemId)?.name ?? f.itemId)} · </span><strong>{number(f.rate)} {unit(item(f.itemId))}</strong></li>);
+    <ItemIcon item={item(f.itemId)} size={14} /><span>{gameName('item', f.itemId, item(f.itemId)?.name ?? f.itemId)}</span><strong>{number(f.rate)} {unit(item(f.itemId))}</strong></li>);
   const source = node.kind === 'source';
   return <article data-node-id={node.id} data-kind={node.kind} data-building-id={node.buildingId} data-count={node.count} data-progress={readiness}
     style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
     className={`schematic-node ${level} ${readiness ?? ''} ${junction ? 'junction' : ''} ${item(node.itemId)?.fluid ? 'fluid' : ''} ${selected ? 'selected' : muted ? 'muted-node' : ''} ${next ? 'next' : ''}`}>
-    {next && <span className="schematic-next-tag">{t.schematicNodeCard.next}</span>}
     <button type="button" ref={buttonRef} className="schematic-node-button" aria-pressed={selected} aria-controls={detailId} onClick={onSelect} title={`${label}${node.count > 0 && !junction ? ` ×${node.count}` : ''} · ${subtitle}`}>
       <span className="schematic-node-title">{junction ? <GitFork size={16} /> : node.count ? <Factory size={16} /> : <ItemIcon item={item(node.itemId)} size={18} />}
         {node.count > 0 && !junction && <b>×{node.count}</b>}<strong>{label}</strong></span>
       <span className="schematic-recipe">{subtitle}</span>
+      {next && <span className="schematic-next-tag">{t.schematicNodeCard.next}</span>}
     </button>
     {children}
     {level === 'close' && <>

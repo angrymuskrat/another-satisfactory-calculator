@@ -17,6 +17,10 @@ async function calculate(page: Page, mode: 'target' | 'maximize' = 'target', con
 }
 
 const chooseDetail = (graph: Locator, name: 'Подробно' | 'Кратко') => graph.getByRole('group', { name: 'Уровень карточек', exact: true }).getByRole('button', { name, exact: true }).click();
+async function switchToEnglish(page: Page) {
+  await page.locator('.language-trigger').click();
+  await page.locator('.language-menu button[lang="en"]').click();
+}
 const zoomLabel = (graph: Locator) => graph.getByRole('button', { name: 'Масштаб 100 процентов', exact: true });
 async function setZoom(graph: Locator, percent: number) {
   await zoomLabel(graph).click();
@@ -120,7 +124,7 @@ test('стройка связывает поставку, группу здан�
   await group.uncheck();
   await page.getByRole('tab', { name: 'Схема', exact: true }).click();
   await chooseDetail(graph, 'Подробно');
-  await expect(graph.locator('[data-building-id="smelter"]')).toContainText('Построено 0 из 4');
+  await expect(graph.locator('[data-building-id="smelter"] .schematic-progress')).toHaveText(/^\s*0 из 4/);
 });
 
 test('состав карточки выбирает переключатель, а не масштаб; флажок подробной карточки меняет счётчик инструкции', async ({ page }) => {
@@ -144,7 +148,7 @@ test('состав карточки выбирает переключатель,
   await expect(graph.getByRole('button', { name: 'Кратко', exact: true })).toHaveAttribute('aria-pressed', 'false');
   await setZoom(graph, 90);
   await expect(smelter).toContainText('⚡');
-  await expect(smelter).toContainText('Построено 0 из 4');
+  await expect(smelter.locator('.schematic-progress')).toHaveText(/^\s*0 из 4/);
   await smelter.getByRole('checkbox', { name: /^Построено/ }).check();
   await expect(smelter).toContainText('Построено 4 из 4');
   await page.getByRole('tab', { name: 'Инструкция', exact: true }).click();
@@ -171,7 +175,7 @@ test('боковая панель на «Кратко» отмечает пер�
   await details.getByRole('button', { name: /^Убрать одно здание/ }).click();
   await expect(count).toHaveValue('3');
   await chooseDetail(graph, 'Подробно');
-  await expect(smelter).toContainText('Построено 3 из 4');
+  await expect(smelter.locator('.schematic-progress')).toHaveText(/^\s*3 из 4/);
   await page.getByRole('tab', { name: 'Инструкция', exact: true }).click();
   await expect(page.getByText('Построено: Плавильная линия 1 · 3 из 4')).toBeVisible();
   await expect(page.getByRole('checkbox', { name: /^Построено: Плавильная линия/ })).toHaveJSProperty('indeterminate', true);
@@ -276,7 +280,7 @@ test('мобильная схема прокручивается внутри п
   await graph.scrollIntoViewIfNeeded();
   for (const name of ['Подробно', 'Кратко'] as const) {
     await chooseDetail(graph, name);
-    expect(await graph.locator('.schematic-controls').evaluate(controls => [...controls.querySelectorAll('button, input, summary')]
+    expect(await graph.evaluate(panel => [...panel.querySelectorAll('.schematic-heading, .schematic-controls')].flatMap(bar => [...bar.querySelectorAll('button, input, summary')])
       .filter(n => { const r = n.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth || n.scrollWidth > n.clientWidth + 1 && n.tagName === 'BUTTON'; })
       .map(n => n.textContent))).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -487,6 +491,124 @@ test('без выбора при смене уровня на месте ост�
   if (free.x) expect(Math.abs(after.x - before.x)).toBeLessThan(2);
   if (free.y) expect(Math.abs(after.y - before.y)).toBeLessThan(2);
   await expect(graph.locator('.schematic-node.selected')).toHaveCount(0);
+});
+
+test('выбранный узел за пределами экрана не уводит полотно: на месте остаётся узел у центра', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 760 });
+  await calculate(page, 'target', wideFactory());
+  await page.getByRole('tab', { name: 'Схема', exact: true }).click();
+  const graph = page.getByRole('region', { name: 'Схема строительства', exact: true });
+  const viewport = graph.locator('.schematic-viewport');
+  await chooseDetail(graph, 'Подробно');
+  await setZoom(graph, 150);
+  const top = await viewport.evaluate(n => [...n.querySelectorAll<HTMLElement>('[data-node-id]')]
+    .sort((a, b) => Number.parseFloat(a.style.top) - Number.parseFloat(b.style.top))[0].dataset.nodeId!);
+  await graph.locator(`[data-node-id=${JSON.stringify(top)}] .schematic-node-button`).click();
+  await viewport.evaluate(n => n.scrollTo((n.scrollWidth - n.clientWidth) / 2, (n.scrollHeight - n.clientHeight) * .8));
+  const { id, selectedVisible } = await viewport.evaluate(n => {
+    const frame = n.getBoundingClientRect(), x = frame.left + n.clientWidth / 2, y = frame.top + n.clientHeight / 2;
+    const distance = (r: DOMRect) => Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
+    const nearest = [...n.querySelectorAll<HTMLElement>('[data-node-id]')].sort((a, b) => distance(a.getBoundingClientRect()) - distance(b.getBoundingClientRect()))[0];
+    const chosen = n.querySelector('.schematic-node.selected')!.getBoundingClientRect();
+    return { id: nearest.dataset.nodeId!, selectedVisible: chosen.right > frame.left && chosen.left < frame.right && chosen.bottom > frame.top && chosen.top < frame.bottom };
+  });
+  expect(selectedVisible).toBe(false);
+  const node = graph.locator(`[data-node-id=${JSON.stringify(id)}]`);
+  const before = (await node.boundingBox())!;
+  await chooseDetail(graph, 'Кратко');
+  await expect(graph.locator('.schematic-canvas')).toHaveAttribute('data-level', 'medium');
+  const after = (await node.boundingBox())!;
+  const free = await viewport.evaluate(n => ({ x: n.scrollLeft > 0 && n.scrollLeft < n.scrollWidth - n.clientWidth, y: n.scrollTop > 0 && n.scrollTop < n.scrollHeight - n.clientHeight }));
+  expect(free.x || free.y).toBe(true);
+  if (free.x) expect(Math.abs(after.x - before.x)).toBeLessThan(2);
+  if (free.y) expect(Math.abs(after.y - before.y)).toBeLessThan(2);
+});
+
+test('метка «Дальше» видна на обоих уровнях и не закрывает текст и ручку', async ({ page }) => {
+  await calculate(page, 'target', smelters([12], [360]));
+  await page.getByRole('tab', { name: 'Схема', exact: true }).click();
+  const graph = page.getByRole('region', { name: 'Схема строительства', exact: true });
+  for (const name of ['Кратко', 'Подробно'] as const) {
+    await chooseDetail(graph, name);
+    const tag = graph.locator('.schematic-next-tag');
+    await expect(tag).toHaveCount(1);
+    await tag.scrollIntoViewIfNeeded();
+    expect(await tag.evaluate(element => {
+      const box = element.getBoundingClientRect(), card = element.closest('.schematic-node')!;
+      const text = document.createTreeWalker(card, NodeFilter.SHOW_TEXT), rects: [string, DOMRect][] = [];
+      while (text.nextNode()) {
+        if (element.contains(text.currentNode)) continue;
+        const range = document.createRange(), parent = text.currentNode.parentElement!.getBoundingClientRect();
+        range.selectNodeContents(text.currentNode);
+        const r = range.getBoundingClientRect();
+        rects.push([text.currentNode.textContent!, new DOMRect(r.x, r.y, Math.min(r.right, parent.right) - r.x, r.height)]);
+      }
+      rects.push(['ручка', card.querySelector('.schematic-move')!.getBoundingClientRect()]);
+      return {
+        onTop: element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)),
+        covered: rects.filter(([, r]) => r.left < box.right && box.left < r.right && r.top < box.bottom && box.top < r.bottom).map(([label]) => label),
+      };
+    }), name).toEqual({ onTop: true, covered: [] });
+    await tag.click();
+    await expect(graph.locator('.schematic-node.next')).toHaveClass(/selected/);
+    await graph.getByRole('button', { name: 'Снять выделение', exact: true }).click();
+  }
+});
+
+for (const width of [1440, 1600]) test(`на ${width} px управление схемой занимает одну строку на обоих языках`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await calculate(page, 'target', wideFactory());
+  await page.getByRole('tab', { name: 'Схема', exact: true }).click();
+  const oneRow = (root: Locator) => root.locator('.schematic-controls').evaluate(bar => {
+    const rects = [...bar.children].map(child => child.getBoundingClientRect());
+    return Math.max(...rects.map(r => r.top)) < Math.min(...rects.map(r => r.bottom)) && rects.every(r => r.right <= bar.getBoundingClientRect().right);
+  });
+  for (const [search, full, name] of [['Найти на схеме', 'На весь экран', 'Схема строительства'], ['Find on the schematic', 'Full screen', 'Construction schematic']]) {
+    const graph = page.getByRole('region', { name, exact: true }), dialog = page.getByRole('dialog', { name, exact: true });
+    await graph.getByRole('searchbox', { name: search, exact: true }).fill('a');
+    await expect(graph.locator('.schematic-search-count')).toBeVisible();
+    expect(await oneRow(graph), name).toBe(true);
+    await graph.getByRole('button', { name: full, exact: true }).click();
+    await expect(dialog.locator('.schematic-node').first()).toBeVisible();
+    expect(await oneRow(dialog), name).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(graph.getByRole('button', { name: full, exact: true })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(graph.locator('.schematic-help summary')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(graph.getByRole('button', { name: /^(Уменьшить масштаб|Zoom out)$/ })).toBeFocused();
+    if (full === 'На весь экран') await switchToEnglish(page);
+  }
+});
+
+test('состояние постройки на подробной карточке читается целиком у поставки и группы из 12 зданий', async ({ page }) => {
+  await calculate(page, 'target', smelters([12], [360]));
+  await page.getByRole('tab', { name: 'Схема', exact: true }).click();
+  const graph = page.getByRole('region', { name: /^(Схема строительства|Construction schematic)$/ });
+  const source = graph.locator('.schematic-node[data-kind="source"]'), smelter = graph.locator('.schematic-node[data-building-id="smelter"]');
+  await chooseDetail(graph, 'Подробно');
+  const cut = () => graph.locator('.schematic-node .schematic-progress').evaluateAll(all => all.flatMap(footer => {
+    const inner = footer.getBoundingClientRect();
+    const parts = [...footer.children].map(part => { const range = document.createRange(); range.selectNodeContents(part); return { text: part.textContent, box: range.getBoundingClientRect(), part }; });
+    return parts.filter(({ box, part }, i) => box.left < inner.left || box.right > inner.right || part.scrollWidth > part.clientWidth + 1
+      || box.height > 24 * inner.height / footer.clientHeight || parts.some((other, j) => j > i && other.box.left < box.right)).map(({ text }) => text);
+  }));
+  await expect(source.locator('.schematic-progress')).toHaveText(/^Поставка готова\s*→ Можно строить$/);
+  await expect(smelter.locator('.schematic-progress')).toHaveText(/^\s*0 из 12\s*Ждёт поставку$/);
+  expect(await cut()).toEqual([]);
+  await source.getByRole('checkbox').check();
+  await expect(smelter.locator('.schematic-progress')).toHaveText(/^\s*0 из 12\s*→ Можно строить$/);
+  await expect(source.locator('.schematic-progress')).toHaveText('Поставка готова');
+  expect(await cut()).toEqual([]);
+  await expect(smelter.locator('.schematic-flows')).not.toContainText('·');
+  await switchToEnglish(page);
+  await expect(smelter.locator('.schematic-progress')).toHaveText(/^\s*0 of 12\s*→ Ready to build$/);
+  expect(await cut()).toEqual([]);
+  await source.getByRole('checkbox').uncheck();
+  expect(await cut()).toEqual([]);
+  await smelter.getByRole('checkbox').check();
+  await expect(smelter.locator('.schematic-progress')).toContainText('Built 12 of 12');
+  expect(await cut()).toEqual([]);
 });
 
 test('масштаб ниже предела нового уровня поднимается до предела', async ({ page }) => {
@@ -819,7 +941,7 @@ test('строка выбранной связи повторяет подпис
 });
 
 
-test('при 90% названия узлов и состояние постройки читаются целиком, ручка перемещения не меньше 24 px', async ({ page }) => {
+test('при 90% названия узлов читаются целиком, ручка перемещения не меньше 24 px', async ({ page }) => {
   await calculate(page);
   await page.getByRole('tab', { name: 'Схема', exact: true }).click();
   const graph = page.getByRole('region', { name: 'Схема строительства' });
@@ -830,15 +952,6 @@ test('при 90% названия узлов и состояние постро�
       titles.filter(title => title.scrollHeight > title.clientHeight + 1).map(title => title.textContent));
     expect(clipped, name).toEqual([]);
   }
-  const statuses = graph.locator('.schematic-node .schematic-progress > :last-child');
-  await expect(statuses.filter({ hasText: 'Можно строить' }).first()).toBeVisible();
-  await expect(statuses.filter({ hasText: 'Ждёт поставку' }).first()).toBeVisible();
-  expect(await statuses.evaluateAll(all => all.filter(status => {
-    const text = document.createRange(), card = status.closest('.schematic-node')!.getBoundingClientRect();
-    text.selectNodeContents(status);
-    const box = text.getBoundingClientRect();
-    return box.right > card.right || box.bottom > card.bottom || status.scrollWidth > status.clientWidth + 1;
-  }).map(status => status.textContent))).toEqual([]);
   const handles = await graph.getByRole('button', { name: /^Переместить/ }).all();
   expect(handles.length).toBeGreaterThan(0);
   for (const handle of handles) {

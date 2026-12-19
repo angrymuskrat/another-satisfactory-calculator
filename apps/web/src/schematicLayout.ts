@@ -32,8 +32,13 @@ export function toCloseCoordinates(point: Point, medium: SchematicLayout, close:
   return { x: medium.width ? point.x * close.width / medium.width : point.x, y: medium.height ? point.y * close.height / medium.height : point.y };
 }
 
-/** Id of the card closest to the point, '' for an empty layout. */
-export function nearestNode(layout: SchematicLayout, { x, y }: Point): string {
+/** Card that keeps its place on screen when the layout changes: the selected one while any part
+ * of it is in `view`, otherwise the one closest to the centre of `view`; '' for an empty layout. */
+export function anchorNode(layout: SchematicLayout, view: Rect, selected: string | null): string {
+  const chosen = selected === null ? undefined : layout.rects[selected];
+  if (selected !== null && chosen && chosen.x < view.x + view.width && view.x < chosen.x + chosen.width
+    && chosen.y < view.y + view.height && view.y < chosen.y + chosen.height) return selected;
+  const x = view.x + view.width / 2, y = view.y + view.height / 2;
   let id = '', best = Infinity;
   for (const [key, r] of Object.entries(layout.rects)) {
     const distance = Math.hypot(Math.max(r.x - x, 0, x - r.x - r.width), Math.max(r.y - y, 0, y - r.y - r.height));

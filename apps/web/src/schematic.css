@@ -19,8 +19,19 @@
   display: flex;
   justify-content: space-between;
   align-items: start;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 0 14px;
   padding: 0 22px;
+}
+.schematic-heading > div:first-child {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.schematic-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px auto;
 }
 .schematic-heading h3 {
   font-size: var(--text-lg);
@@ -61,7 +72,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  flex: 1 1 220px;
+  flex: 1 1 180px;
   max-width: 340px;
   color: var(--muted);
 }
@@ -75,9 +86,8 @@
 }
 .schematic-help {
   position: relative;
-  margin-left: auto;
 }
-.schematic-controls .schematic-help > summary {
+.schematic-actions .schematic-help > summary {
   list-style: none;
   display: grid;
   place-items: center;
@@ -99,7 +109,7 @@
   right: 0;
   top: 38px;
   z-index: 6;
-  width: min(380px, calc(100vw - 32px));
+  width: min(380px, calc(100vw - 64px));
   padding: 12px 14px;
   background: var(--surface-raised);
   border: 1px solid var(--border-hover);
@@ -537,7 +547,6 @@
 .schematic-progress small {
   color: var(--success-text);
 }
-/* The footer of a 250 px card has no room to wrap. */
 .schematic-node .schematic-progress {
   gap: 4px;
   padding: 0 6px;
@@ -547,10 +556,6 @@
 }
 .schematic-node .schematic-progress input[type="checkbox"] {
   margin: 0;
-}
-.schematic-node .schematic-progress small {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .schematic-node.ready {
   border-color: var(--accent);
@@ -651,9 +656,6 @@
   .schematic-notes-row {
     margin-inline: 14px;
   }
-  .schematic-help {
-    margin-left: 0;
-  }
   .schematic-stage {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -688,15 +690,29 @@
 .schematic-node.next {
   border: 2px solid var(--accent);
 }
+/* Above the button's transparent click area and the footer. */
 .schematic-next-tag {
   position: absolute;
   right: 0;
   bottom: 0;
-  z-index: 1;
+  z-index: 3;
   padding: 1px 6px;
   background: var(--accent);
   color: var(--on-accent);
   font: 600 10px / 14px var(--font-label);
   letter-spacing: 0.1em;
   text-transform: uppercase;
+}
+/* The footer takes the corner of a detailed card, so the tag shares the recipe line. */
+.schematic-node.close.next .schematic-node-button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  column-gap: 6px;
+}
+.schematic-node.close.next .schematic-node-title {
+  grid-column: 1 / -1;
+}
+.schematic-node.close .schematic-next-tag {
+  position: relative;
 }
