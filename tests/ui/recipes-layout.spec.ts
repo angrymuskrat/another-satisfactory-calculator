@@ -10,6 +10,8 @@ async function openRecipes(page: Page) {
   await page.getByRole('button', { name: 'Рецепты', exact: true }).click();
   await expect(page.locator('.recipe-group').first()).toBeVisible();
 }
+const stateGroup = (page: Page) => page.getByRole('group', { name: 'Состояние рецептов', exact: true });
+const foundStatus = (page: Page) => page.getByRole('status').filter({ hasText: 'Найдено' });
 const headingLevels = (page: Page) => page.locator('main').evaluate(main => [...main.querySelectorAll('h1, h2, h3, h4, h5, h6')]
   .filter(node => (node as HTMLElement).offsetParent !== null || node.closest('summary'))
   .map(node => Number(node.tagName[1])));
@@ -34,7 +36,7 @@ test('уровни заголовков h1 → h2 → h3 без пропуско
 test('1920: поиск над фильтрами, все списки в одной строке и без обрезки выбранного значения', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await openRecipes(page);
-  const filters = page.locator('.catalog-filters > *');
+  const filters = page.locator('.catalog-filters > .catalog-filter');
   const bottoms = () => filters.evaluateAll(nodes => nodes.map(node => Math.round(node.getBoundingClientRect().bottom)));
   expect(new Set(await bottoms()).size).toBe(1);
   await expect(page.getByText('Область поиска', { exact: true })).toBeVisible();
@@ -64,8 +66,25 @@ test('390: фильтры свёрнуты под кнопку, список р�
   await toggle.focus();
   await page.keyboard.press('Enter');
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  await page.getByLabel('Фильтр рецептов', { exact: true }).selectOption('alternate');
+  await page.getByRole('checkbox', { name: 'Только альтернативные', exact: true }).check();
   await expect(page.getByRole('button', { name: 'Фильтры · 1', exact: true })).toBeVisible();
+  await stateGroup(page).getByRole('button', { name: 'Включённые', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Фильтры · 2', exact: true })).toBeVisible();
+});
+
+test('390: переключатель состояния переносится на строки без прокрутки и обрезки, кнопки не ниже 24 px', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openRecipes(page);
+  await page.getByRole('button', { name: 'Фильтры', exact: true }).click();
+  const group = stateGroup(page);
+  await expect(group.getByRole('button')).toHaveCount(5);
+  const boxes = await group.getByRole('button').evaluateAll(nodes => nodes.map(node => {
+    const rect = node.getBoundingClientRect();
+    return { left: rect.left, right: rect.right, top: Math.round(rect.top), height: rect.height, clipped: node.scrollWidth > node.clientWidth };
+  }));
+  expect(new Set(boxes.map(b => b.top)).size).toBeGreaterThan(1);
+  for (const box of boxes) { expect(box.left).toBeGreaterThanOrEqual(0); expect(box.right).toBeLessThanOrEqual(390); expect(box.height).toBeGreaterThanOrEqual(24); expect(box.clipped).toBe(false); }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
 
 test('390: панель сравнения появляется, когда выбран рецепт', async ({ page }) => {
@@ -123,10 +142,10 @@ test('после сброса фильтра раскрыты те же груп
   const openStates = () => groups.evaluateAll(nodes => nodes.map(node => (node as HTMLDetailsElement).open));
   const before = await openStates();
   const cards = await page.locator('.recipe-card').count();
-  const filter = page.getByLabel('Фильтр рецептов', { exact: true });
-  await filter.selectOption('enabled');
+  const state = stateGroup(page);
+  await state.getByRole('button', { name: 'Включённые', exact: true }).click();
   await expect(groups.nth(1)).toHaveAttribute('open', '');
-  await filter.selectOption('all');
+  await state.getByRole('button', { name: 'Все', exact: true }).click();
   await expect.poll(openStates).toEqual(before);
   await expect(page.locator('.recipe-card')).toHaveCount(cards);
 });
@@ -168,4 +187,64 @@ test('массовое выключение показывает число и �
   await page.getByRole('button', { name: 'Отменить', exact: true }).click();
   await expect.poll(async () => [...(await draft(page)).settings.enabledRecipeIds].sort()).toEqual([...before].sort());
   await expect(page.getByRole('button', { name: 'Отменить', exact: true })).toHaveCount(0);
+});
+
+test('состояние — пять кнопок с aria-pressed; у «Доступных» видно пояснение про здание', async ({ page }) => {
+  await openRecipes(page);
+  const group = stateGroup(page);
+  await expect(group.getByRole('button')).toHaveText(['Все', 'Доступные', 'Включённые', 'Выключенные', 'Закрытые']);
+  await expect(group.getByRole('button', { name: 'Все', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  const hint = page.getByText('Рецепт открыт и включён, его здание открыто и включено', { exact: false });
+  await expect(hint).toBeHidden();
+  await group.getByRole('button', { name: 'Доступные', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect(group.getByRole('button', { name: 'Доступные', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(group.getByRole('button', { name: 'Все', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await expect(hint).toBeVisible();
+  await expect(group).toHaveAccessibleDescription(/его здание открыто и включено/);
+});
+
+test('«Закрытые» и «Только альтернативные» без мира: пустой список называет условия, сброс возвращает все рецепты и фокус на поиск', async ({ page }) => {
+  await openRecipes(page);
+  const before = await foundStatus(page).textContent();
+  await stateGroup(page).getByRole('button', { name: 'Закрытые', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Только альтернативные', exact: true }).check();
+  const empty = page.locator('.empty-panel');
+  await expect(empty).toBeVisible();
+  await expect(empty).toContainText('состояние «Закрытые»');
+  await expect(empty).toContainText('только альтернативные');
+  await expect(empty).toContainText('Без выбранного мира закрытых рецептов нет');
+  await expect(page.locator('.recipe-card')).toHaveCount(0);
+  await empty.getByRole('button', { name: 'Сбросить фильтры', exact: true }).click();
+  await expect(empty).toHaveCount(0);
+  await expect(foundStatus(page)).toHaveText(before!);
+  await expect(page.getByLabel('Поиск рецептов', { exact: true })).toBeFocused();
+  await expect(stateGroup(page).getByRole('button', { name: 'Все', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('checkbox', { name: 'Только альтернативные', exact: true })).not.toBeChecked();
+});
+
+test('сброс фильтров чистит поиск, категорию и источник, но не сортировку и не единицы', async ({ page }) => {
+  await openRecipes(page);
+  await page.getByLabel('Поиск рецептов', { exact: true }).fill('такого-предмета-нет');
+  await page.getByLabel('Категория рецептов', { exact: true }).selectOption({ index: 1 });
+  await page.getByLabel('Сортировка рецептов', { exact: true }).selectOption('name');
+  await page.getByLabel('Единицы карточек рецептов', { exact: true }).selectOption('minute');
+  const empty = page.locator('.empty-panel');
+  await expect(empty).toContainText('поиск «такого-предмета-нет»');
+  await expect(empty).toContainText('категория');
+  await empty.getByRole('button', { name: 'Сбросить фильтры', exact: true }).click();
+  await expect(page.getByLabel('Поиск рецептов', { exact: true })).toHaveValue('');
+  await expect(page.getByLabel('Категория рецептов', { exact: true })).toHaveValue('');
+  await expect(page.getByLabel('Сортировка рецептов', { exact: true })).toHaveValue('name');
+  await expect(page.getByLabel('Единицы карточек рецептов', { exact: true })).toHaveValue('minute');
+});
+
+test('«Выключенные» и «Только альтернативные»: число на кнопке включения равно числу найденных', async ({ page }) => {
+  await openRecipes(page);
+  await stateGroup(page).getByRole('button', { name: 'Выключенные', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Только альтернативные', exact: true }).check();
+  const found = Number(/Найдено (\d+)/.exec((await foundStatus(page).textContent())!)![1]);
+  expect(found).toBeGreaterThan(0);
+  await expect(page.getByRole('button', { name: `Включить найденные открытые: ${found}`, exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Выключить найденные: 0', exact: true })).toBeDisabled();
 });

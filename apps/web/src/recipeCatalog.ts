@@ -34,6 +34,17 @@ export function recipeAvailability(catalog: Catalog, plan: Plan, recipe: Recipe,
   if (!buildingEnabled) reasons.push(t.recipeCatalog.buildingDisabled(buildingName));
   return { opened, buildingOpened, enabled, buildingEnabled, usable: opened && buildingOpened && enabled && buildingEnabled, reasons };
 }
+export const RECIPE_STATES = ['all', 'available', 'enabled', 'disabled', 'closed'] as const;
+export type RecipeState = typeof RECIPE_STATES[number];
+export function matchesState(availability: ReturnType<typeof recipeAvailability>, state: RecipeState): boolean {
+  switch (state) {
+    case 'all': return true;
+    case 'available': return availability.usable;
+    case 'enabled': return availability.enabled;
+    case 'disabled': return !availability.enabled;
+    case 'closed': return !availability.opened;
+  }
+}
 /** Preserve imported category/product order, then place alternatives next to the base output. */
 export function groupRecipes(recipes: Recipe[]) {
   const categories = new Map<string, { category: string; products: { itemId: string; recipes: Recipe[] }[] }>();

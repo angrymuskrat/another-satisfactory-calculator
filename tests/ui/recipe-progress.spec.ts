@@ -43,12 +43,12 @@ test('совместимые фильтры дисков и MAM, сортиро�
   const first = await page.locator('.recipe-card').first().getByRole('heading').textContent();
   expect(first).toBeTruthy();
   await page.getByLabel('Источник открытия рецептов').selectOption('hard-drive');
-  await page.getByLabel('Фильтр рецептов', { exact: true }).selectOption('disabled');
+  await page.getByRole('group', { name: 'Состояние рецептов', exact: true }).getByRole('button', { name: 'Выключенные', exact: true }).click();
   await expect(page.locator('.recipe-card').first()).toBeVisible();
   const names = await page.locator('.recipe-card h3').allTextContents();
   expect(names).not.toContain('Турботопливо');
   await page.getByLabel('Источник открытия рецептов').selectOption('mam');
-  await page.getByLabel('Фильтр рецептов', { exact: true }).selectOption('all');
+  await page.getByRole('group', { name: 'Состояние рецептов', exact: true }).getByRole('button', { name: 'Все', exact: true }).click();
   await page.getByLabel('Направление MAM').selectOption('BPD_ResearchTree_Quartz_C');
   await expect(page.locator('.recipe-card').filter({ has: page.getByRole('heading', { name: 'Кремнезём', exact: true }) })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });

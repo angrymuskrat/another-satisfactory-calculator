@@ -315,6 +315,20 @@ td .copy-value {
   min-height: 39px;
   margin: 0;
 }
+.catalog-state > .segmented {
+  margin: 0;
+}
+.catalog-filters > .catalog-state-help {
+  flex: 1 1 100%;
+  grid-column: 1 / -1;
+  max-width: none;
+  margin: 0;
+}
+@media (max-width: 720px) {
+  .catalog-filters > .catalog-state {
+    grid-column: 1 / -1;
+  }
+}
 .recipe-group-title {
   display: inline;
   margin: 0;
@@ -340,4 +354,11 @@ td .copy-value {
   .catalog-filters > .setup-check {
     flex: 0 0 auto;
   }
+}
+
+.empty-panel > h2 {
+  margin-bottom: var(--space-2);
+}
+.empty-panel > .secondary-button {
+  margin-top: var(--space-4);
 }
