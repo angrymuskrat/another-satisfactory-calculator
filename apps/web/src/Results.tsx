@@ -69,19 +69,30 @@ export function ModelNotes({ notes }: { notes: string[] }) {
   const text = useT().results;
   return <details className="panel model-notes"><summary>{text.aboutModel}</summary><ul>{notes.map(note => <li key={note}>{note}</li>)}</ul></details>;
 }
-export function Results({ catalog, plan, result, stale, running, error, onEnableRecipe, constructionScope }: { constructionScope?: string; catalog: Catalog; plan: Plan; result: Result | null; stale: boolean; running: boolean; error: string | null; onEnableRecipe?: (recipeId: string) => void }) {
+const SHOWN_CHANGES = 3;
+/** Без role="status": о пересчёте объявляет постоянно смонтированная область в `Results`. */
+function StaleNotice({ solved, changes, onRecalculate }: { solved: boolean; changes: readonly string[]; onRecalculate?: () => void }) {
+  const text = useT().results;
+  return <div className="alert warning stale-notice">
+    <p><strong>{text.staleTitle(solved)}</strong>{' '}{!!changes.length && <>{text.staleChanges(changes.slice(0, SHOWN_CHANGES).join(', '), Math.max(0, changes.length - SHOWN_CHANGES))}{' '}</>}{text.staleNumbers(solved)}</p>
+    {onRecalculate && <button type="button" className="primary-button" onClick={onRecalculate}>{text.recalculate}</button>}
+  </div>;
+}
+const noResidues: string[] = [];
+/** `plan` — план, по которому получен `result`; при `stale` текущий план от него уже отличается на `changes`. */
+export function Results({ catalog, plan, result, stale, changes = [], running, error, onEnableRecipe, onRecalculate, constructionScope }: { constructionScope?: string; catalog: Catalog; plan: Plan; result: Result | null; stale: boolean; changes?: readonly string[]; onRecalculate?: () => void; running: boolean; error: string | null; onEnableRecipe?: (recipeId: string) => void }) {
   const t = useT();
   const text = t.results;
   const item = (id: string) => catalog.items.find(i => i.id === id);
   const itemName = (id: string) => gameName('item', id, item(id)?.name ?? id);
   const resourceNotes = [text.noteStationary, text.noteMegawatts, text.noteImport];
   const calculated = useMemo(() => {
-    if (!hasSolution(result) || stale) return { model: null };
+    if (!hasSolution(result)) return { model: null };
     try { return { model: buildConstruction(catalog, plan, result) }; }
     catch (e) { return { model: null, error: e }; }
-  }, [catalog, plan, result, stale]);
+  }, [catalog, plan, result]);
   const model = calculated.model;
-  const residueItemIds = useMemo(() => model ? residueCandidates(catalog, plan, result) : [], [catalog, plan, result, model]);
+  const residueItemIds = useMemo(() => model && !stale ? residueCandidates(catalog, plan, result) : noResidues, [catalog, plan, result, model, stale]);
   const residueLink = (id: string) => residueItemIds.includes(id) && <a href={residueHref(id)}>{text.pickProcessing}</a>;
   const mapLimits = useMemo(() => mapResourceLimits(catalog), [catalog]);
   const empty = !plan.batch?.items.every(i => i.stock >= i.required) && hasSolution(result) && !result.products.some(p => p.rate > 0);
@@ -101,12 +112,12 @@ export function Results({ catalog, plan, result, stale, running, error, onEnable
   return <div className="results-column">
     <p className="sr-only" role="status">{running || error ? '' : result ? stale ? text.settingsChanged : empty ? text.zeroOutput : statusText(result, t).title : text.notCalculated}</p>
     {result && <div className="results-heading"><span className={'status-badge ' + (stale ? 'stale' : result.status)}><span />{stale ? text.recalcNeeded : empty ? text.zeroOutput : statusText(result, t).title}</span></div>}
+    {result && stale && <StaleNotice solved={hasSolution(result) && !empty} changes={changes} onRecalculate={onRecalculate} />}
     {error && <div role="alert" className="alert error"><TriangleAlert size={18} />{error}</div>}
     {!result ? running ? null : <div className="empty-result"><div className="factory-illustration"><span className="orbit one" /><span className="orbit two" /><Factory size={72} strokeWidth={1.2} /><span className="factory-dot" /></div><h3>{text.emptyTitle}</h3><p>{text.emptyBody()}</p><div className="empty-steps"><span><Boxes size={16} />{text.stepResources}</span><ArrowRight size={14} /><span><Factory size={16} />{text.stepProduction}</span><ArrowRight size={14} /><span><Layers size={16} />{text.stepProducts}</span></div></div>
-      : <div className={stale ? 'result-content stale-content' : 'result-content'}>
-        {!stale && !!result.warnings.length && <div className="alert warning"><Info size={18} /><div>{result.warnings.map(w => renderMessage(w, t)).map(w => <p key={w}>{w}</p>)}</div></div>}
-        {stale ? <section className="panel"><h3>{text.staleTitle}</h3><p>{text.staleBody}</p></section>
-          : !hasSolution(result) ? <div className="panel result-problem"><TriangleAlert size={32} /><h3>{statusText(result, t).title}</h3><p>{renderMessage(result.message, t)}</p>{result.status === 'infeasible' && <p className="hint">{text.infeasibleHint}</p>}{result.status === 'unbounded' && <p className="hint">{text.unboundedHint}</p>}</div>
+      : <div className="result-content">
+        {!!result.warnings.length && <div className="alert warning"><Info size={18} /><div>{result.warnings.map(w => renderMessage(w, t)).map(w => <p key={w}>{w}</p>)}</div></div>}
+        {!hasSolution(result) ? <div className="panel result-problem"><TriangleAlert size={32} /><h3>{statusText(result, t).title}</h3><p>{renderMessage(result.message, t)}</p>{result.status === 'infeasible' && <p className="hint">{text.infeasibleHint}</p>}{result.status === 'unbounded' && <p className="hint">{text.unboundedHint}</p>}</div>
             : empty ? <section className="panel result-problem"><Factory size={32} /><h3>{result.status === 'approximate' ? text.emptyApproxTitle : text.emptyNoPathTitle}</h3><p>{result.status === 'approximate' ? text.emptyApproxBody : text.emptyNoPathBody}</p><p>{text.emptyCheck}</p></section>
               : 'error' in calculated ? <section className="panel" role="alert"><h3>{text.recheckFailed}</h3><p>{errorText(calculated.error, t, text.checkFailed)}</p></section>
 : model && <ResultBody key={JSON.stringify([constructionScope, model.fingerprint])} catalog={catalog} plan={plan} result={result} model={model} scope={constructionScope} residueItemIds={residueItemIds}>
@@ -128,12 +139,12 @@ export function Results({ catalog, plan, result, stale, running, error, onEnable
                     {model.externalSources.map(source => <p key={source.sourceId}>{text.externalSource(source.power === null, renderMessage(source.name, t), format(source.rate, 6), unit(item(source.itemId)), source.power === null ? null : format(source.power))}</p>)}
                     <PowerCoverage catalog={catalog} average={model.averagePower} peak={model.peakPower} reserve={reserve} />
                   </Section>
-                  <AlternatesRanking catalog={catalog} plan={plan} result={result} onEnable={onEnableRecipe} />
+                  <AlternatesRanking catalog={catalog} plan={plan} result={result} stale={stale} onEnable={onEnableRecipe} />
                 </ResultBody>}
-        {!stale && result.status === 'infeasible' && result.feasibleAlternative && <section className="panel feasible-alternative" aria-labelledby="alternative-title"><div className="section-heading"><div><h3 id="alternative-title">{text.reachableOutput}</h3></div><span className="status-badge stale">{text.orderShare(format(result.feasibleAlternative.fraction * 100, 8))}</span></div><p className="hint">{text.alternativeHint}</p>{result.feasibleAlternative.products.map(product => <div className="output-row" key={product.itemId}><ItemIcon item={item(product.itemId)} size={36} /><div><strong>{itemName(product.itemId)}</strong></div><strong className="output-rate">{format(product.rate, 6)}<small>{unit(item(product.itemId))}</small></strong></div>)}<div className="simple-row"><span>{text.alternativePower}</span><strong>{text.mw(format(result.feasibleAlternative.power))}</strong></div>{!!result.feasibleAlternative.bottlenecks.length && <div className="alternative-bottlenecks"><h4>{text.bottlenecks}</h4><ul>{result.feasibleAlternative.bottlenecks.map((bottleneck, index) => <li key={index}>{renderMessage(bottleneck, t)}</li>)}</ul></div>}</section>}
-        {!stale && hasSolution(result) && <ModelNotes notes={[...resourceNotes, ...(result.modelNotes ?? []).map(note => renderMessage(note, t))]} />}
+        {result.status === 'infeasible' && result.feasibleAlternative && <section className="panel feasible-alternative" aria-labelledby="alternative-title"><div className="section-heading"><div><h3 id="alternative-title">{text.reachableOutput}</h3></div><span className="status-badge stale">{text.orderShare(format(result.feasibleAlternative.fraction * 100, 8))}</span></div><p className="hint">{text.alternativeHint}</p>{result.feasibleAlternative.products.map(product => <div className="output-row" key={product.itemId}><ItemIcon item={item(product.itemId)} size={36} /><div><strong>{itemName(product.itemId)}</strong></div><strong className="output-rate">{format(product.rate, 6)}<small>{unit(item(product.itemId))}</small></strong></div>)}<div className="simple-row"><span>{text.alternativePower}</span><strong>{text.mw(format(result.feasibleAlternative.power))}</strong></div>{!!result.feasibleAlternative.bottlenecks.length && <div className="alternative-bottlenecks"><h4>{text.bottlenecks}</h4><ul>{result.feasibleAlternative.bottlenecks.map((bottleneck, index) => <li key={index}>{renderMessage(bottleneck, t)}</li>)}</ul></div>}</section>}
+        {hasSolution(result) && <ModelNotes notes={[...resourceNotes, ...(result.modelNotes ?? []).map(note => renderMessage(note, t))]} />}
         <details className="diagnostics"><summary>{text.diagnostics(stale)}</summary><p>{text.solverStatus(statusText(result, t).title)}</p><p>{renderMessage(result.message, t)}</p><p>{text.maxBalanceError(result.maxBalanceError.toExponential(3))}</p>{result.diagnostics.map((d, i) => <p key={i}>{renderMessage(d, t)}</p>)}</details>
       </div>}
-    {!stale && hasSolution(result) && <><BatchResult catalog={catalog} plan={plan} result={result} />{!!(plan.somersloopBudget || result.somersloops) && <section className="panel"><p>{text.somersloops(result.somersloops ?? 0, plan.somersloopBudget ?? 0)}</p></section>}</>}<CatalogStatus catalog={catalog} />
+    {hasSolution(result) && <><BatchResult catalog={catalog} plan={plan} result={result} />{!!(plan.somersloopBudget || result.somersloops) && <section className="panel"><p>{text.somersloops(result.somersloops ?? 0, plan.somersloopBudget ?? 0)}</p></section>}</>}<CatalogStatus catalog={catalog} />
   </div>;
 }

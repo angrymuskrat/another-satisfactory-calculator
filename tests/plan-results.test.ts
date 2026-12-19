@@ -6,7 +6,7 @@ import { solveVariants } from '../packages/solver/variants';
 import { attachSupplyDiagnosis } from '../packages/solver/diagnoseSupply';
 import { attachResidueDiagnosis } from '../packages/solver/diagnoseResidues';
 import { createDefaultPlan } from '../packages/domain/defaults';
-import type { Catalog, Plan, ProductionVariants } from '../packages/domain/types';
+import { hasSolution, type Catalog, type Plan, type ProductionVariants } from '../packages/domain/types';
 import gameCatalog from '../packages/game-data/catalog.json';
 import { PlanResults } from '../apps/web/src/PlanResults';
 import { readCachedReport, writeCachedReport } from '../apps/web/src/reportCache';
@@ -31,14 +31,14 @@ function calculate(plan: Plan): ProductionVariants {
   return report;
 }
 
-function render(plan: Plan, report = calculate(plan)) {
-  const selected = report.variants[0];
+function render(plan: Plan, report = calculate(plan), edited?: Plan) {
+  const first = report.variants[0], selected = hasSolution(first.result) ? first : null;
   const solver = {
-    report, pending: [], selected, baseline: null, choosing: false, stale: false, running: false, answered: true, accepted: false,
-    error: null, startedAt: 0, result: selected.result,
+    report, pending: [], selected, baseline: null, choosing: !selected, stale: !!edited, solvedPlan: plan, running: false, answered: true, accepted: false,
+    error: null, startedAt: 0, result: first.result,
     calculate: () => undefined, choose: () => null, preview: () => undefined, showChoices: () => undefined,
   } as unknown as ReturnType<typeof useSolver>;
-  return { html: renderToStaticMarkup(createElement(PlanResults, { catalog, plan, setPlan: () => undefined, solver, constructionScope: 'test' })), output: selected.result.products[0].rate };
+  return { html: renderToStaticMarkup(createElement(PlanResults, { catalog, plan: edited ?? plan, setPlan: () => undefined, solver, constructionScope: 'test' })), output: first.result.products[0]?.rate };
 }
 
 describe('экран результата при остатке без назначения', () => {
@@ -92,5 +92,88 @@ describe('экран результата при остатке без назн�
       expect(html).toContain('<option value="crude-oil"');
       expect(html).not.toContain('Остаётся без назначения');
     }
+  }, 60000);
+});
+
+describe('план изменён после расчёта', () => {
+  const ironPlates = () => {
+    const plan = createDefaultPlan(catalog);
+    plan.mode = 'target';
+    plan.targets = [{ itemId: 'iron-plate', rate: 20, weight: 1, scale: 1 }];
+    plan.sources = [{ id: 'ore', itemId: 'iron-ore', kind: 'flow', limit: 240, count: 1, purity: 1, minerId: 'miner-mk2', clock: 100 }];
+    return plan;
+  };
+  const edit = (plan: Plan, change: (plan: Plan) => void) => { const next = structuredClone(plan); change(next); return next; };
+  const textOf = (html: string) => html.replace(/<[^>]+>/g, '').replaceAll('&nbsp;', ' ');
+  const button = (html: string, name: string) => html.match(new RegExp('<button[^>]*>(?:<svg.*?</svg>)?' + name))?.[0];
+
+  it('прежний отчёт остаётся на месте под плашкой, предел источника — из рассчитанного плана', () => {
+    const plan = ironPlates(), report = calculate(plan);
+    const { html } = render(plan, report, edit(plan, p => { p.sources[0].limit = 300; }));
+    expect(textOf(html)).toContain('План рассчитан для прежних настроек. Изменено: источник «Железная руда» 240 → 300. Числа ниже — до правки.');
+    expect(button(html, 'Пересчитать')).toBeDefined();
+    expect(html.indexOf('План рассчитан для прежних настроек')).toBeLessThan(html.indexOf('Табло результата'));
+    for (const title of ['Построить', 'Загрузка источников', 'Этапы производства']) expect(html).toContain(title);
+    expect(html).toContain('/ 240');
+    expect(html).not.toContain('/ 300');
+    expect(html).toContain('class="status-badge stale"');
+    expect(html).not.toContain('class="status-badge optimal"');
+    expect(html).not.toContain('class="status-badge approximate"');
+  }, 60000);
+
+  it('без правки плашки нет', () => {
+    const { html } = render(ironPlates());
+    expect(html).not.toContain('прежних настроек');
+    expect(button(html, 'Пересчитать')).toBeUndefined();
+  }, 60000);
+
+  it('больше трёх изменений сокращаются, а ненайденные не выдумываются', () => {
+    const plan = ironPlates(), report = calculate(plan);
+    const many = render(plan, report, edit(plan, p => { p.sources[0].limit = 300; p.targets[0].rate = 30; p.settings.beltId = 'belt5'; p.settings.clock = 150; p.name = 'Другой'; }));
+    expect(textOf(many.html)).toContain('240 → 300, цель «Железная пластина» 20 → 30, Конвейерная лента ур. 3 → Конвейерная лента ур. 5 и ещё 2. Числа ниже — до правки.');
+    const none = render(plan, report, edit(plan, p => { p.settings.enabledRecipeIds.reverse(); }));
+    expect(textOf(none.html)).toContain('План рассчитан для прежних настроек. Числа ниже — до правки.');
+    expect(none.html).not.toContain('Изменено:');
+  }, 60000);
+
+  it('принять вариант и проверить альтернативы по старому расчёту нельзя', () => {
+    const plan = ironPlates(), report = calculate(plan);
+    const fresh = render(plan, report).html, stale = render(plan, report, edit(plan, p => { p.sources[0].limit = 300; })).html;
+    for (const name of ['Принять вариант', 'Проверить альтернативы']) {
+      expect(button(fresh, name)).not.toContain('disabled');
+      expect(button(stale, name)).toContain('disabled');
+    }
+    expect(fresh).not.toContain('После пересчёта здесь');
+    expect(stale).toContain('После пересчёта здесь можно проверить альтернативы');
+  }, 60000);
+
+  it('помощь с побочными продуктами и ссылки на неё скрыты', () => {
+    const plan = fuelFromOil(false);
+    plan.exports = [{ itemId: 'polymer-resin', limit: 1000, name: 'Склад' }];
+    const report = calculate(plan);
+    const fresh = render(plan, report).html, stale = render(plan, report, edit(plan, p => { p.sources[0].limit = 100; })).html;
+    expect(fresh).toContain('href="#residue-polymer-resin"');
+    expect(fresh).toContain('id="residue-polymer-resin"');
+    expect(stale).toContain('Отгрузки');
+    expect(stale).not.toContain('residue-polymer-resin');
+  }, 60000);
+
+  it('невыполнимый расчёт остаётся невыполнимым, а не «рассчитанным планом»', () => {
+    const plan = ironPlates();
+    plan.sources[0].limit = 1;
+    const report = calculate(plan);
+    expect(report.variants[0].result.status).toBe('infeasible');
+    const { html } = render(plan, report, edit(plan, p => { p.sources[0].limit = 300; }));
+    expect(textOf(html)).toContain('Расчёт выполнен для прежних настроек. Изменено: источник «Железная руда» 1 → 300. Результат ниже — до правки.');
+    expect(html).toContain('Заказ невыполним');
+    expect([...html.matchAll(/role="status"[^>]*>([^<]*)/g)].filter(m => m[1].includes('Требуется пересчёт'))).toHaveLength(1);
+    expect(html).not.toContain('План рассчитан');
+  }, 60000);
+
+  it('правка, включившая обзор Парето, не превращает прежний отчёт в обзор', () => {
+    const plan = ironPlates(), report = calculate(plan);
+    const { html } = render(plan, report, edit(plan, p => { p.settings.pareto = true; }));
+    expect(html).not.toContain('Приближённый обзор Парето');
+    expect(html).toContain('Табло результата');
   }, 60000);
 });

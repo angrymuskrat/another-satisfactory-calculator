@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { randomId } from './randomId';
 import type { Catalog, Plan } from '../../../packages/domain/types';
 import { hasSolution } from '../../../packages/domain/types';
@@ -24,7 +24,7 @@ function readablePlan(plan: Plan, catalog: Catalog): boolean {
   try { parseCatalogPlan(plan, catalog); return true; } catch { return false; }
 }
 
-export function useSolver(catalog: Catalog, plan: Plan, kind: 'variants' | 'order' = 'variants', cache?: { scope: string | null }) {
+export function useSolver(catalog: Catalog, plan: Plan, kind: 'variants' | 'order' = 'variants', cache?: { scope: string | null; session: string }) {
   const t = useT();
   const [report, setReport] = useState<ProductionVariants | null>(null);
   const [pending, setPending] = useState<ProductionVariant['id'][]>([]);
@@ -36,6 +36,7 @@ export function useSolver(catalog: Catalog, plan: Plan, kind: 'variants' | 'orde
   const [answered, setAnswered] = useState(false);
   const [error, setError] = useState<LazyText | null>(null);
   const [solvedInput, setSolvedInput] = useState('');
+  const [solvedSession, setSolvedSession] = useState('');
   const [restored, setRestored] = useState(false);
   const [restoredAt, setRestoredAt] = useState<string | null>(null);
   const [cacheIssue, setCacheIssue] = useState<'too-large' | 'failed' | 'corrupt' | null>(null);
@@ -47,7 +48,7 @@ export function useSolver(catalog: Catalog, plan: Plan, kind: 'variants' | 'orde
   const requestInput = useRef('');
   // Снимок, принятый до конца расчёта: остальные варианты того же запроса дорешиваются.
   const acceptedInput = useRef<string | null>(null);
-  const scope = cache?.scope ?? null;
+  const scope = cache?.scope ?? null, session = cache?.session ?? '';
   const currentScope = useRef(scope);
   currentScope.current = scope;
   const calculationId = useRef('');
@@ -88,7 +89,7 @@ export function useSolver(catalog: Catalog, plan: Plan, kind: 'variants' | 'orde
       cacheable.current = { scope, planJson: fingerprint, planHash: cached.planHash, savedAt: cached.savedAt, report: cached.report };
       reportScope.current = scope;
       acceptedChoice.current = null;
-      setReport(cached.report); setPending([]); setError(null); setSolvedInput(fingerprint);
+      setReport(cached.report); setPending([]); setError(null); setSolvedInput(fingerprint); setSolvedSession(session);
       setSelected(accepted && structuredClone(accepted)); setChoosing(!accepted); setBaseline(null);
       setRestored(true); setRestoredAt(cached.savedAt);
     });
@@ -116,7 +117,7 @@ export function useSolver(catalog: Catalog, plan: Plan, kind: 'variants' | 'orde
   const calculate = useCallback((continueSearch = false) => {
     const previous = continueSearch && fingerprint === solvedInput ? report ?? undefined : undefined;
     if (selected) setBaseline(structuredClone(selected));
-    stop(); setRunning(true); setStartedAt(Date.now()); setAnswered(false); setError(null);
+    stop(); setRunning(true); setSolvedSession(session); setStartedAt(Date.now()); setAnswered(false); setError(null);
     if (!previous) { setReport(null); setPending([]); }
     setSelected(null); setChoosing(true);
     setRestored(false); setRestoredAt(null); setCacheIssue(null);
@@ -150,9 +151,13 @@ export function useSolver(catalog: Catalog, plan: Plan, kind: 'variants' | 'orde
       timer.current = setTimeout(() => { setError(lazyText(m => m.useSolver.timedOut)); setRunning(false); stop(); }, searchDuration(plan, previous) + 5000);
       instance.postMessage({ kind, catalog, plan: solverPlan(plan, catalog), previous, requestId });
     } catch (error) { setError(lazyText(m => errorText(error, m, m.useSolver.startFailed))); setRunning(false); stop(); }
-  }, [catalog, plan, kind, fingerprint, stop, report, selected, solvedInput]);
+  }, [catalog, plan, kind, fingerprint, stop, report, selected, solvedInput, session]);
   const cancel = useCallback(() => { stop(); setRunning(false); setError(lazyText(m => m.useSolver.cancelled)); }, [stop]);
-  const stale = report !== null && fingerprint !== solvedInput;
+  const outdated = report !== null && fingerprint !== solvedInput;
+  // Отчёт личной фабрики переживает работу с отдельным заказом, но на экране заказа это чужой план, а не его прежняя версия.
+  const foreign = outdated && session !== solvedSession;
+  const stale = outdated && !foreign;
+  const solvedPlan = useMemo(() => stale ? JSON.parse(solvedInput) as Plan : null, [stale, solvedInput]);
   const choose = (id: ProductionVariant['id']): Plan | null => {
     if (currentInput.current !== solvedInput) return null;
     const variant = report?.variants.find(v => v.id === id) ?? report?.workingPlans?.find(v => v.id === id);
@@ -173,7 +178,9 @@ export function useSolver(catalog: Catalog, plan: Plan, kind: 'variants' | 'orde
   };
   const accepted = selected !== null && canonicalJson(plan) === canonicalJson(selected.plan);
   const failure = !running && !report?.workingPlans?.length && report?.variants.every(v => !hasSolution(v.result)) ? report.variants[0] : null;
-  return { report, pending, selected, baseline, choosing, result: selected?.result ?? failure?.result ?? null,
-    running, startedAt: running ? startedAt : null, answered, error: error?.render(t) ?? null, stale, accepted, restored, restoredAt, cacheIssue, dropRestored,
+  const shown = foreign ? { report: null, pending: [], selected: null, baseline: null, choosing: true, result: null, restoredAt: null, cacheIssue: null }
+    : { report, pending, selected, baseline, choosing, result: selected?.result ?? failure?.result ?? null, restoredAt, cacheIssue };
+  return { ...shown, solvedPlan,
+    running, startedAt: running ? startedAt : null, answered, error: error?.render(t) ?? null, stale, accepted, restored, dropRestored,
     calculate, cancel, choose, preview, showChoices: () => setChoosing(true) };
 }

@@ -173,7 +173,7 @@ test('отчёт отменённого расчёта не сохраняетс
   expect(await raw(page)).toBeNull();
 });
 
-test('перезагрузка → правка плана → «Требуется пересчёт», табло нет, пометки «восстановлен» нет', async ({ page }) => {
+test('перезагрузка → правка плана → «Требуется пересчёт», табло прежнего плана, пометки «восстановлен» нет', async ({ page }) => {
   await seed(page);
   await calculateAndStore(page);
   await page.reload();
@@ -182,7 +182,8 @@ test('перезагрузка → правка плана → «Требует�
   await editPlan(page);
   await nav(page, 'Результаты');
   await expect(page.locator('.results-heading').getByText('Требуется пересчёт', { exact: true })).toBeVisible();
-  await expect(board(page)).toHaveCount(0);
+  await expect(page.locator('.stale-notice')).toContainText('План рассчитан для прежних настроек.');
+  await expect(board(page)).toBeVisible();
   await expect(note(page)).toHaveCount(0);
 });
 

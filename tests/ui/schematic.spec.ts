@@ -240,7 +240,7 @@ test('полный экран, клавиатура, список соедине
   await page.getByRole('button', { name: 'Цели и ограничения', exact: true }).click();
   await page.getByLabel('Минимум продукта 1', { exact: true }).fill('1');
   await page.getByRole('button', { name: 'Результаты', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Схема строительства', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Схема строительства', exact: true })).toBeVisible();
   await expect(page.getByText('Требуется пересчёт', { exact: true })).toBeVisible();
 });
 

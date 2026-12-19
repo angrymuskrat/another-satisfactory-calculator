@@ -1,6 +1,7 @@
 import { catalog } from './catalog';
 import { chooseMaximum } from './chooseVariant';
 import { openSection } from './sections';
+import { liveInserts, watchLiveInserts } from './liveInserts';
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { createDefaultPlan } from '../../packages/domain/defaults';
@@ -144,4 +145,88 @@ test('отгрузка побочного продукта показана па
   await expect(exportsPanel).toContainText('1 труба');
   await expect(exportsPanel).toContainText('Соседняя фабрика');
   await expect(page.getByText(/^Отгрузка:/)).toHaveCount(0);
+});
+
+const plates = () => {
+  const plan = createDefaultPlan(catalog);
+  plan.mode = 'target';
+  plan.targets = [{ itemId: 'iron-plate', rate: 20, weight: 1, scale: 1 }];
+  plan.sources = [{ id: 'ore', itemId: 'iron-ore', kind: 'flow', limit: 240, count: 1, purity: 1, minerId: 'miner-mk2', clock: 100 }];
+  return plan;
+};
+
+test('правка источника оставляет прежний план на месте: отметки, разделы и схема переживают правку и возврат', async ({ page }) => {
+  await watchLiveInserts(page);
+  await page.addInitScript(value => localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)), plates());
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+  await chooseMaximum(page);
+  const nav = page.getByRole('navigation', { name: 'Основная навигация' });
+  const board = page.getByRole('region', { name: 'Табло результата', exact: true });
+  const notice = page.locator('.stale-notice');
+  const mark = board.getByRole('button', { name: /^Отметить/ });
+  const built = board.locator('.board-built-count');
+  const setLimit = async (value: string) => {
+    await nav.getByRole('button', { name: 'Цели и ограничения', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Лимит ресурса 1', exact: true }).fill(value);
+    await nav.getByRole('button', { name: 'Результаты', exact: true }).click();
+  };
+  await expect(board).toBeVisible({ timeout: 30000 });
+  await expect(notice).toHaveCount(0);
+  await mark.click();
+  await mark.click();
+  const before = await built.innerText();
+  expect(before).not.toMatch(/^0/);
+  const energy = await openSection(page, 'Энергия');
+  await page.getByRole('tab', { name: 'Схема', exact: true }).click();
+  const canvas = page.locator('.schematic-canvas');
+  await expect(canvas).toBeVisible();
+  await canvas.evaluate(el => { (el as HTMLElement & { kept?: boolean }).kept = true; });
+  const kept = () => canvas.evaluate(el => (el as HTMLElement & { kept?: boolean }).kept === true);
+
+  await setLimit('300');
+  await expect(notice).toContainText('План рассчитан для прежних настроек. Изменено: источник «Железная руда» 240 → 300. Числа ниже — до правки.');
+  await expect(page.locator('.results-heading')).toContainText('Требуется пересчёт');
+  await expect(board.locator('.board-raw')).toContainText('/ 240');
+  await expect(built).toHaveText(before.replace(/\n/g, ''));
+  await expect(energy).toHaveAttribute('open', '');
+  expect(await kept()).toBe(true);
+  await expect(page.getByRole('status').filter({ hasText: 'Требуется пересчёт' })).toHaveCount(1);
+  expect(await liveInserts(page)).toEqual([]);
+  await mark.click();
+  await expect(built).not.toHaveText(before.replace(/\n/g, ''));
+  const after = (await built.innerText()).replace(/\n/g, '');
+
+  await setLimit('240');
+  await expect(notice).toHaveCount(0);
+  await expect(page.locator('.results-heading')).not.toContainText('Требуется пересчёт');
+  await expect(built).toHaveText(after);
+  await expect(energy).toHaveAttribute('open', '');
+  expect(await kept()).toBe(true);
+
+  await setLimit('300');
+  await notice.getByRole('button', { name: 'Пересчитать', exact: true }).click();
+  await expect(page.locator('h2.variant-title')).toBeFocused();
+  await chooseMaximum(page);
+  await expect(notice).toHaveCount(0);
+  await expect(board.locator('.board-raw')).toContainText('/ 300', { timeout: 30000 });
+});
+
+test('плашка устаревшего плана: кнопка справа на широком экране и под текстом на 390 px, без прокрутки вбок', async ({ page }) => {
+  await page.addInitScript(value => localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)), plates());
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+  await chooseMaximum(page);
+  await expect(page.locator('.result-board')).toBeVisible({ timeout: 30000 });
+  await page.getByRole('textbox', { name: 'Название плана' }).fill('Другой');
+  const notice = page.locator('.stale-notice');
+  await expect(notice).toContainText('Изменено: название плана.');
+  const boxes = async () => ({ text: (await notice.locator('p').boundingBox())!, button: (await notice.getByRole('button').boundingBox())! });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const wide = await boxes();
+  expect(wide.button.x).toBeGreaterThanOrEqual(wide.text.x + wide.text.width);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const narrow = await boxes();
+  expect(narrow.button.y).toBeGreaterThanOrEqual(narrow.text.y + narrow.text.height);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

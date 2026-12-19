@@ -59,3 +59,22 @@ test('частичный ответ сохраняется после отмен
   await page.locator('.results-page').getByRole('checkbox', { name: 'Без суммарного лимита: Уголь', exact: true }).uncheck();
   await expect(choose).toBeDisabled();
 });
+test('правка лимита при открытом варианте обзора оставляет его план под плашкой', async ({ page }) => {
+  await page.addInitScript(plan => localStorage.setItem('ficsit-plan-v1', JSON.stringify(plan)), fixture());
+  await page.goto('/'); await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+  const choose = page.getByRole('button', { name: /^Использовать:/ }).first();
+  await expect(choose).toBeEnabled({ timeout: 65000 });
+  await expect(page.getByRole('button', { name: 'Рассчитать', exact: true })).toBeVisible({ timeout: 65000 });
+  await choose.click();
+  const board = page.locator('.result-board'), notice = page.locator('.stale-notice');
+  await expect(board).toBeVisible();
+  const limits = page.locator('.results-page').getByRole('checkbox', { name: 'Без суммарного лимита: Железная руда', exact: true });
+  await limits.uncheck();
+  await expect(notice).toContainText('Изменено: другие настройки.');
+  await expect(board).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Требуется пересчёт' })).toHaveCount(1);
+  await notice.getByRole('button', { name: 'Пересчитать', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Приближённый обзор Парето', exact: true })).toBeFocused();
+  await expect(choose).toBeEnabled({ timeout: 65000 });
+  await expect(notice).toHaveCount(0);
+});

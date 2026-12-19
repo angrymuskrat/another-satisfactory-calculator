@@ -1,5 +1,6 @@
 import { catalog } from './catalog';
 import { expect, test } from '@playwright/test';
+import { chooseMaximum } from './chooseVariant';
 import { liveInserts, watchLiveInserts } from './liveInserts';
 import { createDefaultPlan } from '../../packages/domain/defaults';
 
@@ -192,4 +193,23 @@ for (const [name, code, text] of [
   const result = quick.getByRole('region', { name: 'Результат заказа' });
   await expect(result.getByRole('heading', { name: 'Первый производственный блок' })).toBeVisible();
   await expect(result).toContainText(text);
+});
+
+test('расчёт своей фабрики не выдаётся за прежний план отдельного заказа и ждёт возврата', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+  await chooseMaximum(page);
+  const board = page.locator('.result-board'), results = page.getByRole('button', { name: 'Результаты', exact: true });
+  await expect(board).toBeVisible({ timeout: 30000 });
+  await page.getByRole('button', { name: 'Цели и ограничения', exact: true }).click();
+  await page.getByRole('button', { name: 'Рассчитать по продукту' }).click();
+  await page.getByRole('region', { name: 'Рассчитать по продукту' }).getByRole('button', { name: 'Расширенные настройки' }).click();
+  await results.click();
+  await expect(page.locator('.empty-result')).toBeVisible();
+  await expect(board).toHaveCount(0);
+  await expect(page.locator('.stale-notice')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Вернуться к своей фабрике' }).click();
+  await results.click();
+  await expect(board).toBeVisible();
+  await expect(page.locator('.stale-notice')).toHaveCount(0);
 });

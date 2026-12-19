@@ -39,5 +39,8 @@ test('третья карточка и рейтинг альтернатив с 
   await page.screenshot({ path: 'output/playwright/alternates-ranking.png', fullPage: true });
   await screw.getByRole('button', { name: 'Разрешить в плане', exact: true }).click();
   await expect(page.locator('.status-badge').filter({ hasText: 'Требуется пересчёт' })).toBeVisible();
+  await expect(page.locator('.stale-notice')).toContainText('Изменено: рецепты (включено 1).');
+  await expect(screw).toBeVisible();
+  for (const allow of await ranking.getByRole('button', { name: 'Разрешить в плане', exact: true }).all()) await expect(allow).toBeDisabled();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('ficsit-plan-v1')!).settings.enabledRecipeIds.includes('alt-screw'))).toBe(true);
 });

@@ -46,7 +46,10 @@ test('отдельные экраны сохраняют результат и �
   await page.getByRole('textbox', { name: 'Количество продукта 1', exact: true }).fill('8');
   await nav.getByRole('button', { name: 'Результаты', exact: true }).click();
   await expect(page.locator('.results-heading')).toContainText('Требуется пересчёт');
-  await expect(graph).toHaveCount(0);
+  await expect(graph).toBeVisible();
+  expect(await graph.locator('.schematic-canvas').getAttribute('style')).toBe(transform);
+  expect(await graph.locator('.schematic-node.selected').getAttribute('data-node-id')).toBe(selected);
+  await expect.poll(() => viewport.evaluate(el => ({ x: el.scrollLeft, y: el.scrollTop }))).toEqual(pan);
 });
 
 test('старый гостевой план удаляется один раз, мир и новые фабрики остаются', async ({ page }) => {

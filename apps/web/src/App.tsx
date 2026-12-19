@@ -137,8 +137,8 @@ export function App() {
   const resetTrigger = useRef<HTMLButtonElement>(null);
   const wasResetOpen = useRef(false);
   useEffect(() => { if (!resetPending && wasResetOpen.current) resetTrigger.current?.focus(); wasResetOpen.current = resetPending; }, [resetPending]);
-  const solver = useSolver(catalog, plan, 'variants', { scope: isolated || !worldStore.ready ? null : reportCacheScope(worldStore.ownerId, activeFactoryId) });
   const constructionScope = personalSession ? JSON.stringify(['order', personalSession.scope]) : JSON.stringify([worldStore.ownerId ?? 'guest', activeFactoryId]);
+  const solver = useSolver(catalog, plan, 'variants', { scope: isolated || !worldStore.ready ? null : reportCacheScope(worldStore.ownerId, activeFactoryId), session: constructionScope });
   const sidebarRef = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const sidebar = sidebarRef.current;

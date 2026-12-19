@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { buildComplexity } from '../../../packages/domain/complexity';
 import type { Catalog, Plan, ProductionVariant, Result } from '../../../packages/domain/types';
@@ -11,6 +11,7 @@ import { sourceLabel } from '../../../packages/domain/sourceLabel';
 import { useT, type Messages } from './i18n';
 import { statusText } from './statusText';
 import { isParetoView } from './SolveProgress';
+import { planChanges } from './planChanges';
 import { gameName } from './i18n/gameNames';
 import { renderMessage } from './i18n/renderMessage';
 
@@ -36,11 +37,15 @@ const hint = (variant: ProductionVariant, plan: Plan, t: Messages) => {
   return text.hintWeighted(loss);
 };
 
-export function ProductionVariants({ catalog, plan, setPlan, solver, constructionScope }: { catalog: Catalog; plan: Plan; setPlan: (plan: Plan) => void; solver: ReturnType<typeof useSolver>; constructionScope?: string }) {
+export function ProductionVariants({ catalog, plan: currentPlan, setPlan, solver, constructionScope }: { catalog: Catalog; plan: Plan; setPlan: (plan: Plan) => void; solver: ReturnType<typeof useSolver>; constructionScope?: string }) {
   const t = useT();
   const text = t.productionVariants;
   const heading = useRef<HTMLHeadingElement>(null);
-  const { report, pending, selected, choosing, stale, running, error } = solver;
+  const { report, pending, selected, choosing, stale, solvedPlan, running, error } = solver;
+  // Отчёт описывается по плану, из которого получен; текущий план от него уже отличается.
+  const plan = stale && solvedPlan ? solvedPlan : currentPlan;
+  const changes = useMemo(() => stale && solvedPlan ? planChanges(catalog, solvedPlan, currentPlan, t) : [], [catalog, solvedPlan, currentPlan, stale, t]);
+  const recalculate = () => { solver.calculate(); focusHeading(); };
   const hasVariants = !!report?.workingPlans?.length || report?.variants.some(v => hasSolution(v.result));
   const showCards = report !== null && choosing;
   const baseline = report?.variants[0];
@@ -60,7 +65,7 @@ export function ProductionVariants({ catalog, plan, setPlan, solver, constructio
     autoShown.current = report;
     solver.preview(firstSolved.id);
   });
-  if (isParetoView(plan, report)) return <ParetoResults catalog={catalog} plan={plan} setPlan={setPlan} solver={solver} constructionScope={constructionScope} />;
+  if (isParetoView(plan, report)) return <ParetoResults catalog={catalog} plan={currentPlan} setPlan={setPlan} solver={solver} constructionScope={constructionScope} changes={changes} heading={heading} onRecalculate={recalculate} />;
   const item = (id: string) => catalog.items.find(i => i.id === id);
   // Общий набор строк: одинаковые метрики стоят на одной высоте во всех вариантах.
   const solved = (variants ?? []).filter(v => hasSolution(v.result));
@@ -93,7 +98,7 @@ export function ProductionVariants({ catalog, plan, setPlan, solver, constructio
     {!showCards && selected && <button className="text-button variant-back" onClick={() => { solver.showChoices(); focusHeading(); }}><ArrowLeft size={14} />{text.backToVariants}</button>}
     <h2 className="variant-title" ref={heading} tabIndex={-1}>{showCards || running && !selected ? text.heading : selected ? title(selected, t) : text.headingCalculation}</h2>
     {showCards ? <section aria-label={text.chooseLabel} className="production-variants">
-      <p role="status">{stale ? text.recalcNeeded : running ? <span aria-hidden="true">{text.variantsAppearing}</span> : hasVariants ? text.chooseHint : text.noVariantDone}</p>
+      <p role="status">{stale ? hasVariants && text.recalcNeeded : running ? <span aria-hidden="true">{text.variantsAppearing}</span> : hasVariants ? text.chooseHint : text.noVariantDone}</p>
       {error && <p role="alert" className="alert error">{error}</p>}
       {!!report?.workingPlans?.length && <section className="panel" aria-label={text.workingPlansLabel}>
         <h3>{text.workingPlansTitle}</h3>
@@ -118,7 +123,7 @@ export function ProductionVariants({ catalog, plan, setPlan, solver, constructio
         </article>;
       })}</div>
       {hasVariants && <ModelNotes notes={[text.noteFrequencies, text.noteHiddenResources]} />}
-      {!hasVariants && !running && <Results constructionScope={constructionScope} catalog={catalog} plan={report!.variants[0]?.plan ?? plan} result={solver.result} stale={stale} running={running} error={null} />}
+      {!hasVariants && !running && <Results constructionScope={constructionScope} catalog={catalog} plan={report!.variants[0]?.plan ?? plan} result={solver.result} stale={stale} changes={changes} onRecalculate={recalculate} running={running} error={null} />}
     </section> : <>
       {selected && <div className="variant-bar">
         {solvedVariants.length > 1 && <div className="segmented variant-switch" role="group" aria-label={text.shownVariant}>
@@ -127,7 +132,7 @@ export function ProductionVariants({ catalog, plan, setPlan, solver, constructio
         {!solver.accepted && <button className="secondary-button" disabled={stale} onClick={() => { const next = solver.choose(selected.id); if (next) setPlan(next); }}>{text.acceptVariant}</button>}
       </div>}
       {selected?.result.searchProgress && <p role="status">{renderMessage(selected.result.message, t)}</p>}
-      <Results constructionScope={constructionScope} key={selected?.id ?? 'pending'} catalog={catalog} plan={selected?.plan ?? plan} result={solver.result} stale={stale} running={running && !selected} error={selected ? null : error} onEnableRecipe={id => setPlan({ ...plan, settings: { ...plan.settings, enabledRecipeIds: [...plan.settings.enabledRecipeIds, id] } })} />
+      <Results constructionScope={constructionScope} key={selected?.id ?? 'pending'} catalog={catalog} plan={selected?.plan ?? plan} result={solver.result} stale={stale} changes={changes} onRecalculate={recalculate} running={running && !selected} error={selected ? null : error} onEnableRecipe={id => setPlan({ ...currentPlan, settings: { ...currentPlan.settings, enabledRecipeIds: [...currentPlan.settings.enabledRecipeIds, id] } })} />
     </>}
   </>;
 }
