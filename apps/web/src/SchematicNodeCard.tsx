@@ -38,7 +38,7 @@ export function BuildMark({ node, progress, built, mark, items, onGoTo, adjustab
   // A 250 px card fits the status only next to a short label: the word or the count, not both.
   const tight = !adjustable && (!!missing || ready);
   return <div className="schematic-progress">
-    <label><input type="checkbox" aria-label={t.schematicNodeCard.checkLabel(verb, label)} checked={done === total}
+    <label><input type="checkbox" aria-label={t.schematicNodeCard.checkLabel(verb, label, !adjustable && total > 1 ? t.schematicNodeCard.progress(done, total) : undefined)} checked={done === total}
       ref={el => { if (el) el.indeterminate = done > 0 && done < total; }} onChange={e => set(e.target.checked ? total : 0)} />
       {(!tight || total === 1) && verb}{!counted && (adjustable || total > 1) && t.schematicNodeCard.progress(done, total)}</label>
     {counted && <span className="schematic-count">

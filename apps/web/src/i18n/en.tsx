@@ -1515,7 +1515,7 @@ export const en: Messages = {
     supplyEnergyUnknown: 'Supply energy unknown',
     supplyReady: 'Supply ready',
     built: 'Built',
-    checkLabel: (verb: string, name: string) => `${verb}: ${name}`,
+    checkLabel: (verb: string, name: string, progress = '') => `${verb}: ${name}${progress && `,${progress}`}`,
     progress: (done: number, total: number) => ` ${done} of ${total}`,
     removeOne: (name: string) => `Remove one building: ${name}`,
     builtCount: (name: string) => `Buildings built: ${name}`,

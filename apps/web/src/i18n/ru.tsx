@@ -1512,7 +1512,7 @@ export const ru = {
     supplyEnergyUnknown: 'Энергия поставки неизвестна',
     supplyReady: 'Поставка готова',
     built: 'Построено',
-    checkLabel: (verb: string, name: string) => `${verb}: ${name}`,
+    checkLabel: (verb: string, name: string, progress = '') => `${verb}: ${name}${progress && `,${progress}`}`,
     progress: (done: number, total: number) => ` ${done} из ${total}`,
     removeOne: (name: string) => `Убрать одно здание: ${name}`,
     builtCount: (name: string) => `Построено зданий: ${name}`,

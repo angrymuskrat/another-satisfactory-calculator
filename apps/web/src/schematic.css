@@ -690,11 +690,9 @@
 .schematic-node.next {
   border: 2px solid var(--accent);
 }
-/* Above the button's transparent click area and the footer. */
+/* Above the button's transparent click area. */
 .schematic-next-tag {
-  position: absolute;
-  right: 0;
-  bottom: 0;
+  position: relative;
   z-index: 3;
   padding: 1px 6px;
   background: var(--accent);
@@ -703,16 +701,13 @@
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
-/* The footer takes the corner of a detailed card, so the tag shares the recipe line. */
-.schematic-node.close.next .schematic-node-button {
+/* The tag shares the recipe line: in the bottom corner it would cover the recipe under a two-line title or the footer. */
+.schematic-node.next .schematic-node-button {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-content: start;
   column-gap: 6px;
 }
-.schematic-node.close.next .schematic-node-title {
+.schematic-node.next .schematic-node-title {
   grid-column: 1 / -1;
-}
-.schematic-node.close .schematic-next-tag {
-  position: relative;
 }

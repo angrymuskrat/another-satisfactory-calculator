@@ -524,6 +524,24 @@ test('выбранный узел за пределами экрана не ув
   if (free.y) expect(Math.abs(after.y - before.y)).toBeLessThan(2);
 });
 
+/** What the «Дальше» tag covers, and whether it is the topmost element at its own centre. */
+const tagPlacement = (tag: Locator) => tag.evaluate(element => {
+  const box = element.getBoundingClientRect(), card = element.closest('.schematic-node')!;
+  const text = document.createTreeWalker(card, NodeFilter.SHOW_TEXT), rects: [string, DOMRect][] = [];
+  while (text.nextNode()) {
+    if (element.contains(text.currentNode)) continue;
+    const range = document.createRange(), parent = text.currentNode.parentElement!.getBoundingClientRect();
+    range.selectNodeContents(text.currentNode);
+    const r = range.getBoundingClientRect();
+    rects.push([text.currentNode.textContent!, new DOMRect(r.x, r.y, Math.min(r.right, parent.right) - r.x, r.height)]);
+  }
+  rects.push(['ручка', card.querySelector('.schematic-move')!.getBoundingClientRect()]);
+  return {
+    onTop: element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)),
+    covered: rects.filter(([, r]) => r.left < box.right && box.left < r.right && r.top < box.bottom && box.top < r.bottom).map(([label]) => label),
+  };
+});
+
 test('метка «Дальше» видна на обоих уровнях и не закрывает текст и ручку', async ({ page }) => {
   await calculate(page, 'target', smelters([12], [360]));
   await page.getByRole('tab', { name: 'Схема', exact: true }).click();
@@ -533,26 +551,52 @@ test('метка «Дальше» видна на обоих уровнях и �
     const tag = graph.locator('.schematic-next-tag');
     await expect(tag).toHaveCount(1);
     await tag.scrollIntoViewIfNeeded();
-    expect(await tag.evaluate(element => {
-      const box = element.getBoundingClientRect(), card = element.closest('.schematic-node')!;
-      const text = document.createTreeWalker(card, NodeFilter.SHOW_TEXT), rects: [string, DOMRect][] = [];
-      while (text.nextNode()) {
-        if (element.contains(text.currentNode)) continue;
-        const range = document.createRange(), parent = text.currentNode.parentElement!.getBoundingClientRect();
-        range.selectNodeContents(text.currentNode);
-        const r = range.getBoundingClientRect();
-        rects.push([text.currentNode.textContent!, new DOMRect(r.x, r.y, Math.min(r.right, parent.right) - r.x, r.height)]);
-      }
-      rects.push(['ручка', card.querySelector('.schematic-move')!.getBoundingClientRect()]);
-      return {
-        onTop: element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)),
-        covered: rects.filter(([, r]) => r.left < box.right && box.left < r.right && r.top < box.bottom && box.top < r.bottom).map(([label]) => label),
-      };
-    }), name).toEqual({ onTop: true, covered: [] });
+    expect(await tagPlacement(tag), name).toEqual({ onTop: true, covered: [] });
     await tag.click();
     await expect(graph.locator('.schematic-node.next')).toHaveClass(/selected/);
     await graph.getByRole('button', { name: 'Снять выделение', exact: true }).click();
   }
+});
+
+test('метка «Дальше» не накрывает длинный рецепт под двухстрочным названием', async ({ page }) => {
+  const plan = createDefaultPlan(catalog); plan.mode = 'target';
+  plan.targets = [{ itemId: 'caterium-ingot', rate: 36, weight: 1, scale: 1 }];
+  plan.sources = ['caterium-ore', 'sulfuric-acid'].map(itemId => ({ id: itemId, itemId, kind: 'flow', limit: 600, count: 1, purity: 1, clock: 100, minerId: '' }));
+  plan.settings.enabledRecipeIds = ['alt-leached-caterium-ingot'];
+  plan.settings.enabledBuildingIds = ['oil-refinery'];
+  await calculate(page, 'target', plan);
+  await page.getByRole('tab', { name: 'Схема', exact: true }).click();
+  const graph = page.getByRole('region', { name: /^(Схема строительства|Construction schematic)$/ });
+  await chooseDetail(graph, 'Подробно');
+  const sources = graph.locator('.schematic-node[data-kind="source"]').getByRole('checkbox');
+  await expect(sources).toHaveCount(2);
+  for (const source of await sources.all()) await source.check();
+  const refinery = graph.locator('.schematic-node[data-building-id="oil-refinery"]'), tag = refinery.locator('.schematic-next-tag');
+  for (const [language, recipe, levels] of [['ru', 'Альт.: выщелоченный катерийный слиток', ['Кратко', 'Подробно']], ['en', 'Alternate: Leached Caterium Ingot', ['Brief', 'Detailed']]] as const) {
+    if (language === 'en') await switchToEnglish(page);
+    for (const level of levels) {
+      await graph.getByRole('button', { name: level, exact: true }).click();
+      await expect(refinery.locator('.schematic-recipe')).toHaveText(recipe);
+      await tag.scrollIntoViewIfNeeded();
+      if (level === 'Кратко') expect(await refinery.locator('.schematic-node-title strong').evaluate(n => n.clientHeight)).toBeGreaterThan(30);
+      expect(await tagPlacement(tag), level).toEqual({ onTop: true, covered: [] });
+    }
+  }
+});
+
+test('имя флажка на карточке называет, сколько зданий группы построено', async ({ page }) => {
+  await calculate(page, 'target', smelters([4], [120]));
+  await page.getByRole('tab', { name: 'Схема', exact: true }).click();
+  const graph = page.getByRole('region', { name: /^(Схема строительства|Construction schematic)$/ });
+  await chooseDetail(graph, 'Подробно');
+  const source = graph.locator('.schematic-node[data-kind="source"]').getByRole('checkbox'), smelter = graph.locator('.schematic-node[data-building-id="smelter"]').getByRole('checkbox');
+  await expect(smelter).toHaveAccessibleName('Построено: Плавильня, 0 из 4');
+  await expect(source).toHaveAccessibleName('Поставка готова: Железная руда · Общая руда');
+  await smelter.check();
+  await expect(smelter).toHaveAccessibleName('Построено: Плавильня, 4 из 4');
+  await switchToEnglish(page);
+  await expect(smelter).toHaveAccessibleName('Built: Smelter, 4 of 4');
+  await expect(source).toHaveAccessibleName('Supply ready: Iron Ore · Общая руда');
 });
 
 for (const width of [1440, 1600]) test(`на ${width} px управление схемой занимает одну строку на обоих языках`, async ({ page }) => {
