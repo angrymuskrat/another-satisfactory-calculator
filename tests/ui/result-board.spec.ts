@@ -292,3 +292,61 @@ test('отказ буфера на табло: плашка с полем чис
   await page.waitForTimeout(4500);
   await expect(alert).toBeVisible();
 });
+
+const types = (page: Page) => page.locator('.board-types');
+const typeRow = (page: Page, name: string) => types(page).locator('.board-type').filter({ hasText: name });
+
+test('«Завод по типам»: строка раскрывается с клавиатуры и остаётся открытой после отметки, итоги равны «Построено»', async ({ page }) => {
+  await solve(page, order());
+  const smelter = typeRow(page, 'Плавильня');
+  const recipes = smelter.locator('> p');
+  await expect(smelter.locator('> summary')).toContainText('0 / 3');
+  await expect(recipes).toBeHidden();
+  await smelter.locator('> summary').focus();
+  await page.keyboard.press('Enter');
+  await expect(recipes).toHaveText(/^Железный слиток\u00a0×\u00a03\u00a0\([\d,]+%\)$/);
+  await markReady(page).click();
+  await expect(page.locator('.board-next')).toContainText('Плавильня');
+  const clock = await page.locator('.board-next').getByRole('button', { name: /: частота$/ }).innerText();
+  await expect(recipes).toContainText(`(${clock})`);
+  await markReady(page).click();
+  await expect(smelter.locator('> summary')).toContainText('3 / 3');
+  await expect(recipes).toBeVisible();
+  const sums = (await types(page).locator('.board-type > summary .board-number').allTextContents()).map(v => v.split(' / ').map(Number));
+  const total = (index: number) => sums.reduce((sum, pair) => sum + pair[index], 0);
+  await expect(page.locator('.board-built-count')).toContainText(`${total(0)}/ ${total(1)}`);
+  expect([total(0), total(1)]).toEqual([4, 14]);
+});
+
+test('«Завод по типам» на устаревшем плане остаётся и принимает отметки', async ({ page }) => {
+  await solve(page, order());
+  await typeRow(page, 'Буровая установка').locator('> summary').click();
+  await page.getByRole('textbox', { name: 'Название плана' }).fill('Другой');
+  await expect(page.locator('.stale-notice')).toBeVisible();
+  const miner = typeRow(page, 'Буровая установка');
+  await expect(miner.locator('> p')).toBeVisible();
+  await markReady(page).click();
+  await expect(miner.locator('> summary')).toContainText('1 / 1');
+});
+
+for (const width of [390, 1024, 1440, 1600, 1920]) {
+  test(`${width} px: раскрытый «Завод по типам» и стоимость не дают прокрутки вбок и наложений`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openLargeOrder(page);
+    for (const summary of await types(page).locator('summary').all()) { await summary.focus(); await page.keyboard.press('Enter'); }
+    const closed = await types(page).locator('details:not([open])').count();
+    expect(closed).toBe(0);
+    await page.evaluate(() => Promise.allSettled(document.getAnimations().map(a => a.finished)));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    const { overlaps, overflowing } = await board(page).evaluate(el => {
+      const panels = [...el.querySelectorAll('.board-panel')].map(p => ({ name: p.className, r: p.getBoundingClientRect() }));
+      return {
+        overlaps: panels.flatMap((a, i) => panels.slice(i + 1).filter(b => a.r.left < b.r.right && b.r.left < a.r.right && a.r.top < b.r.bottom && b.r.top < a.r.bottom).map(b => `${a.name} × ${b.name}`)),
+        overflowing: [...el.querySelectorAll('.board-types *')].filter(n => n.getBoundingClientRect().right > n.closest('.board-panel')!.getBoundingClientRect().right).map(n => n.className),
+      };
+    });
+    expect(overlaps).toEqual([]);
+    expect(overflowing).toEqual([]);
+    if (width === 390) expect((await types(page).boundingBox())!.y).toBeGreaterThan((await page.locator('.board-next').boundingBox())!.y);
+  });
+}

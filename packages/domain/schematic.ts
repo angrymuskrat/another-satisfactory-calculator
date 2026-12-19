@@ -74,6 +74,11 @@ const baseNode = (id: string, kind: SchematicNode['kind'], label: Message, stage
   inputs: [], outputs: [], configurations: [],
 });
 
+export const buildingName = (catalog: Catalog, buildingId: string): Message | undefined => catalog.buildings.some(b => b.id === buildingId) ? msg('schematic.building', { building: { ref: 'building', id: buildingId } })
+  : catalog.miners.some(b => b.id === buildingId) ? msg('schematic.building', { building: { ref: 'miner', id: buildingId } })
+  : buildingId === 'resource-well-pressurizer' ? msg('schematic.wellPressurizer')
+  : buildingId === 'resource-well-extractor' ? msg('schematic.wellExtractor') : undefined;
+
 /** A view of the checked configuration, not a physical port/routing solver. */
 export function buildSchematic(catalog: Catalog, model: ConstructionModel, destinations: SchematicDestinations, mode: SchematicMode | 'configurations') {
   const dependencies = orderDependencies(model.production.map(g => ({ recipeId: g.id, inputs: g.averageInputs, outputs: g.averageOutputs })));
@@ -98,10 +103,6 @@ export function buildSchematic(catalog: Catalog, model: ConstructionModel, desti
   const routing = model.beltRouting;
   const machineCards = new Map<string, { first: number; count: number; id: string }[]>();
   const externalCards = new Map<string, string>(), destinationCards = new Map<string, string>();
-  const buildingName = (g: ConstructionGroup): Message => catalog.buildings.some(b => b.id === g.buildingId) ? msg('schematic.building', { building: { ref: 'building', id: g.buildingId } })
-    : catalog.miners.some(b => b.id === g.buildingId) ? msg('schematic.building', { building: { ref: 'miner', id: g.buildingId } })
-    : g.buildingId === 'resource-well-pressurizer' ? msg('schematic.wellPressurizer')
-    : g.buildingId === 'resource-well-extractor' ? msg('schematic.wellExtractor') : g.name;
   const addBuilding = (id: string, kind: 'building', label: Message, parts: ConstructionGroup[]) => {
     const n = baseNode(id, kind, label, Math.min(...parts.map(stageOf)));
     n.configurations = parts; n.buildingId = parts[0].buildingId;
@@ -117,7 +118,7 @@ export function buildSchematic(catalog: Catalog, model: ConstructionModel, desti
   };
   if (mode === 'configurations') {
     for (const g of groups) {
-      addBuilding(g.id, 'building', buildingName(g), [g]);
+      addBuilding(g.id, 'building', buildingName(catalog, g.buildingId) ?? g.name, [g]);
       machineCards.set(g.id, [{ first: 0, count: g.count, id: g.id }]);
     }
   } else {
@@ -131,7 +132,7 @@ export function buildSchematic(catalog: Catalog, model: ConstructionModel, desti
     }
     for (const [id, members] of types) {
       const card = key('type', id);
-      addBuilding(card, 'building', buildingName(members[0]), members);
+      addBuilding(card, 'building', buildingName(catalog, members[0].buildingId) ?? members[0].name, members);
       for (const member of members) machineCards.set(member.id, [{ first: 0, count: member.count, id: card }]);
     }
   }

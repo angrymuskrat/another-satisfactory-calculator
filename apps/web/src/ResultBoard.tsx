@@ -8,6 +8,7 @@ import { sourceLabel } from '../../../packages/domain/sourceLabel';
 import type { MachineSpan, SchematicModel, SchematicNode } from '../../../packages/domain/schematic';
 import { builtCount, type BuiltRanges, type constructionDependencies, type NextBuildStep } from '../../../packages/domain/constructionProgress';
 import { format, ItemIcon, unit } from './controls';
+import { BuildingSummary } from './BuildingSummary';
 import { CopyNumber, ManualCopyField, type CopyNotice } from './CopyNumber';
 import { usedResources } from './resultResources';
 import { useT } from './i18n';
@@ -128,6 +129,7 @@ export function ResultBoard({ catalog, plan, result, model, order, built, progre
             </div>}
           </>}
     </div>
+    <BuildingSummary catalog={catalog} model={model} built={built} />
     <div className="board-stack">
       <div className="board-panel board-energy"><h3>{text.energy}</h3>
         <div className="board-energy-values">

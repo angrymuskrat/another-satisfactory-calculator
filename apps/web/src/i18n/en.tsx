@@ -1138,6 +1138,15 @@ export const en: Messages = {
     noExternal: 'No external sources are used.',
     moreSources: (count: number) => `${count} more in "Source load".`,
   },
+  buildingSummary: {
+    title: 'Factory by type',
+    legend: 'built / total',
+    group: (name: string, count: number, clock: string) => `${name}\u00a0×\u00a0${count}\u00a0(${clock}%)`,
+    moreTypes: (count: number) => countOf(count, 'more type', 'more types'),
+    cost: 'Build cost',
+    costUnknown: (count: number) => `excludes ${countOf(count, 'machine', 'machines')} of unknown cost`,
+    costScope: (known: number, total: number) => `Machines counted: ${known} of ${total}, including built ones.`,
+  },
   alternatesRanking: {
     verdicts: { output: 'More output', feasibility: 'Order feasible', 'reachable-output': 'Larger reachable share', cost: 'Cheaper by goal order', none: 'No improvement', unknown: 'Not determined' },
     title: 'What alternates would give',
