@@ -207,6 +207,32 @@ describe('побочные продукты, которым нужен отво�
     expect(shipped(fuel(), 100)).toEqual([]);
   });
 
+  it.each([300, null])('считает остаток только от выпуска в пределах maxRate при лимите нефти %s', limit => {
+    const plan = fuel();
+    plan.targets[0].maxRate = 10;
+    plan.sources[0].limit = limit;
+    expect(diagnoseResidues(catalog, plan, highs)).toEqual([{ itemId: 'polymer-resin', rate: expect.closeTo(7.5, 6) }]);
+  });
+
+  function closedFuel() {
+    const plan = order([['fuel', 10], ['plastic', 10]], [['crude-oil', 300]], ['fuel', 'plastic'], 'maximize');
+    plan.targets[0].maxRate = 0;
+    return plan;
+  }
+
+  it('при пропорциях нулевой maxRate одной цели не выдаёт за нехватку отвода', () => {
+    const plan = closedFuel();
+    expect(solve(catalog, plan, highs).products.every(p => p.rate === 0)).toBe(true);
+    expect(diagnoseResidues(catalog, plan, highs)).toEqual([]);
+  });
+
+  it.each(['priority', 'weighted'] as const)('при политике %s цель с нулевым maxRate не обнуляет остатки второй цели', policy => {
+    const plan = { ...closedFuel(), policy };
+    expect(diagnoseResidues(catalog, plan, highs)).toEqual([{ itemId: 'heavy-oil-residue', rate: expect.closeTo(100, 6) }]);
+    plan.targets[1].maxRate = 0;
+    expect(diagnoseResidues(catalog, plan, highs)).toEqual([]);
+  });
+
   it('с собственной электростанцией не даёт неполного списка без отходов генератора', () => {
     const plan = fuel(null);
     plan.settings.selfSupply = 'uranium';

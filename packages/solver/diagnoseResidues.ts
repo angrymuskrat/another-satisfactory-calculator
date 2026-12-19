@@ -4,7 +4,7 @@ import { parsePlan } from '../domain/validation';
 import { effectivePlan } from '../domain/availability';
 import { applyBatch } from '../domain/batch';
 import { shipmentLimit, sinkAccepts } from '../domain/disposal';
-import { BOOST_POWER_EXPONENT, CLOCK_POWER_EXPONENT } from '../domain/gameMechanics';
+import { machineLoad } from '../domain/gameMechanics';
 import { producesOutput } from './diagnoseSupply';
 import { materialBalance } from './materialBalance';
 import { Model, add, dot, type Expression } from './model';
@@ -20,13 +20,17 @@ export function diagnoseResidues(catalog: Catalog, input: Plan, highs: Awaited<R
     if (plan.settings.selfSupply) return [];
     const model = new Model();
     const { balances, recipes, available } = materialBalance(catalog, plan, model);
-    const targets = new Map(plan.targets.map(t => [t.itemId, t.rate]));
-    const scale = Math.max(...targets.values());
+    const targetIds = new Set(plan.targets.map(t => t.itemId));
+    // A closed target stops the others only when their proportions are fixed.
+    const shared = plan.mode === 'maximize' && plan.policy !== 'proportional' ? plan.targets.filter(t => t.maxRate !== 0) : plan.targets;
+    const scale = Math.max(...shared.map(t => t.rate));
     if (!(scale > 0)) return [];
-    const share = model.variable(plan.mode === 'target' ? scale : null);
+    const limit = plan.mode === 'target' ? scale : Math.min(...shared.map(t => (t.maxRate ?? Infinity) / t.rate * scale));
+    const share = model.variable(Number.isFinite(limit) ? limit : null);
+    const rates = new Map(shared.map(t => [t.itemId, t.rate]));
     for (const [id, balance] of balances) {
       const required = new Map(balance);
-      if (targets.has(id)) add(required, share, -targets.get(id)! / scale);
+      if (rates.has(id)) add(required, share, -rates.get(id)! / scale);
       if (Number.isFinite(available.get(id)!)) model.constrain(required, '>=', -available.get(id)!);
     }
     const run = (goal: Expression, maximize = false) => {
@@ -38,9 +42,7 @@ export function diagnoseResidues(catalog: Catalog, input: Plan, highs: Awaited<R
     model.constrain(new Map([[share, 1]]), '>=', widest[share] * (1 - 1e-9));
     const power: Expression = new Map(recipes.map(({ configuration, recipe, variable }) => {
       const building = catalog.buildings.find(b => b.id === recipe.buildingId)!;
-      const clock = configuration.clock / 100;
-      const machinePower = (recipe.power ?? building.power) * clock ** CLOCK_POWER_EXPONENT * configuration.boost ** BOOST_POWER_EXPONENT;
-      return [variable, machinePower / (60 / recipe.seconds * clock)];
+      return [variable, machineLoad(recipe, building, configuration.clock / 100, configuration.boost).powerPerCycle];
     }));
     const cycles = run(power);
     if (!cycles) return [];
@@ -49,10 +51,10 @@ export function diagnoseResidues(catalog: Catalog, input: Plan, highs: Awaited<R
       if (sink && sinkAccepts(item)) return true;
       const shipment = plan.exports?.find(e => e.itemId === item.id);
       const limit = shipment ? shipmentLimit(plan, item, shipment) : 0;
-      // A short shipment only lowers a maximum, but makes a fixed order infeasible.
+      // Without `minRate` a short shipment only lowers a maximum; a fixed order becomes infeasible.
       return limit > 0 && (plan.mode === 'maximize' || limit >= rate - MIN_RESIDUE);
     };
-    return catalog.items.filter(item => !targets.has(item.id))
+    return catalog.items.filter(item => !targetIds.has(item.id))
       .map(item => ({ item, rate: dot(balances.get(item.id)!, cycles) }))
       .filter(({ item, rate }) => rate > MIN_RESIDUE && !hasOutlet(item, rate))
       .map(({ item, rate }) => ({ itemId: item.id, rate }))

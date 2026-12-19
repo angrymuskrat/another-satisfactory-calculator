@@ -1,4 +1,4 @@
-import { BOOST_POWER_EXPONENT, CLOCK_POWER_EXPONENT, MIN_CLOCK_RATIO } from '../domain/gameMechanics';
+import { BOOST_POWER_EXPONENT, CLOCK_POWER_EXPONENT, MIN_CLOCK_RATIO, machineLoad } from '../domain/gameMechanics';
 import type { Catalog, Plan, Recipe, Source } from '../domain/types';
 import { add, Model, type Expression } from './model';
 import { canOptimizeClock, productionConfigurations, wellConfiguration, type ProductionConfiguration } from '../domain/production';
@@ -44,8 +44,7 @@ export function buildModel(catalog: Catalog, plan: Plan) {
     if (!enabledRecipes.has(recipe.id) || !enabledBuildings.has(recipe.buildingId)) continue;
     const building = buildings.get(recipe.buildingId);
     if (!building || recipe.seconds <= 0 || (!recipe.generation && recipe.outputs.length === 0)) throw new DomainError('build.invalidRecipe', { id: recipe.id });
-    const cyclesAtClock = 60 / recipe.seconds * clock;
-    const machinePower = (recipe.power ?? building.power) * clock ** CLOCK_POWER_EXPONENT * configuration.boost ** BOOST_POWER_EXPONENT;
+    const { cycles: cyclesAtClock, power: machinePower, powerPerCycle } = machineLoad(recipe, building, clock, configuration.boost);
     const machineMax = (recipe.powerMax ?? building.powerMax ?? recipe.power ?? building.power) * clock ** CLOCK_POWER_EXPONENT * configuration.boost ** BOOST_POWER_EXPONENT;
     if (!Number.isFinite(machinePower) || machinePower < 0) throw new DomainError('build.unknownRecipePower', { id: recipe.id });
     let capacity = cyclesAtClock;
@@ -58,7 +57,6 @@ export function buildModel(catalog: Catalog, plan: Plan) {
         capacity = Math.min(capacity, (item.fluid ? pipe.rate : belt.rate) / ingredient.amount);
       }
     }
-    const powerPerCycle = machinePower / cyclesAtClock;
     const autoClock = canOptimizeClock(plan, configuration);
     const minimumPowerPerCycle = autoClock ? powerPerCycle * (MIN_CLOCK_RATIO / clock) ** (CLOCK_POWER_EXPONENT - 1) : powerPerCycle;
     const countVariable = needsCounts ? countFor(recipe.buildingId, configuration.existing || null) : null;
