@@ -5,7 +5,7 @@ export async function watchLiveInserts(page: Page) {
   await page.addInitScript(() => {
     const inserts: string[] = [];
     (window as unknown as { liveInserts: string[] }).liveInserts = inserts;
-    const watched = /Решаем|Подбираем|Считаем заказ|Варианты появляются|Выберите вариант|Подбор завершён|Отчёт восстановлен из браузера|Отчёт слишком большой|Браузер не сохранил отчёт|Сохранённый отчёт повреждён/;
+    const watched = /Решаем|Подбираем|Считаем заказ|Варианты появляются|Выберите вариант|Подбор завершён|Отчёт восстановлен из браузера|Отчёт слишком большой|Браузер не сохранил отчёт|Сохранённый отчёт повреждён|Число скопировано/;
     const check = (region: Element) => {
       const copy = region.cloneNode(true) as Element;
       copy.querySelectorAll('[aria-hidden="true"]').forEach(hidden => hidden.remove());

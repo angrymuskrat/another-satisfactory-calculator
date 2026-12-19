@@ -8,7 +8,7 @@ import { sourceLabel } from '../../../packages/domain/sourceLabel';
 import type { MachineSpan, SchematicModel, SchematicNode } from '../../../packages/domain/schematic';
 import { builtCount, type BuiltRanges, type constructionDependencies, type NextBuildStep } from '../../../packages/domain/constructionProgress';
 import { format, ItemIcon, unit } from './controls';
-import { CopyNumber, type CopyNotice } from './CopyNumber';
+import { CopyNumber, ManualCopyField, type CopyNotice } from './CopyNumber';
 import { usedResources } from './resultResources';
 import { useT } from './i18n';
 import { gameName } from './i18n/gameNames';
@@ -46,8 +46,10 @@ export function ResultBoard({ catalog, plan, result, model, order, built, progre
   const text = t.resultBoard;
   const [notice, setNotice] = useState<CopyNotice | null>(null);
   const noticeTimer = useRef<number | undefined>(undefined);
+  const noticeCount = useRef(0);
   const showNotice = (next: CopyNotice) => {
     window.clearTimeout(noticeTimer.current);
+    noticeCount.current += 1;
     setNotice(next);
     if (!next.error) noticeTimer.current = window.setTimeout(() => setNotice(null), NOTICE_MS);
   };
@@ -99,7 +101,8 @@ export function ResultBoard({ catalog, plan, result, model, order, built, progre
       </div>
     </div>
     <div className={'board-panel board-next' + (step?.kind === 'ready' ? ' is-ready' : '')}><h3>{text.nextTitle}</h3>
-      {notice && <small className={'board-notice' + (notice.error ? ' is-error' : '')} role={notice.error ? 'alert' : 'status'}>{notice.text.render(t)}</small>}
+      <small className="board-notice" role="status">{notice && !notice.error && <span key={noticeCount.current}>{notice.text.render(t)}</span>}</small>
+      {notice?.error && <small className="board-notice is-error" role="alert">{notice.text.render(t)}<ManualCopyField value={notice.value} label={notice.label} /></small>}
       {!step ? <p className="board-next-note">{text.orderUnverified}</p>
         : step.kind === 'done' ? <><p className="board-next-name">{text.factoryBuilt}</p><p className="board-next-note">{text.allMarked}</p></>
           : !entry ? null : <>

@@ -115,12 +115,12 @@ test('рецепты и расчёт объявляют краткий стат�
   await page.getByRole('button', { name: 'Рассчитать', exact: true }).focus();
   await page.keyboard.press('Enter');
   await chooseMaximum(page);
-  await expect(page.locator('.results-column').getByRole('status')).toHaveText('Допустимое приближение', { timeout: 35_000 });
+  await expect(page.locator('.results-column').getByRole('status').filter({ hasText: 'Допустимое приближение' })).toHaveText('Допустимое приближение', { timeout: 35_000 });
   await expect(page.locator('.results-column')).not.toHaveAttribute('aria-live');
   await page.getByRole('button', { name: 'Цели и ограничения', exact: true }).click();
   await page.getByRole('textbox', { name: 'Минимум продукта 1', exact: true }).fill('1');
   await page.getByRole('button', { name: 'Результаты', exact: true }).click();
-  await expect(page.locator('.results-column').getByRole('status')).toContainText('Требуется пересчёт');
+  await expect(page.locator('.results-column').getByRole('status').filter({ hasText: 'Требуется пересчёт' })).toContainText('Требуется пересчёт');
 });
 
 test('основная навигация доступна клавиатурой, экраны помещаются в 390px', async ({ page }) => {

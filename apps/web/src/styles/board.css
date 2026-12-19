@@ -382,3 +382,9 @@
 .board-number .copy-value:hover {
   color: var(--accent-text);
 }
+
+.board-notice.is-error input {
+  display: block;
+  width: 100%;
+  margin-top: var(--space-2);
+}

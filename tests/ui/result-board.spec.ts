@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { createDefaultPlan } from '../../packages/domain/defaults';
 import type { Plan } from '../../packages/domain/types';
 import { largeOrder } from '../largeOrderFixture';
+import { liveInserts, watchLiveInserts } from './liveInserts';
 
 const order = () => { const plan = createDefaultPlan(catalog); plan.settings.objective = 'smooth-power'; plan.mode = 'target'; plan.targets[0].rate = 7.5; return plan; };
 async function solve(page: Page, plan: Plan) {
@@ -250,12 +251,44 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
   });
 }
 
-test('отказ буфера на табло остаётся ошибкой до следующего копирования', async ({ page }) => {
+test('уведомление о копировании: область status смонтирована заранее, каждое копирование меняет её содержимое', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await watchLiveInserts(page);
   await solve(page, order());
-  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => { throw new DOMException('Denied', 'NotAllowedError'); } } }));
   const next = page.locator('.board-next');
+  const status = next.getByRole('status');
+  await expect(status).toHaveCount(1);
+  await expect(status).toBeEmpty();
+  await expect(status).not.toBeVisible();
+  await status.evaluate(el => {
+    const changes: number[] = [];
+    (window as unknown as { statusChanges: number[] }).statusChanges = changes;
+    new MutationObserver(records => { for (const r of records) changes.push(r.addedNodes.length); }).observe(el, { childList: true });
+  });
+  const button = next.getByRole('button', { name: /: частота$/ });
+  await button.click();
+  await expect(status).toHaveText('Число скопировано');
+  await button.click();
+  await expect(status).toHaveText('Число скопировано');
+  const added = await page.evaluate(() => (window as unknown as { statusChanges: number[] }).statusChanges.filter(n => n > 0).length);
+  expect(added).toBe(2);
+  expect(await liveInserts(page)).toEqual([]);
+});
+
+test('отказ буфера на табло: плашка с полем числа, строки не двигаются, ошибка не гаснет по таймеру', async ({ page }) => {
+  await solve(page, order());
+  const next = page.locator('.board-next');
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => { throw new DOMException('Denied', 'NotAllowedError'); } } }));
+  await page.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished)));
+  const rows = () => next.evaluate(el => ({ height: el.getBoundingClientRect().height, rows: [...el.querySelectorAll('.board-specs > div, .board-flows li')].map(r => r.getBoundingClientRect().height) }));
+  const before = await rows();
   await next.getByRole('button', { name: /: частота$/ }).click();
-  await expect(next.getByRole('alert')).toContainText('Не удалось скопировать');
+  const alert = next.getByRole('alert');
+  await expect(alert).toContainText('Не удалось скопировать');
+  const field = alert.getByRole('textbox');
+  await expect(field).toHaveValue('100');
+  await expect(field).toHaveAttribute('aria-label', /^Число для ручного копирования: .+: частота$/);
+  expect(await rows()).toEqual(before);
   await page.waitForTimeout(4500);
-  await expect(next.getByRole('alert')).toBeVisible();
+  await expect(alert).toBeVisible();
 });
