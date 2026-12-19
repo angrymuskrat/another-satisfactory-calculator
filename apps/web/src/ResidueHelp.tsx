@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Catalog, Plan, ProductResult } from '../../../packages/domain/types';
 import { residueCandidates, sinkAvailable, type ResidueContext, type ResidueRoute } from '../../../packages/solver/residues';
 import { sourceLabel } from '../../../packages/domain/sourceLabel';
@@ -26,16 +26,21 @@ export function ResidueHelp({ catalog, plan, result, blocked, setPlan }: Props &
   }, [catalog, plan, result, blocked]);
   const [choice, setChoice] = useState('');
   const anchor = useRef<HTMLElement | null>(null);
+  const followed = useRef('');
+  // The final report swaps the select for a line, and removing the focused element drops the focus to the page.
+  const hadFocus = anchor.current !== null && document.activeElement === anchor.current;
+  useLayoutEffect(() => { if (hadFocus && document.activeElement === document.body) anchor.current?.focus({ preventScroll: true }); });
   const optionsKey = JSON.stringify(ids);
   useEffect(() => {
     const follow = () => {
       const itemId = ids.find(id => residueHref(id) === location.hash);
       if (!itemId) return;
+      followed.current = location.hash;
       setChoice(itemId);
       anchor.current?.focus();
       anchor.current?.scrollIntoView({ block: 'center' });
     };
-    follow();
+    if (location.hash !== followed.current) follow();
     window.addEventListener('hashchange', follow);
     return () => window.removeEventListener('hashchange', follow);
   }, [optionsKey]);
@@ -49,7 +54,10 @@ export function ResidueHelp({ catalog, plan, result, blocked, setPlan }: Props &
       {text.unassigned(itemName(catalog, id), format(only.rate, 3), unit(catalog.items.find(i => i.id === id)))}</p>
     : <label className="field-label">{text.byproduct}<select id={'residue-' + id} ref={element => { anchor.current = element; }} value={id} onChange={e => {
       setChoice(e.target.value);
-      if (location.hash.startsWith('#residue-')) history.replaceState(history.state, '', residueHref(e.target.value));
+      if (location.hash.startsWith('#residue-')) {
+        history.replaceState(history.state, '', residueHref(e.target.value));
+        followed.current = location.hash;
+      }
     }}>
       {ids.map(key => <option key={key} value={key}>{itemName(catalog, key)}</option>)}
     </select></label>}
