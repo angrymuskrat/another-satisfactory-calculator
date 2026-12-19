@@ -5,6 +5,7 @@ import { parsePlan } from '../domain/validation';
 import { emptyResult, solve } from './solve';
 import { solvePareto } from './pareto';
 import { findWorkingPlans } from './workingPlans';
+import { memoizedHighs } from './memoizedHighs';
 import { messageOf, msg, type Message } from '../domain/messages';
 
 export type { ProductionVariant, ProductionVariants } from '../domain/types';
@@ -12,7 +13,8 @@ export type VariantProgress = (report: ProductionVariants, pending: ProductionVa
 export interface VariantsMessage { report: ProductionVariants; pending: ProductionVariant['id'][]; done: boolean; requestId: string; error?: Message }
 
 /** Все решения используют исходные ограничения; бюджет машин и порядок затрат не меняют максимум выпуска. */
-export function solveVariants(catalog: Catalog, input: Plan, highs: Parameters<typeof solve>[2], deadline = performance.now() + 25000, onProgress?: VariantProgress, previous?: ProductionVariants): ProductionVariants {
+export function solveVariants(catalog: Catalog, input: Plan, rawHighs: Parameters<typeof solve>[2], deadline = performance.now() + 25000, onProgress?: VariantProgress, previous?: ProductionVariants): ProductionVariants {
+  const highs = memoizedHighs(rawHighs);
   if (usesPareto(input)) return solvePareto(catalog, input, highs, deadline, onProgress && (report => onProgress(report, [])), previous);
   const maximum = structuredClone(input);
   const economy = structuredClone(input);
@@ -58,10 +60,11 @@ export function solveVariants(catalog: Catalog, input: Plan, highs: Parameters<t
   const remaining = variants.filter(v => !previous || !hasSolution(v.result) || v.result.searchProgress);
   const refresh = (pending: string[]) => {
     for (const [i, variant] of variants.entries()) {
-      variant.sameAs = variants.slice(0, i).find(other => !other.sameAs && !other.result.searchProgress
-        && !variant.result.searchProgress && equivalentResults(other.result, variant.result))?.id;
+      variant.sameAs = variants.slice(0, i).find(other => !other.sameAs
+        && !other.result.searchProgress === !variant.result.searchProgress && equivalentResults(other.result, variant.result))?.id;
     }
-    report.equivalent = !pending.length && variants.slice(1).every(v => v.sameAs === 'maximum');
+    report.equivalent = !pending.length && variants.slice(1).every(v => v.sameAs === 'maximum')
+      && variants.every(v => !v.result.searchProgress);
     onProgress?.(structuredClone(report), pending);
   };
   if (!report.workingPlans?.length) {

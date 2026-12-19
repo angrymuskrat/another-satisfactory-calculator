@@ -188,12 +188,13 @@ describe('два проверенных варианта', () => {
       // Максимальный вариант не имеет лимита extraMachines; первый вызов
       // экономичного варианта начинается после первого решения целиком.
       const result = highs.solve(...args);
-      if (expired && result.Status === 'Optimal') return { ...result, Status: 'Time limit reached' as const };
+      if (expired && result.Status === 'Optimal') return { ...result, Status: 'Time limit reached' as const, Columns: {} };
       return result;
     } };
     // Реальный HiGHS решает максимум. Время переключается при втором parse/solve
     // через внешний срок, без подмены результата первого решения.
     const plan = ingots();
+    plan.settings.variantOptions = { outputLoss: 10, extraMachines: 1 };
     const baseSolve = timedHighs.solve; let previousLimit = Infinity;
     timedHighs.solve = (...args) => {
       const limit = Number(args[1]?.time_limit);
@@ -203,7 +204,8 @@ describe('два проверенных варианта', () => {
     };
     const result = solveVariants(catalog, plan, timedHighs, start + 25000);
     expect(result.variants[0].result.status).toBe('approximate');
-    expect(result.variants[1].result.status).toBe('timeout');
+    expect(result.variants[1].result.status).toBe('approximate');
+    expect(result.variants[1].result.searchProgress).toBeDefined();
     expect(result.equivalent).toBe(false);
   });
 });
@@ -234,5 +236,47 @@ describe('прогресс вариантов', () => {
     const report = solveVariants(catalog, plan, highs, undefined, () => { calls++; });
     expect(report.variants[0].result.status).toBe('error');
     expect(calls).toBe(0);
+  });
+});
+
+describe('повторные модели вариантов', () => {
+  it('не решает одну целочисленную модель повторно', () => {
+    const plan = createDefaultPlan(catalog);
+    plan.mode = 'target';
+    plan.settings.enabledRecipeIds = ['iron-ingot', 'iron-plate'];
+    plan.targets = [{ itemId: 'iron-plate', rate: 60, scale: 1, weight: 1 }];
+    plan.sources = [{ id: 'ore', itemId: 'iron-ore', kind: 'flow', limit: 200, count: 1, purity: 1, clock: 100, minerId: '' }];
+    const integerModels: string[] = [];
+    const counting: typeof highs = { ...highs, solve: (lp, options) => {
+      if (lp.includes('\nGenerals\n')) integerModels.push(lp);
+      return highs.solve(lp, options);
+    } };
+    const report = solveVariants(catalog, plan, counting, performance.now() + 20000);
+    for (const v of report.variants) {
+      expect(v.result.steps.reduce((sum, s) => sum + s.installedMachines, 0)).toBe(6);
+      expect(validateResult(catalog, v.plan, v.result).errors).toEqual([]);
+    }
+    expect(integerModels.length - new Set(integerModels).size).toBe(0);
+  });
+  it('показывает одинаковые незавершённые планы один раз, не объявляя варианты равными', () => {
+    const plan = createDefaultPlan(catalog);
+    plan.mode = 'target';
+    plan.settings.enabledRecipeIds = ['iron-ingot', 'iron-plate'];
+    plan.targets = [{ itemId: 'iron-plate', rate: 60, scale: 1, weight: 1 }];
+    plan.sources = [{ id: 'ore', itemId: 'iron-ore', kind: 'flow', limit: 200, count: 1, purity: 1, clock: 100, minerId: '' }];
+    let machineCountObjective: string | undefined;
+    const interrupted: typeof highs = { ...highs, solve: (lp, options) => {
+      const solution = highs.solve(lp, options);
+      if (!lp.includes('\nGenerals\n')) return solution;
+      const objective = lp.split('\n')[1];
+      machineCountObjective ??= objective;
+      return objective === machineCountObjective ? solution : ({ ...solution, Status: 'Time limit reached' } as typeof solution);
+    } };
+    const report = solveVariants(catalog, plan, interrupted, performance.now() + 20000);
+    const [maximum, economy] = report.variants;
+    expect(maximum.result.searchProgress).toBeDefined();
+    expect(economy.result.searchProgress).toBeDefined();
+    expect(economy.sameAs).toBe('maximum');
+    expect(report.equivalent).toBe(false);
   });
 });
