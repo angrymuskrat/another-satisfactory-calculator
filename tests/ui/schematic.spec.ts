@@ -14,6 +14,8 @@ async function calculate(page: Page, mode: 'target' | 'maximize' = 'target', con
   await chooseMaximum(page);
   const fixed = plan.expansion === 'keep' && plan.lines?.every(line => line.locked);
   await expect(page.locator(fixed ? '.status-badge.optimal' : '.status-badge.approximate').first()).toBeVisible({ timeout: 30000 });
+  // The final answer removes the progress row above the result and shifts the page under the next click.
+  await expect(page.locator('.solve-progress')).toHaveCount(0, { timeout: 30000 });
 }
 
 const chooseDetail = (graph: Locator, name: 'Подробно' | 'Кратко') => graph.getByRole('group', { name: 'Уровень карточек', exact: true }).getByRole('button', { name, exact: true }).click();
