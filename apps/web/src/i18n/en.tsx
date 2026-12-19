@@ -460,7 +460,7 @@ export const en: Messages = {
     allMamTrees: 'All MAM trees',
     filterLabel: 'Recipe state',
     state: { all: 'All', available: 'Available', enabled: 'Allowed', disabled: 'Turned off', closed: 'Locked' },
-    stateAvailableHelp: 'The recipe is unlocked and allowed, and its building is unlocked and allowed.',
+    stateAvailableHelp: 'The recipe and its building are unlocked and allowed.',
     alternateOnly: 'Alternates only',
     resetFilters: 'Reset filters',
     noWorldClosed: 'With no world selected there are no locked recipes: every recipe counts as unlocked.',

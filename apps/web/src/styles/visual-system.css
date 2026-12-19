@@ -284,7 +284,8 @@ td .copy-value {
 .catalog-toolbar {
   align-items: start;
 }
-.catalog-filters {
+.catalog-filters,
+.catalog-order {
   display: contents;
 }
 .catalog-filters[hidden],
@@ -302,7 +303,11 @@ td .copy-value {
   flex-direction: column;
   min-width: 0;
 }
+.catalog-toolbar {
+  --filter-label-line: calc(var(--text-sm) * 1.2);
+}
 .catalog-filter > .field-label {
+  line-height: var(--filter-label-line);
   margin-bottom: var(--space-1);
   overflow: hidden;
   white-space: nowrap;
@@ -316,9 +321,8 @@ td .copy-value {
   margin: 0;
 }
 @media (min-width: 721px) {
-  /* Выравнивание по полям ввода: высота подписи 15 px и отступ var(--space-1). */
   .catalog-filters > .setup-check {
-    margin-top: 19px;
+    margin-top: calc(var(--filter-label-line) + var(--space-1));
   }
 }
 .catalog-state > .segmented {
@@ -357,7 +361,11 @@ td .copy-value {
     flex: 1 1 100%;
   }
   .catalog-filters > .catalog-filter {
-    flex: 1 1 auto;
+    flex: 0 1 auto;
+  }
+  .catalog-order {
+    display: flex;
+    gap: var(--space-3);
   }
   .catalog-filter > select {
     field-sizing: content;

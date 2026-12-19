@@ -36,10 +36,11 @@ test('уровни заголовков h1 → h2 → h3 без пропуско
 test('1920: поиск над фильтрами, первый ряд — область, категория, источник и состояние в одной строке и без обрезки выбранного значения', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await openRecipes(page);
-  const filters = page.locator('.catalog-filters > .catalog-filter');
+  const filters = page.locator('.catalog-filters .catalog-filter');
   const tops = () => filters.evaluateAll(nodes => nodes.map(node => Math.round(node.getBoundingClientRect().top)));
-  const [scope, category, source, state] = await tops();
+  const [scope, category, source, state, sort, mode] = await tops();
   expect(new Set([scope, category, source, state]).size).toBe(1);
+  expect(mode).toBe(sort);
   await expect(page.getByText('Область поиска', { exact: true })).toBeVisible();
   const clipped = await page.locator('.catalog-toolbar select').evaluateAll(selects => {
     const context = document.createElement('canvas').getContext('2d')!;
@@ -47,8 +48,8 @@ test('1920: поиск над фильтрами, первый ряд — обл
       const style = getComputedStyle(select as HTMLSelectElement);
       context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
       const text = (select as HTMLSelectElement).selectedOptions[0]!.text;
-      const room = select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-      return context.measureText(text).width > room;
+      const room = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce((width, side) => width - parseFloat(style[side as 'paddingLeft']), select.getBoundingClientRect().width);
+      return context.measureText(text).width > room + .1;
     }).map(select => (select as HTMLSelectElement).selectedOptions[0]!.text);
   });
   expect(clipped).toEqual([]);
@@ -264,6 +265,20 @@ test('1920: флажок «Только альтернативные» виде�
   expect(own!.right).toBeLessThanOrEqual(panel.right);
   expect(own!.left).toBeGreaterThanOrEqual(panel.left);
   for (const other of others) expect(own!.right <= other.left || own!.left >= other.right || own!.bottom <= other.top || own!.top >= other.bottom).toBe(true);
+});
+
+for (const fontSize of [16, 24]) test(`шрифт браузера ${fontSize} px: флажок «Только альтернативные» стоит по центру полей своего ряда, поля не шире содержимого`, async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await openRecipes(page);
+  await page.evaluate(size => { document.documentElement.style.fontSize = `${size * .9375}px`; }, fontSize);
+  const { check, fields, toolbar } = await page.evaluate(() => {
+    const rect = (node: Element) => node.getBoundingClientRect().toJSON() as DOMRect;
+    return { check: rect(document.querySelector('.catalog-filters > .setup-check')!), fields: [...document.querySelectorAll('.catalog-filters select, .catalog-state > .segmented')].map(rect), toolbar: rect(document.querySelector('.catalog-toolbar')!) };
+  });
+  const row = fields.filter(field => field.top < check.bottom && field.bottom > check.top);
+  expect(row.length).toBeGreaterThan(0);
+  for (const field of row) expect(Math.abs(check.top + check.height / 2 - field.top - field.height / 2)).toBeLessThanOrEqual(1);
+  for (const field of fields) expect(field.width).toBeLessThan(toolbar.width / 2);
 });
 
 test('1440: выбор «Доступных» не сдвигает «Сортировку» и «Единицы»', async ({ page }) => {
