@@ -1,12 +1,14 @@
 import type loadHighs from 'highs';
-import type { Catalog, Plan, ProductResult, ProductionVariants } from '../domain/types';
+import type { Catalog, Item, Plan, ProductResult, ProductionVariants } from '../domain/types';
 import { parsePlan } from '../domain/validation';
 import { effectivePlan } from '../domain/availability';
 import { applyBatch } from '../domain/batch';
+import { shipmentLimit, sinkAccepts } from '../domain/disposal';
 import { BOOST_POWER_EXPONENT, CLOCK_POWER_EXPONENT } from '../domain/gameMechanics';
 import { producesOutput } from './diagnoseSupply';
 import { materialBalance } from './materialBalance';
 import { Model, add, dot, type Expression } from './model';
+import { sinkAvailable } from './residues';
 
 const MIN_RESIDUE = 1e-6;
 
@@ -14,6 +16,8 @@ const MIN_RESIDUE = 1e-6;
 export function diagnoseResidues(catalog: Catalog, input: Plan, highs: Awaited<ReturnType<typeof loadHighs>>, deadline = performance.now() + 800): ProductResult[] {
   try {
     const plan = effectivePlan(catalog, applyBatch(parsePlan(input)));
+    // Generator waste is outside this balance, so the list would silently miss it.
+    if (plan.settings.selfSupply) return [];
     const model = new Model();
     const { balances, recipes, available } = materialBalance(catalog, plan, model);
     const targets = new Map(plan.targets.map(t => [t.itemId, t.rate]));
@@ -40,8 +44,10 @@ export function diagnoseResidues(catalog: Catalog, input: Plan, highs: Awaited<R
     }));
     const cycles = run(power);
     if (!cycles) return [];
-    return [...balances].filter(([itemId]) => !targets.has(itemId))
-      .map(([itemId, balance]) => ({ itemId, rate: dot(balance, cycles) }))
+    const sink = plan.settings.allowSink && sinkAvailable(catalog, plan);
+    const hasOutlet = (item: Item) => sink && sinkAccepts(item) || !!plan.exports?.some(e => e.itemId === item.id && shipmentLimit(plan, item, e) > 0);
+    return catalog.items.filter(item => !targets.has(item.id) && !hasOutlet(item))
+      .map(item => ({ itemId: item.id, rate: dot(balances.get(item.id)!, cycles) }))
       .filter(f => f.rate > MIN_RESIDUE)
       .sort((a, b) => Math.abs(a.rate - b.rate) > MIN_RESIDUE ? b.rate - a.rate : a.itemId < b.itemId ? -1 : 1);
   } catch {

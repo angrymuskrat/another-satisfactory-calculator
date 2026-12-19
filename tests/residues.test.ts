@@ -163,6 +163,39 @@ describe('побочные продукты, которым нужен отво�
     expect(diagnoseResidues(catalog, { ...fuel(), schemaVersion: 2 as 1 }, highs)).toEqual([]);
   });
 
+  it('не называет предмет, который примет доступный утилизатор', () => {
+    const plan = fuel();
+    plan.settings.allowSink = true;
+    plan.settings.powerLimit = 0;
+    expect(solve(catalog, plan, highs).products[0].rate).toBe(0);
+    expect(diagnoseResidues(catalog, plan, highs)).toEqual([]);
+    plan.settings.buildingLimits = { 'awesome-sink': 0 };
+    expect(diagnoseResidues(catalog, plan, highs).map(f => f.itemId)).toEqual(['polymer-resin']);
+    const both = order([['fuel', 40], ['plastic', 20]], [['crude-oil', 300]], ['fuel', 'plastic']);
+    both.settings.allowSink = true;
+    expect(diagnoseResidues(catalog, both, highs)).toEqual([{ itemId: 'heavy-oil-residue', rate: expect.closeTo(10, 6) }]);
+  });
+
+  it('не называет предмет с действующей отгрузкой', () => {
+    const shipped = (itemId: string, limit: number, name = 'Соседняя фабрика', processFluidsOnSite = false) => {
+      const plan = order([['fuel', 40], ['plastic', 20]], [['crude-oil', 300]], ['fuel', 'plastic']);
+      plan.exports = [{ itemId, limit, name }];
+      plan.settings.processFluidsOnSite = processFluidsOnSite;
+      return diagnoseResidues(catalog, plan, highs).map(f => f.itemId);
+    };
+    expect(shipped('polymer-resin', 30)).toEqual(['heavy-oil-residue']);
+    expect(shipped('heavy-oil-residue', 10)).toEqual(['polymer-resin']);
+    expect(shipped('polymer-resin', 0)).toEqual(['polymer-resin', 'heavy-oil-residue']);
+    expect(shipped('polymer-resin', 30, ' ')).toEqual(['polymer-resin', 'heavy-oil-residue']);
+    expect(shipped('heavy-oil-residue', 10, 'Соседняя фабрика', true)).toEqual(['polymer-resin', 'heavy-oil-residue']);
+  });
+
+  it('с собственной электростанцией не даёт неполного списка без отходов генератора', () => {
+    const plan = fuel(null);
+    plan.settings.selfSupply = 'uranium';
+    expect(diagnoseResidues(catalog, plan, highs)).toEqual([]);
+  });
+
   it('дополняет отчёт только при нулевом выпуске без дефицита сырья и рабочих планов', () => {
     const plan = fuel();
     const zero = { ...emptyResult('optimal', plainText('')), products: [{ itemId: 'fuel', rate: 0 }] };
