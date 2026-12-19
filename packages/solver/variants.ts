@@ -14,8 +14,8 @@ export interface VariantsMessage { report: ProductionVariants; pending: Producti
 
 /** Все решения используют исходные ограничения; бюджет машин и порядок затрат не меняют максимум выпуска. */
 export function solveVariants(catalog: Catalog, input: Plan, rawHighs: Parameters<typeof solve>[2], deadline = performance.now() + 25000, onProgress?: VariantProgress, previous?: ProductionVariants): ProductionVariants {
+  if (usesPareto(input)) return solvePareto(catalog, input, rawHighs, deadline, onProgress && (report => onProgress(report, [])), previous);
   const highs = memoizedHighs(rawHighs);
-  if (usesPareto(input)) return solvePareto(catalog, input, highs, deadline, onProgress && (report => onProgress(report, [])), previous);
   const maximum = structuredClone(input);
   const economy = structuredClone(input);
   const resources = structuredClone(input);

@@ -185,16 +185,14 @@ describe('два проверенных варианта', () => {
     const start = performance.now();
     let expired = false;
     const timedHighs: typeof highs = { ...highs, solve: (...args: Parameters<typeof highs.solve>) => {
-      // Максимальный вариант не имеет лимита extraMachines; первый вызов
-      // экономичного варианта начинается после первого решения целиком.
+      // Первую модель «Экономии» берёт из кеша; срок истекает на следующей новой модели.
       const result = highs.solve(...args);
-      if (expired && result.Status === 'Optimal') return { ...result, Status: 'Time limit reached' as const, Columns: {} };
+      if (expired && result.Status === 'Optimal') return { ...result, Status: 'Time limit reached' as const };
       return result;
     } };
     // Реальный HiGHS решает максимум. Время переключается при втором parse/solve
     // через внешний срок, без подмены результата первого решения.
     const plan = ingots();
-    plan.settings.variantOptions = { outputLoss: 10, extraMachines: 1 };
     const baseSolve = timedHighs.solve; let previousLimit = Infinity;
     timedHighs.solve = (...args) => {
       const limit = Number(args[1]?.time_limit);
@@ -239,44 +237,53 @@ describe('прогресс вариантов', () => {
   });
 });
 
+function ironPlates(): Plan {
+  const plan = createDefaultPlan(catalog);
+  plan.mode = 'target';
+  plan.settings.enabledRecipeIds = ['iron-ingot', 'iron-plate'];
+  plan.targets = [{ itemId: 'iron-plate', rate: 60, scale: 1, weight: 1 }];
+  plan.sources = [{ id: 'ore', itemId: 'iron-ore', kind: 'flow', limit: 200, count: 1, purity: 1, clock: 100, minerId: '' }];
+  return plan;
+}
+
+function interruptedAfterMachineCount(): typeof highs {
+  let machineCountObjective: string | undefined;
+  return { ...highs, solve: (lp, options) => {
+    const solution = highs.solve(lp, options);
+    if (!lp.includes('\nGenerals\n')) return solution;
+    const objective = lp.split('\n')[1];
+    machineCountObjective ??= objective;
+    return objective === machineCountObjective ? solution : ({ ...solution, Status: 'Time limit reached' } as typeof solution);
+  } };
+}
+
 describe('повторные модели вариантов', () => {
   it('не решает одну целочисленную модель повторно', () => {
-    const plan = createDefaultPlan(catalog);
-    plan.mode = 'target';
-    plan.settings.enabledRecipeIds = ['iron-ingot', 'iron-plate'];
-    plan.targets = [{ itemId: 'iron-plate', rate: 60, scale: 1, weight: 1 }];
-    plan.sources = [{ id: 'ore', itemId: 'iron-ore', kind: 'flow', limit: 200, count: 1, purity: 1, clock: 100, minerId: '' }];
     const integerModels: string[] = [];
     const counting: typeof highs = { ...highs, solve: (lp, options) => {
       if (lp.includes('\nGenerals\n')) integerModels.push(lp);
       return highs.solve(lp, options);
     } };
-    const report = solveVariants(catalog, plan, counting, performance.now() + 20000);
+    const report = solveVariants(catalog, ironPlates(), counting, performance.now() + 20000);
     for (const v of report.variants) {
       expect(v.result.steps.reduce((sum, s) => sum + s.installedMachines, 0)).toBe(6);
       expect(validateResult(catalog, v.plan, v.result).errors).toEqual([]);
     }
     expect(integerModels.length - new Set(integerModels).size).toBe(0);
   });
-  it('показывает одинаковые незавершённые планы один раз, не объявляя варианты равными', () => {
-    const plan = createDefaultPlan(catalog);
-    plan.mode = 'target';
-    plan.settings.enabledRecipeIds = ['iron-ingot', 'iron-plate'];
-    plan.targets = [{ itemId: 'iron-plate', rate: 60, scale: 1, weight: 1 }];
-    plan.sources = [{ id: 'ore', itemId: 'iron-ore', kind: 'flow', limit: 200, count: 1, purity: 1, clock: 100, minerId: '' }];
-    let machineCountObjective: string | undefined;
-    const interrupted: typeof highs = { ...highs, solve: (lp, options) => {
-      const solution = highs.solve(lp, options);
-      if (!lp.includes('\nGenerals\n')) return solution;
-      const objective = lp.split('\n')[1];
-      machineCountObjective ??= objective;
-      return objective === machineCountObjective ? solution : ({ ...solution, Status: 'Time limit reached' } as typeof solution);
-    } };
-    const report = solveVariants(catalog, plan, interrupted, performance.now() + 20000);
+  it('показывает одинаковые незавершённые планы один раз', () => {
+    const report = solveVariants(catalog, ironPlates(), interruptedAfterMachineCount(), performance.now() + 20000);
     const [maximum, economy] = report.variants;
     expect(maximum.result.searchProgress).toBeDefined();
     expect(economy.result.searchProgress).toBeDefined();
     expect(economy.sameAs).toBe('maximum');
+  });
+  it('не объявляет равными варианты, у которых все планы незавершённые', () => {
+    const plan = ingots();
+    plan.settings.buildingLimits = { smelter: 1 };
+    const report = solveVariants(catalog, plan, interruptedAfterMachineCount(), performance.now() + 20000);
+    expect(report.variants.every(v => v.result.searchProgress)).toBe(true);
+    expect(report.variants.slice(1).map(v => v.sameAs)).toEqual(['maximum', 'maximum', 'maximum']);
     expect(report.equivalent).toBe(false);
   });
 });
