@@ -19,7 +19,7 @@ export const BuildingSummary = memo(function BuildingSummary({ catalog, model, b
   const nameOf = (buildingId: string) => { const name = buildingName(catalog, buildingId); return name ? renderMessage(name, t) : buildingId; };
   const typeRow = (row: BuildingSummaryRow) => <details className="board-type" key={`${row.kind}:${row.buildingId}`}>
     <summary><ItemIcon item={catalog.buildings.find(b => b.id === row.buildingId)} size={22} /><span>{nameOf(row.buildingId)}</span>{' '}<span className="board-number">{row.built} / {row.count}</span></summary>
-    <p>{row.groups.map(group => text.group(renderMessage(group.name, t), group.count, format(group.clock, 6))).join('\u00a0· ')}</p>
+    <ul>{row.groups.map(group => <li key={group.id}><span>{renderMessage(group.name, t)}{!!group.somersloops && t.quickOrder.amplifiersPerMachine(group.somersloops)}</span>{' '}<span className="board-number">{text.group(group.count, format(group.clock, 6))}</span></li>)}</ul>
   </details>;
   const hidden = rows.slice(SHOWN_TYPES);
   const { items, unknown, knownMachines, totalMachines } = model.materials;

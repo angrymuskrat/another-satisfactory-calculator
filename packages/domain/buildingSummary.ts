@@ -7,7 +7,7 @@ export interface BuildingSummaryRow {
   kind: ConstructionGroup['kind'];
   count: number;
   built: number;
-  groups: { id: string; name: Message; count: number; built: number; clock: number }[];
+  groups: { id: string; name: Message; count: number; built: number; clock: number; somersloops: number }[];
 }
 
 /** A sink group is named after its building; with one sunk item that item tells the groups apart. */
@@ -23,7 +23,7 @@ export function buildingSummary(model: ConstructionModel, built: BuiltRanges): B
       const done = builtCount(built, [{ id: group.id, first: 0, count: group.count }]);
       row.count += group.count;
       row.built += done;
-      row.groups.push({ id: group.id, name: groupName(group), count: group.count, built: done, clock: group.clock });
+      row.groups.push({ id: group.id, name: groupName(group), count: group.count, built: done, clock: group.clock, somersloops: group.somersloops ?? 0 });
       rows.set(group.buildingId, row);
     }
     for (const row of rows.values()) row.groups.sort((a, b) => b.count - a.count);

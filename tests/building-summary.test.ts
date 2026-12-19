@@ -83,9 +83,26 @@ describe('панель «Завод по типам»', () => {
   it('показывает построено / всего и рецепты с частотой на языке интерфейса', () => {
     const model = wholeFactory(), plate = model.production.find(g => g.recipeId === 'iron-plate')!;
     const built = markBuilt({}, [{ id: plate.id, first: 0, count: 2 }], true);
-    expect(text(html(model, built))).toContain('Конструктор 2 / 7 Винты × 4 (100%) · Железная пластина × 3 (100%)');
+    expect(text(html(model, built))).toContain('Конструктор 2 / 7 Винты × 4 (100%) Железная пластина × 3 (100%)');
     setActiveLocale({ id: 'en', tag: 'en-US' });
-    expect(text(html(model, built))).toContain('Constructor 2 / 7 Screws × 4 (100%) · Iron Plate × 3 (100%)');
+    expect(text(html(model, built))).toContain('Constructor 2 / 7 Screws × 4 (100%) Iron Plate × 3 (100%)');
+  });
+
+  it('каждый рецепт типа — отдельный пункт списка', () => {
+    const type = html(factory([['iron-plate', 3], ['screw', 4]], [])).match(/<details class="board-type">.*?<\/details>/)![0];
+    expect([...type.matchAll(/<li>(.*?)<\/li>/g)].map(m => text(m[1]).trim())).toEqual(['Винты × 4 (100%)', 'Железная пластина × 3 (100%)']);
+  });
+
+  it('настройки одного рецепта с разным усилением подписаны по-разному', () => {
+    const model = factory([['iron-plate', 3]], []), [plain] = model.production;
+    const boosted = { ...model, production: [plain, { ...plain, id: 'boost:iron-plate:1', count: 2, somersloops: 1 }] };
+    const shown = text(html(boosted));
+    expect(shown).toContain('Железная пластина × 3 (100%)');
+    expect(shown).toContain('Железная пластина · усилителей на машину 1 × 2 (100%)');
+  });
+
+  it('стоимость названа суммой по всем машинам, включая отмеченные и уже стоящие', () => {
+    expect(text(html(factory([['iron-plate', 3]], [])))).toContain('По всем машинам завода, включая отмеченные и уже стоящие: стоимость известна для 3 из 3.');
   });
 
   it('без машин панели нет', () => {

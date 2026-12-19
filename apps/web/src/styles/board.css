@@ -223,8 +223,19 @@
 .board-flows li,
 .board-raw-row > div {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: 0 var(--space-3);
+}
+/* The base width is the longest word, so the number moves to its own line only when it would cover the name. */
+.board-flows li > span:first-child,
+.board-raw-row > div:not(.board-meter) > span:first-child {
+  flex: 1 1 auto;
+  width: min-content;
+}
+.board-flows li > span:last-child,
+.board-raw-row > div:not(.board-meter) > span:last-child {
+  margin-left: auto;
 }
 .board-flows li .board-number,
 .board-raw-row .board-number {
@@ -280,14 +291,26 @@
   color: var(--text-2);
   white-space: nowrap;
 }
-.board-type > p,
+.board-type > ul,
 .board-cost > p,
 .board-cost small {
   color: var(--muted);
   font-size: var(--text-sm);
 }
-.board-type > p {
+.board-type > ul {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
   padding: 0 0 var(--space-2) var(--space-5);
+  list-style: none;
+}
+.board-type li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+.board-type li > span:first-child {
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 .board-cost {
@@ -316,11 +339,13 @@
 }
 
 .board-energy-values {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-3);
 }
 .board-energy-values p {
+  flex: 1 0 calc(50% - var(--space-3) / 2);
+  min-width: max-content;
   display: grid;
   gap: var(--space-1);
   color: var(--muted);

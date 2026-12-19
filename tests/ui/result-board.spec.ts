@@ -39,6 +39,8 @@ test('1920×1080: цель, «Дальше строим», «Построено�
   await expect(page.locator('.board-built')).toContainText('0/ 14');
   await expect(page.locator('.board-energy')).toContainText('65,64');
   await expect(page.locator('.board-raw')).toContainText('90 / 120 шт/мин');
+  const filled = await page.locator('.board-raw .board-meter').evaluate(el => el.firstElementChild!.getBoundingClientRect().width / el.clientWidth);
+  expect(filled).toBeCloseTo(0.75, 2);
 });
 
 test('блоки прежнего обзора доступны в разделах под табло, «Построить» открыт первым', async ({ page }) => {
@@ -299,12 +301,12 @@ const typeRow = (page: Page, name: string) => types(page).locator('.board-type')
 test('«Завод по типам»: строка раскрывается с клавиатуры и остаётся открытой после отметки, итоги равны «Построено»', async ({ page }) => {
   await solve(page, order());
   const smelter = typeRow(page, 'Плавильня');
-  const recipes = smelter.locator('> p');
+  const recipes = smelter.locator('> ul > li');
   await expect(smelter.locator('> summary')).toContainText('0 / 3');
   await expect(recipes).toBeHidden();
   await smelter.locator('> summary').focus();
   await page.keyboard.press('Enter');
-  await expect(recipes).toHaveText(/^Железный слиток\u00a0×\u00a03\u00a0\([\d,]+%\)$/);
+  await expect(recipes).toHaveText([/^Железный слиток × 3 \([\d,]+%\)$/]);
   await markReady(page).click();
   await expect(page.locator('.board-next')).toContainText('Плавильня');
   const clock = await page.locator('.board-next').getByRole('button', { name: /: частота$/ }).innerText();
@@ -324,15 +326,43 @@ test('«Завод по типам» на устаревшем плане ост
   await page.getByRole('textbox', { name: 'Название плана' }).fill('Другой');
   await expect(page.locator('.stale-notice')).toBeVisible();
   const miner = typeRow(page, 'Буровая установка');
-  await expect(miner.locator('> p')).toBeVisible();
+  await expect(miner.locator('> ul')).toBeVisible();
   await markReady(page).click();
   await expect(miner.locator('> summary')).toContainText('1 / 1');
+});
+
+/** Text of one panel drawn over other text of it, or past its right edge. */
+const textCollisions = (page: Page) => board(page).evaluate(el => [...el.querySelectorAll('.board-panel')].flatMap(panel => {
+  const edge = panel.getBoundingClientRect().right, texts: { text: string; r: DOMRect }[] = [];
+  const walker = document.createTreeWalker(panel, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (!node.parentElement!.checkVisibility()) continue;
+    const range = document.createRange(); range.selectNodeContents(node);
+    for (const r of range.getClientRects()) if (r.width > 1 && node.textContent!.trim()) texts.push({ text: node.textContent!.trim(), r });
+  }
+  // Boxes of neighbouring lines touch, so only an overlap of half a line counts.
+  const collide = (a: DOMRect, b: DOMRect) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1
+    && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > Math.min(a.height, b.height) / 2;
+  return [...texts.flatMap((a, i) => texts.slice(i + 1).filter(b => collide(a.r, b.r)).map(b => `${a.text} × ${b.text}`)),
+    ...texts.filter(t => t.r.right > edge).map(t => `${t.text} →`)];
+}));
+
+test('название и число не пересекаются в «Дальше строим» и других панелях на любой ширине', async ({ page }) => {
+  await solve(page, order());
+  for (let i = 0; i < 2; i++) await markReady(page).click();
+  await expect(page.locator('.board-next').getByRole('button', { name: /: Вход, / }).first()).toBeVisible();
+  for (const width of [390, 768, 1024, 1280, 1440, 1600, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await textCollisions(page), `${width} px`).toEqual([]);
+  }
 });
 
 for (const width of [390, 1024, 1440, 1600, 1920]) {
   test(`${width} px: раскрытый «Завод по типам» и стоимость не дают прокрутки вбок и наложений`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await openLargeOrder(page);
+    await expect(types(page)).toBeVisible();
+    await expect(types(page).locator('.board-type')).toHaveCount(7);
     for (const summary of await types(page).locator('summary').all()) { await summary.focus(); await page.keyboard.press('Enter'); }
     const closed = await types(page).locator('details:not([open])').count();
     expect(closed).toBe(0);
@@ -347,6 +377,7 @@ for (const width of [390, 1024, 1440, 1600, 1920]) {
     });
     expect(overlaps).toEqual([]);
     expect(overflowing).toEqual([]);
+    expect(await textCollisions(page)).toEqual([]);
     if (width === 390) expect((await types(page).boundingBox())!.y).toBeGreaterThan((await page.locator('.board-next').boundingBox())!.y);
   });
 }

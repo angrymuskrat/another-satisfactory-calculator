@@ -5,7 +5,7 @@ import type { ConstructionGroup, ConstructionModel } from '../../../packages/dom
 import { orderDependencies } from '../../../packages/domain/dependencies';
 import { batchEstimate } from '../../../packages/domain/batch';
 import { sourceLabel } from '../../../packages/domain/sourceLabel';
-import type { MachineSpan, SchematicModel, SchematicNode } from '../../../packages/domain/schematic';
+import { buildingName, type MachineSpan, type SchematicModel, type SchematicNode } from '../../../packages/domain/schematic';
 import { builtCount, type BuiltRanges, type constructionDependencies, type NextBuildStep } from '../../../packages/domain/constructionProgress';
 import { format, ItemIcon, unit } from './controls';
 import { BuildingSummary } from './BuildingSummary';
@@ -81,8 +81,7 @@ export function ResultBoard({ catalog, plan, result, model, order, built, progre
   const settings = plan.settings;
   const entry = step && step.kind !== 'done' ? order.find(e => e.id === step.id) : undefined;
   const current = entry?.group, node = entry?.node, supply = node?.kind === 'source';
-  const machine = current && (current.kind === 'extraction' ? catalog.miners.find(b => b.id === current.buildingId) : catalog.buildings.find(b => b.id === current.buildingId));
-  const stepName = node ? renderMessage(node.label, t) : current ? gameName(current.kind === 'extraction' ? 'miner' : 'building', current.buildingId, machine?.name ?? current.buildingId) : '';
+  const stepName = node ? renderMessage(node.label, t) : current ? renderMessage(buildingName(catalog, current.buildingId) ?? current.name, t) : '';
   const flows = (title: string, list: ConstructionGroup['averageInputs']) => <div><h4>{title}</h4>{list.length ? <ul>{list.map(f => <li key={f.itemId}><span><ItemIcon item={item(f.itemId)} size={18} />{name(f.itemId)}</span><span className="board-number"><CopyNumber value={f.rate} label={text.flowLabel(stepName, title, name(f.itemId))} suffix={unit(item(f.itemId))} onNotice={showNotice} /></span></li>)}</ul> : <p>{text.none}</p>}</div>;
   return <section className="result-board" aria-label={text.label}>
     <div className="board-stack">

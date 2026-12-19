@@ -1141,11 +1141,11 @@ export const en: Messages = {
   buildingSummary: {
     title: 'Factory by type',
     legend: 'built / total',
-    group: (name: string, count: number, clock: string) => `${name}\u00a0×\u00a0${count}\u00a0(${clock}%)`,
+    group: (count: number, clock: string) => `× ${count} (${clock}%)`,
     moreTypes: (count: number) => countOf(count, 'more type', 'more types'),
     cost: 'Build cost',
     costUnknown: (count: number) => `excludes ${countOf(count, 'machine', 'machines')} of unknown cost`,
-    costScope: (known: number, total: number) => `Machines counted: ${known} of ${total}, including built ones.`,
+    costScope: (known: number, total: number) => `For all factory machines, including marked and existing ones: cost known for ${known} of ${total}.`,
   },
   alternatesRanking: {
     verdicts: { output: 'More output', feasibility: 'Order feasible', 'reachable-output': 'Larger reachable share', cost: 'Cheaper by goal order', none: 'No improvement', unknown: 'Not determined' },
