@@ -108,13 +108,13 @@ export function Recipes({ catalog, plan, setPlan, store, activeFactoryId }: Reci
     searchRef.current?.focus();
   };
   const stateHelpId = useId();
-  const sourceNames: Record<string, string> = { hub: t.recipes.source.hub, 'hard-drive': t.recipes.source.hardDrive, mam: t.recipes.source.mam, other: t.recipes.source.other };
+  const sourceNames: Record<string, string> = { all: t.recipes.source.all, hub: t.recipes.source.hub, 'hard-drive': t.recipes.source.hardDrive, mam: t.recipes.source.mam, other: t.recipes.source.other };
   const emptyConditions = [
     query.trim() && t.recipes.conditionSearch(query.trim()),
     state !== 'all' && t.recipes.conditionState(t.recipes.state[state]),
     alternateOnly && t.recipes.conditionAlternateOnly,
     category && t.recipes.conditionCategory(gameName('category', category, category)),
-    source !== 'all' && t.recipes.conditionSource(sourceNames[source] ?? source),
+    source !== 'all' && t.recipes.conditionSource(sourceNames[source]),
     tree && t.recipes.conditionTree(gameName('researchTree', tree, catalog.researchTrees?.find(r => r.id === tree)?.name ?? tree)),
   ].filter((condition): condition is string => !!condition);
   const cardHeading = sort === 'category' ? 'h4' : 'h3';
@@ -130,17 +130,17 @@ export function Recipes({ catalog, plan, setPlan, store, activeFactoryId }: Reci
       <div className="catalog-filters" id={filtersId} hidden={!filtersOpen}>
         <label className="catalog-filter"><span className="field-label">{t.recipes.filterCaption.scope}</span><select aria-label={t.recipes.scopeLabel} value={scope} onChange={e => setScope(e.target.value as SearchScope)}><option value="all">{t.recipes.scope.all}</option><option value="produces">{t.recipes.scope.produces}</option><option value="uses">{t.recipes.scope.uses}</option></select></label>
         <label className="catalog-filter"><span className="field-label">{t.recipes.filterCaption.category}</span><select aria-label={t.recipes.categoryLabel} value={category} onChange={e => setCategory(e.target.value)}><option value="">{t.recipes.allCategories}</option>{catalog.categories.map(c => <option key={c} value={c}>{gameName('category', c, c)}</option>)}</select></label>
-        <label className="catalog-filter"><span className="field-label">{t.recipes.filterCaption.source}</span><select aria-label={t.recipes.sourceLabel} value={source} onChange={e => { setSource(e.target.value); if (e.target.value !== 'mam') setTree(''); }}><option value="all">{t.recipes.source.all}</option><option value="hub">{t.recipes.source.hub}</option><option value="hard-drive">{t.recipes.source.hardDrive}</option><option value="mam">{t.recipes.source.mam}</option><option value="other">{t.recipes.source.other}</option></select></label>
+        <label className="catalog-filter"><span className="field-label">{t.recipes.filterCaption.source}</span><select aria-label={t.recipes.sourceLabel} value={source} onChange={e => { setSource(e.target.value); if (e.target.value !== 'mam') setTree(''); }}>{Object.entries(sourceNames).map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select></label>
         {source === 'mam' && <label className="catalog-filter"><span className="field-label">{t.recipes.filterCaption.tree}</span><select aria-label={t.recipes.mamTreeLabel} value={tree} onChange={e => setTree(e.target.value)}><option value="">{t.recipes.allMamTrees}</option>{catalog.researchTrees?.filter(r => !r.seasonal).map(r => <option key={r.id} value={r.id}>{gameName('researchTree', r.id, r.name)}</option>)}</select></label>}
         <div className="catalog-filter catalog-state"><span className="field-label">{t.recipes.filterCaption.state}</span>
           <div className="segmented" role="group" aria-label={t.recipes.filterLabel} aria-describedby={state === 'available' ? stateHelpId : undefined}>
             {RECIPE_STATES.map(value => <button key={value} type="button" aria-pressed={state === value} onClick={() => setState(value)}>{t.recipes.state[value]}</button>)}
           </div>
+          <p className="hint" id={stateHelpId} data-idle={state !== 'available' || undefined}>{t.recipes.stateAvailableHelp}</p>
         </div>
-        {state === 'available' && <p className="hint catalog-state-help" id={stateHelpId}>{t.recipes.stateAvailableHelp}</p>}
+        <label className="setup-check"><input type="checkbox" checked={alternateOnly} onChange={e => setAlternateOnly(e.target.checked)} />{t.recipes.alternateOnly}</label>
         <label className="catalog-filter"><span className="field-label">{t.recipes.filterCaption.sort}</span><select aria-label={t.recipes.sortLabel} value={sort} onChange={e => setSort(e.target.value)}><option value="progress">{t.recipes.sort.progress}</option><option value="name">{t.recipes.sort.name}</option><option value="category">{t.recipes.sort.category}</option></select></label>
         <label className="catalog-filter"><span className="field-label">{t.recipes.filterCaption.mode}</span><select aria-label={t.recipes.modeLabel} value={mode} onChange={e => setMode(e.target.value as QuantityMode)}><option value="cycle">{t.recipes.mode.cycle}</option><option value="minute">{t.recipes.mode.minute}</option><option value="unit">{t.recipes.mode.unit}</option></select></label>
-        <label className="setup-check"><input type="checkbox" checked={alternateOnly} onChange={e => setAlternateOnly(e.target.checked)} />{t.recipes.alternateOnly}</label>
       </div>
     </div>
     <div className="catalog-notes">

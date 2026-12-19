@@ -282,7 +282,7 @@ td .copy-value {
   max-width: 100%;
 }
 .catalog-toolbar {
-  align-items: end;
+  align-items: start;
 }
 .catalog-filters {
   display: contents;
@@ -315,18 +315,29 @@ td .copy-value {
   min-height: 39px;
   margin: 0;
 }
+@media (min-width: 721px) {
+  /* Выравнивание по полям ввода: высота подписи 15 px и отступ var(--space-1). */
+  .catalog-filters > .setup-check {
+    margin-top: 19px;
+  }
+}
 .catalog-state > .segmented {
   margin: 0;
 }
-.catalog-filters > .catalog-state-help {
-  flex: 1 1 100%;
-  grid-column: 1 / -1;
+.catalog-state > .hint {
   max-width: none;
-  margin: 0;
+  margin: var(--space-1) 0 0;
+}
+/* Строка пояснения занимает место и без текста: иначе выбор «Доступных» сдвигает следующий ряд. */
+.catalog-state > .hint[data-idle] {
+  visibility: hidden;
 }
 @media (max-width: 720px) {
   .catalog-filters > .catalog-state {
     grid-column: 1 / -1;
+  }
+  .catalog-state > .hint[data-idle] {
+    display: none;
   }
 }
 .recipe-group-title {

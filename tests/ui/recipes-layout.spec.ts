@@ -33,12 +33,13 @@ test('уровни заголовков h1 → h2 → h3 без пропуско
   expect(categoryLevels).toContain(4);
 });
 
-test('1920: поиск над фильтрами, все списки в одной строке и без обрезки выбранного значения', async ({ page }) => {
+test('1920: поиск над фильтрами, первый ряд — область, категория, источник и состояние в одной строке и без обрезки выбранного значения', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await openRecipes(page);
   const filters = page.locator('.catalog-filters > .catalog-filter');
-  const bottoms = () => filters.evaluateAll(nodes => nodes.map(node => Math.round(node.getBoundingClientRect().bottom)));
-  expect(new Set(await bottoms()).size).toBe(1);
+  const tops = () => filters.evaluateAll(nodes => nodes.map(node => Math.round(node.getBoundingClientRect().top)));
+  const [scope, category, source, state] = await tops();
+  expect(new Set([scope, category, source, state]).size).toBe(1);
   await expect(page.getByText('Область поиска', { exact: true })).toBeVisible();
   const clipped = await page.locator('.catalog-toolbar select').evaluateAll(selects => {
     const context = document.createElement('canvas').getContext('2d')!;
@@ -52,7 +53,7 @@ test('1920: поиск над фильтрами, все списки в одн�
   });
   expect(clipped).toEqual([]);
   await page.setViewportSize({ width: 1280, height: 900 });
-  await expect.poll(async () => new Set(await bottoms()).size).toBeGreaterThan(1);
+  await expect.poll(async () => new Set(await tops()).size).toBeGreaterThan(1);
   await expect(page.getByRole('button', { name: /^Фильтры/ })).toBeHidden();
 });
 
@@ -247,4 +248,48 @@ test('«Выключенные» и «Только альтернативные�
   expect(found).toBeGreaterThan(0);
   await expect(page.getByRole('button', { name: `Включить найденные открытые: ${found}`, exact: true })).toBeEnabled();
   await expect(page.getByRole('button', { name: 'Выключить найденные: 0', exact: true })).toBeDisabled();
+});
+
+test('1920: флажок «Только альтернативные» виден, внутри панели и не пересекается с соседями', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await openRecipes(page);
+  const check = page.locator('.catalog-filters > .setup-check');
+  await expect(check).toBeVisible();
+  const { panel, boxes } = await page.evaluate(() => {
+    const rect = (node: Element) => { const r = node.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; };
+    const own = document.querySelector('.catalog-filters > .setup-check')!;
+    return { panel: rect(document.querySelector('.catalog-toolbar')!), boxes: [rect(own), ...[...document.querySelectorAll('.catalog-filters > *')].filter(n => n !== own).map(rect)] };
+  });
+  const [own, ...others] = boxes;
+  expect(own!.right).toBeLessThanOrEqual(panel.right);
+  expect(own!.left).toBeGreaterThanOrEqual(panel.left);
+  for (const other of others) expect(own!.right <= other.left || own!.left >= other.right || own!.bottom <= other.top || own!.top >= other.bottom).toBe(true);
+});
+
+test('1440: выбор «Доступных» не сдвигает «Сортировку» и «Единицы»', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openRecipes(page);
+  const rows = () => page.evaluate(() => ['Сортировка рецептов', 'Единицы карточек рецептов'].map(label => {
+    const box = document.querySelector(`select[aria-label="${label}"]`)!.getBoundingClientRect();
+    return [Math.round(box.top), Math.round(box.left)];
+  }));
+  const before = await rows();
+  await stateGroup(page).getByRole('button', { name: 'Доступные', exact: true }).click();
+  await expect(page.getByText('Рецепт открыт и включён, его здание открыто и включено', { exact: false })).toBeVisible();
+  expect(await rows()).toEqual(before);
+});
+
+test('сброс при источнике MAM и выбранном дереве: источник «все», поля дерева нет, «Фильтры» без числа', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openRecipes(page);
+  await page.getByRole('button', { name: 'Фильтры', exact: true }).click();
+  await page.getByLabel('Источник открытия рецептов', { exact: true }).selectOption('mam');
+  await page.getByLabel('Направление MAM', { exact: true }).selectOption({ index: 1 });
+  await page.getByLabel('Поиск рецептов', { exact: true }).fill('такого-предмета-нет');
+  const empty = page.locator('.empty-panel');
+  await expect(empty).toContainText('направление MAM');
+  await empty.getByRole('button', { name: 'Сбросить фильтры', exact: true }).click();
+  await expect(page.getByLabel('Источник открытия рецептов', { exact: true })).toHaveValue('all');
+  await expect(page.getByLabel('Направление MAM', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Фильтры', exact: true })).toBeVisible();
 });

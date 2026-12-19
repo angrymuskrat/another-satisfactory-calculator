@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupRecipes, matchesRecipe, matchesState, recipeMetrics, recipeAvailability } from '../apps/web/src/recipeCatalog';
+import { groupRecipes, matchesRecipe, matchesState, RECIPE_STATES, recipeMetrics, recipeAvailability } from '../apps/web/src/recipeCatalog';
 import { ru } from '../apps/web/src/i18n/ru';
 import { parseCatalogPlan } from '../apps/web/src/planStorage';
 import { createDefaultPlan } from '../packages/domain/defaults';
@@ -57,7 +57,7 @@ describe('каталог рецептов', () => {
     };
     const states = (plan: ReturnType<typeof worldPlan>) => {
       const availability = recipeAvailability(catalog, plan, screw, ru);
-      return (['all', 'available', 'enabled', 'disabled', 'closed'] as const).filter(state => matchesState(availability, state));
+      return RECIPE_STATES.filter(state => matchesState(availability, state));
     };
     it('закрытый, но включённый рецепт проходит «закрытые» и «включённые», но не «доступные»', () => {
       expect(states(worldPlan([]))).toEqual(['all', 'enabled', 'closed']);
