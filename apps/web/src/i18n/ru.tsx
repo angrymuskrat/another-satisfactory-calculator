@@ -1239,6 +1239,7 @@ export const ru = {
     whatBlocks: 'Что мешает выпуску?',
     mayLeaveResidue: 'Рецепты цепочки могут давать остаток. Проверьте, позволит ли его отвод или переработка выполнить заказ.',
     byproduct: 'Побочный продукт',
+    unassigned: (item: string, amount: string, unit: string) => `Остаётся без назначения: ${item} ${amount} ${unit}`,
     receiver: 'Постоянный получатель',
     receiverPlaceholder: 'Для условной проверки можно оставить пустым',
     conditionalReceiver: 'Условный получатель для проверки',

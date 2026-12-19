@@ -4,6 +4,7 @@ import { emptyResult, solve } from '../../../packages/solver/solve';
 import { solveVariants, type VariantsMessage } from '../../../packages/solver/variants';
 import { searchDuration, usesPareto } from '../../../packages/domain/searchDuration';
 import { attachSupplyDiagnosis } from '../../../packages/solver/diagnoseSupply';
+import { attachResidueDiagnosis } from '../../../packages/solver/diagnoseResidues';
 import { messageOf, msg } from '../../../packages/domain/messages';
 import type { Catalog, Plan, ProductionVariants } from '../../../packages/domain/types';
 export type SolverMessage = VariantsMessage;
@@ -27,7 +28,10 @@ self.onmessage = async (event: MessageEvent<{ kind?: 'variants' | 'order'; catal
         if (partial.pareto || pending.length) post({ report: partial, pending, done: false });
       }, previous);
     }
-    if (kind !== 'order') attachSupplyDiagnosis(catalog, plan, engine, report);
+    if (kind !== 'order') {
+      attachSupplyDiagnosis(catalog, plan, engine, report);
+      attachResidueDiagnosis(catalog, plan, engine, report);
+    }
     post({ report, pending: [], done: true });
   }
   catch (error) {

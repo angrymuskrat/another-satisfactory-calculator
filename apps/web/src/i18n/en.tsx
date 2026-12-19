@@ -1242,6 +1242,7 @@ export const en: Messages = {
     whatBlocks: 'What blocks the output?',
     mayLeaveResidue: 'The chain recipes may leave a residue. Check whether removing or processing it lets the order be fulfilled.',
     byproduct: 'Byproduct',
+    unassigned: (item: string, amount: string, unit: string) => `Left without a destination: ${item} ${amount} ${unit}`,
     receiver: 'Permanent recipient',
     receiverPlaceholder: 'Can be left empty for a conditional check',
     conditionalReceiver: 'Conditional recipient for the check',

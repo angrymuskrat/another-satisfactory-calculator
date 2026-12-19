@@ -192,6 +192,7 @@ export const canRefine = (result: Result) => !!result.searchProgress && !result.
 export interface ProductionVariant { id: string; label: Message; plan: Plan; result: Result; sameAs?: ProductionVariant['id'] }
 export interface ProductionVariants { variants: ProductionVariant[]; equivalent: boolean;
   supplyGaps?: import('./supplyGap').SupplyGap[];
+  blockedResidues?: ProductResult[];
   workingPlans?: ProductionVariant[];
   pass?: number;
   pareto?: { attempted: number; covered: string[]; pending: string[]; complete: boolean; pass: number; searched?: string[]; failures: { label: Message; status: Result['status']; message: Message }[] };

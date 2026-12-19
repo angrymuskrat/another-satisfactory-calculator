@@ -14,7 +14,8 @@ test('нулевой выпуск пластика объясняется про
   const help = page.getByRole('region', { name: 'Назначение побочных продуктов' });
   await expect(help.getByRole('heading', { name: 'Что мешает выпуску?' })).toBeVisible({ timeout: 30_000 });
   await page.evaluate(() => { location.hash = 'residue-heavy-oil-residue'; });
-  await expect(help.getByRole('combobox', { name: 'Побочный продукт' })).toBeFocused();
+  await expect(help.getByText('Остаётся без назначения: Мазут 10 м³/мин')).toBeFocused();
+  await expect(help.getByRole('combobox', { name: 'Побочный продукт' })).toHaveCount(0);
   await help.getByRole('button', { name: 'Подобрать переработку' }).click();
   await expect(help.getByText(/При отводе 10 м³\/мин.*20 шт\/мин/)).toBeVisible({ timeout: 30_000 });
   const draft = () => page.evaluate(() => JSON.parse(localStorage.getItem('ficsit-plan-v1')!));

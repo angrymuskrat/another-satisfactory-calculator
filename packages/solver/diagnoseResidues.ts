@@ -1,0 +1,57 @@
+import type loadHighs from 'highs';
+import type { Catalog, Plan, ProductResult, ProductionVariants } from '../domain/types';
+import { parsePlan } from '../domain/validation';
+import { effectivePlan } from '../domain/availability';
+import { applyBatch } from '../domain/batch';
+import { BOOST_POWER_EXPONENT, CLOCK_POWER_EXPONENT } from '../domain/gameMechanics';
+import { producesOutput } from './diagnoseSupply';
+import { materialBalance } from './materialBalance';
+import { Model, add, dot, type Expression } from './model';
+
+const MIN_RESIDUE = 1e-6;
+
+/** A hint, not a proof: machine, power and transport limits are relaxed, so an outlet for these items may still not unblock the order. */
+export function diagnoseResidues(catalog: Catalog, input: Plan, highs: Awaited<ReturnType<typeof loadHighs>>, deadline = performance.now() + 800): ProductResult[] {
+  try {
+    const plan = effectivePlan(catalog, applyBatch(parsePlan(input)));
+    const model = new Model();
+    const { balances, recipes, available } = materialBalance(catalog, plan, model);
+    const targets = new Map(plan.targets.map(t => [t.itemId, t.rate]));
+    const scale = Math.max(...targets.values());
+    if (!(scale > 0)) return [];
+    const share = model.variable(plan.mode === 'target' ? scale : null);
+    for (const [id, balance] of balances) {
+      const required = new Map(balance);
+      if (targets.has(id)) add(required, share, -targets.get(id)! / scale);
+      if (Number.isFinite(available.get(id)!)) model.constrain(required, '>=', -available.get(id)!);
+    }
+    const run = (goal: Expression, maximize = false) => {
+      const solution = highs.solve(model.serialize(goal, maximize), { output_flag: false, time_limit: Math.max(.001, (deadline - performance.now()) / 1000), primal_feasibility_tolerance: 1e-9 });
+      return solution.Status === 'Optimal' ? Object.fromEntries(Object.entries(solution.Columns).map(([name, column]) => [name, column.Primal ?? 0])) : null;
+    };
+    const widest = run(new Map([[share, 1]]), true);
+    if (!widest) return [];
+    model.constrain(new Map([[share, 1]]), '>=', widest[share] * (1 - 1e-9));
+    const power: Expression = new Map(recipes.map(({ configuration, recipe, variable }) => {
+      const building = catalog.buildings.find(b => b.id === recipe.buildingId)!;
+      const clock = configuration.clock / 100;
+      const machinePower = (recipe.power ?? building.power) * clock ** CLOCK_POWER_EXPONENT * configuration.boost ** BOOST_POWER_EXPONENT;
+      return [variable, machinePower / (60 / recipe.seconds * clock)];
+    }));
+    const cycles = run(power);
+    if (!cycles) return [];
+    return [...balances].filter(([itemId]) => !targets.has(itemId))
+      .map(([itemId, balance]) => ({ itemId, rate: dot(balance, cycles) }))
+      .filter(f => f.rate > MIN_RESIDUE)
+      .sort((a, b) => Math.abs(a.rate - b.rate) > MIN_RESIDUE ? b.rate - a.rate : a.itemId < b.itemId ? -1 : 1);
+  } catch {
+    // The calculation's own validation error takes precedence over optional suggestions.
+    return [];
+  }
+}
+
+export function attachResidueDiagnosis(catalog: Catalog, plan: Plan, highs: Awaited<ReturnType<typeof loadHighs>>, report: ProductionVariants) {
+  if (producesOutput(report) || report.supplyGaps?.length) return;
+  const residues = diagnoseResidues(catalog, plan, highs);
+  if (residues.length) report.blockedResidues = residues;
+}

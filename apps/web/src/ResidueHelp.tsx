@@ -15,22 +15,25 @@ const itemName = (catalog: Catalog, id: string) => gameName('item', id, catalog.
 const recipeName = (catalog: Catalog, id: string) => gameName('recipe', id, catalog.recipes.find(x => x.id === id)?.name ?? id);
 export const residueHref = (id: string) => '#residue-' + encodeURIComponent(id);
 
-export function ResidueHelp({ catalog, plan, result, setPlan }: Props) {
+export function ResidueHelp({ catalog, plan, result, blocked, setPlan }: Props & { blocked?: ProductResult[] }) {
   const text = useT().residueHelp;
   const ids = useMemo(() => {
-    try { return residueCandidates(catalog, plan, result); }
+    try {
+      const candidates = residueCandidates(catalog, plan, result);
+      return candidates.length && blocked?.length ? blocked.map(f => f.itemId) : candidates;
+    }
     catch { return []; } // The calculation already reports an invalid world or plan.
-  }, [catalog, plan, result]);
+  }, [catalog, plan, result, blocked]);
   const [choice, setChoice] = useState('');
-  const selector = useRef<HTMLSelectElement>(null);
+  const anchor = useRef<HTMLElement | null>(null);
   const optionsKey = JSON.stringify(ids);
   useEffect(() => {
     const follow = () => {
-      const itemId = Array.from(selector.current?.options ?? []).find(option => residueHref(option.value) === location.hash)?.value;
+      const itemId = ids.find(id => residueHref(id) === location.hash);
       if (!itemId) return;
       setChoice(itemId);
-      selector.current?.focus();
-      selector.current?.scrollIntoView({ block: 'center' });
+      anchor.current?.focus();
+      anchor.current?.scrollIntoView({ block: 'center' });
     };
     follow();
     window.addEventListener('hashchange', follow);
@@ -38,15 +41,18 @@ export function ResidueHelp({ catalog, plan, result, setPlan }: Props) {
   }, [optionsKey]);
   const id = ids.includes(choice) ? choice : ids[0];
   if (!id || !result) return null;
+  const only = blocked?.length === 1 ? blocked[0] : null;
   return <section className="panel" aria-label={text.label}>
     <h3>{result.products?.some(p => p.rate > 0) ? text.whereToSend : text.whatBlocks}</h3>
     {!result.products?.some(p => p.rate > 0) && <p>{text.mayLeaveResidue}</p>}
-    <label className="field-label">{text.byproduct}<select id={'residue-' + id} ref={selector} value={id} onChange={e => {
+    {only ? <p id={'residue-' + id} ref={element => { anchor.current = element; }} tabIndex={-1}>
+      {text.unassigned(itemName(catalog, id), format(only.rate, 3), unit(catalog.items.find(i => i.id === id)))}</p>
+    : <label className="field-label">{text.byproduct}<select id={'residue-' + id} ref={element => { anchor.current = element; }} value={id} onChange={e => {
       setChoice(e.target.value);
       if (location.hash.startsWith('#residue-')) history.replaceState(history.state, '', residueHref(e.target.value));
     }}>
       {ids.map(key => <option key={key} value={key}>{itemName(catalog, key)}</option>)}
-    </select></label>
+    </select></label>}
     <ResidueOptions key={JSON.stringify([id, plan.exports, result.products])} catalog={catalog} plan={plan} itemId={id} result={result} setPlan={setPlan} />
   </section>;
 }

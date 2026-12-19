@@ -1,13 +1,15 @@
-import { beforeAll, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import data from '../packages/game-data/catalog.json';
-import type { Catalog, Plan } from '../packages/domain/types';
+import type { Catalog, Plan, ProductionVariants } from '../packages/domain/types';
 import { createDefaultPlan } from '../packages/domain/defaults';
 import { parsePlan } from '../packages/domain/validation';
 import { analyze } from '../packages/solver/analysis';
 import { residueCandidates } from '../packages/solver/residues';
-import { solve } from '../packages/solver/solve';
+import { attachResidueDiagnosis, diagnoseResidues } from '../packages/solver/diagnoseResidues';
+import { emptyResult, solve } from '../packages/solver/solve';
 import { validateResult } from '../packages/solver/validate';
 import { createHighs } from '../packages/solver/highs';
+import { plainText } from '../packages/domain/messages';
 import { renderMessage } from '../apps/web/src/i18n/renderMessage';
 import { ru } from '../apps/web/src/i18n/ru';
 
@@ -110,4 +112,69 @@ it('предлагает прямую утилизацию только для �
   expect(plan.settings.allowSink).toBe(false);
   plan.settings.buildingLimits = { 'awesome-sink': 0 };
   expect(compare().routes.some(r => r.result.sinkPower > 0)).toBe(false);
+});
+
+describe('побочные продукты, которым нужен отвод', () => {
+  function order(targets: [string, number][], sources: [string, number | null][], recipes: string[] | null, mode: Plan['mode'] = 'target') {
+    const plan = createDefaultPlan(catalog);
+    plan.mode = mode;
+    plan.targets = targets.map(([itemId, rate]) => ({ itemId, rate, scale: 1, weight: 1 }));
+    plan.sources = sources.map(([itemId, limit]) => ({ id: itemId, itemId, kind: 'flow', limit, count: 1, clock: 100, purity: 1, minerId: '' }));
+    if (recipes) plan.settings.enabledRecipeIds = recipes;
+    return plan;
+  }
+  const fuel = (recipes: string[] | null = ['fuel']) => order([['fuel', 10]], [['crude-oil', 300]], recipes, 'maximize');
+
+  it('называет смолу с её потоком для наибольшего выпуска топлива', () => {
+    expect(diagnoseResidues(catalog, fuel(), highs)).toEqual([{ itemId: 'polymer-resin', rate: expect.closeTo(150, 6) }]);
+  });
+
+  it('при всех обычных рецептах не предлагает сырьё и посторонние предметы', () => {
+    const ids = diagnoseResidues(catalog, fuel(null), highs).map(f => f.itemId);
+    expect(ids).toContain('polymer-resin');
+    for (const id of ['crude-oil', 'water', 'power-shard']) expect(ids).not.toContain(id);
+  });
+
+  it('без побочных продуктов возвращает пустой список', () => {
+    expect(diagnoseResidues(catalog, order([['iron-plate', 60]], [['iron-ore', 300]], ['iron-ingot', 'iron-plate']), highs)).toEqual([]);
+  });
+
+  it('в заказе считает остаток только от заказанного количества', () => {
+    expect(diagnoseResidues(catalog, order([['fuel', 100]], [['crude-oil', 300]], ['fuel']), highs)).toEqual([{ itemId: 'polymer-resin', rate: expect.closeTo(75, 6) }]);
+  });
+
+  it('упорядочивает остатки по убыванию потока, равные — по id', () => {
+    const both = (plastic: number) => diagnoseResidues(catalog, order([['fuel', 40], ['plastic', plastic]], [['crude-oil', 300]], ['fuel', 'plastic']), highs);
+    expect(both(20)).toEqual([{ itemId: 'polymer-resin', rate: expect.closeTo(30, 6) }, { itemId: 'heavy-oil-residue', rate: expect.closeTo(10, 6) }]);
+    expect(both(60).map(f => f.itemId)).toEqual(['heavy-oil-residue', 'polymer-resin']);
+  });
+
+  it('не требует отвода попутной воды, которую расходует сама цепочка', () => {
+    const plan = order([['aluminum-scrap', 60]], [['bauxite', 300], ['coal', 300], ['water', 300]], ['aluminum-scrap', 'alumina-solution']);
+    expect(diagnoseResidues(catalog, plan, highs)).toEqual([{ itemId: 'silica', rate: expect.closeTo(50 / 3, 6) }]);
+  });
+
+  it('без конечного сырья, доступных рецептов или оставшегося заказа ничего не утверждает', () => {
+    const unlimited = fuel();
+    unlimited.sources[0].limit = null;
+    expect(diagnoseResidues(catalog, unlimited, highs)).toEqual([]);
+    expect(diagnoseResidues(catalog, fuel([]), highs)).toEqual([]);
+    expect(diagnoseResidues(catalog, { ...fuel(), batch: { minutes: 10, items: [{ itemId: 'fuel', required: 10, stock: 10 }] } }, highs)).toEqual([]);
+    expect(diagnoseResidues(catalog, { ...fuel(), schemaVersion: 2 as 1 }, highs)).toEqual([]);
+  });
+
+  it('дополняет отчёт только при нулевом выпуске без дефицита сырья и рабочих планов', () => {
+    const plan = fuel();
+    const zero = { ...emptyResult('optimal', plainText('')), products: [{ itemId: 'fuel', rate: 0 }] };
+    const diagnosed = (extra: Partial<ProductionVariants> = {}, rate = 0) => {
+      const result = { ...zero, products: [{ itemId: 'fuel', rate }] };
+      const report: ProductionVariants = { equivalent: false, variants: [{ id: 'maximum', label: plainText(''), plan, result }], ...extra };
+      attachResidueDiagnosis(catalog, plan, highs, report);
+      return report.blockedResidues;
+    };
+    expect(diagnosed()).toEqual([{ itemId: 'polymer-resin', rate: expect.closeTo(150, 6) }]);
+    expect(diagnosed({}, 200)).toBeUndefined();
+    expect(diagnosed({ supplyGaps: [{ itemId: 'crude-oil', available: 0, extra: 1, minimumExtra: 1, consumers: [] }] })).toBeUndefined();
+    expect(diagnosed({ workingPlans: [{ id: 'working', label: plainText(''), plan, result: zero }] })).toBeUndefined();
+  });
 });

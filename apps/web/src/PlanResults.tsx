@@ -16,7 +16,7 @@ export function PlanResults({ catalog, plan, setPlan, solver, constructionScope 
   const variant = solver.answered ? currentVariant(solver.report, solver.pending) : null;
   const text = variant ? t.results.solvingVariant(variant.index, variant.total) : t.results.balancing;
   const paretoOwnStatus = isParetoView(plan, solver.report);
-  const residueHelp = <ResidueHelp catalog={catalog} plan={plan} result={residueResult} setPlan={setPlan} />;
+  const residueHelp = <ResidueHelp catalog={catalog} plan={plan} result={residueResult} blocked={report?.blockedResidues} setPlan={setPlan} />;
   const outputBlocked = !!residueResult && !residueResult.products?.some(p => p.rate > 0);
   return <>
     <p className="sr-only" role="status">{solver.running && !paretoOwnStatus ? text : ''}</p>
