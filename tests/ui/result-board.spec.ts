@@ -301,6 +301,39 @@ test('отказ буфера на табло: плашка с полем чис
   await expect(alert).toBeVisible();
 });
 
+test('плашка отказа буфера: число выделено, Escape возвращает фокус на число, уход фокуса закрывает, переключение окна — нет', async ({ page }) => {
+  await solve(page, order());
+  const next = page.locator('.board-next');
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => { throw new DOMException('Denied', 'NotAllowedError'); } } }));
+  const clock = next.getByRole('button', { name: /: частота$/ }), count = next.getByRole('button', { name: /: число машин$/ });
+  const alert = next.getByRole('alert'), field = alert.getByRole('textbox');
+  const selection = () => field.evaluate((input: HTMLInputElement) => input.value.slice(input.selectionStart!, input.selectionEnd!));
+  await clock.focus();
+  await page.keyboard.press('Enter');
+  await expect(field).toBeFocused();
+  expect(await selection()).toBe('100');
+  await page.keyboard.press('Escape');
+  await expect(alert).toHaveCount(0);
+  await expect(clock).toBeFocused();
+
+  await clock.click();
+  await expect(field).toBeFocused();
+  // A window switch blurs the field while it stays the active element of its page.
+  await field.evaluate(input => { input.dispatchEvent(new FocusEvent('blur')); input.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); });
+  await expect(alert).toBeVisible();
+  await count.click();
+  await expect(field).toHaveAttribute('aria-label', /: число машин$/);
+  await expect(field).toBeFocused();
+  expect(await selection()).toBe('1');
+  await page.keyboard.press('Tab');
+  await expect(alert).toHaveCount(0);
+  await expect(clock).not.toBeFocused();
+  await clock.click();
+  await expect(field).toBeFocused();
+  await next.getByRole('heading', { name: 'Дальше строим', exact: true }).click();
+  await expect(alert).toHaveCount(0);
+});
+
 const types = (page: Page) => page.locator('.board-types');
 const typeRow = (page: Page, name: string) => types(page).locator('.board-type').filter({ hasText: name });
 
@@ -360,6 +393,25 @@ test('название и число не пересекаются в «Даль
   for (const width of [390, 768, 1024, 1280, 1440, 1600, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await textCollisions(page), `${width} px`).toEqual([]);
+  }
+});
+
+test('дробная частота не накрывает соседние числа «Дальше строим», копируемые числа стоят под подписями', async ({ page }) => {
+  const plan = order(); plan.targets[0].rate = 7.3;
+  await solve(page, plan);
+  await markReady(page).click();
+  await expect(page.locator('.board-next').getByRole('button', { name: /: частота$/ })).toHaveText(/^\d+,\d{4,}%$/);
+  for (const width of [390, 800, 1024, 1200, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await textCollisions(page), `${width} px`).toEqual([]);
+  }
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const cells = await page.locator('.board-specs > div').evaluateAll(all => all.map(cell => {
+      const number = cell.querySelector('.copy-value');
+      return number && { shift: number.getBoundingClientRect().left - cell.querySelector('dt')!.getBoundingClientRect().left, height: number.getBoundingClientRect().height };
+    }));
+    for (const cell of cells) if (cell) { expect(cell.shift, `${width} px`).toBeCloseTo(0, 1); expect(cell.height).toBeGreaterThanOrEqual(24); }
   }
 });
 

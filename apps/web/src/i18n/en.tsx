@@ -1147,7 +1147,7 @@ export const en: Messages = {
     moreTypes: (count: number) => countOf(count, 'more type', 'more types'),
     cost: 'Build cost',
     costUnknown: (count: number) => `excludes ${countOf(count, 'machine', 'machines')} of unknown cost`,
-    costScope: (known: number, total: number) => `For all factory machines, including marked and existing ones: cost known for ${known} of ${total}.`,
+    costScope: (known: number, total: number) => `For all factory machines, including marked and existing ones${known < total ? `: cost known for ${known} of ${total}` : ''}.`,
   },
   alternatesRanking: {
     verdicts: { output: 'More output', feasibility: 'Order feasible', 'reachable-output': 'Larger reachable share', cost: 'Cheaper by goal order', none: 'No improvement', unknown: 'Not determined' },
@@ -1426,7 +1426,7 @@ export const en: Messages = {
     allCounted: 'All shown buildings are counted.',
     incompleteList: 'The list is incomplete: unknown costs are not taken as zero.',
     unknownCost: (name: string, count: number) => `Cost unknown: ${name} × ${count}.`,
-    notIncluded: 'Belts, pipes, foundations, power poles and placement geometry are not included in the list.',
+    notIncluded: 'Belts, pipes, foundations, power shards and placement geometry are not included in the list.',
     statusTitle: 'Data status by section',
     statusSource: (source: string) => `Source: ${source}`,
     statusCatalog: (version: string, commit: string, importedAt: string) => `Catalog: ${version} · Commit: ${commit} · Imported: ${importedAt}`,

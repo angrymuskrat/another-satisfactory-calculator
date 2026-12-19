@@ -102,7 +102,11 @@ describe('панель «Завод по типам»', () => {
   });
 
   it('стоимость названа суммой по всем машинам, включая отмеченные и уже стоящие', () => {
-    expect(text(html(factory([['iron-plate', 3]], [])))).toContain('По всем машинам завода, включая отмеченные и уже стоящие: стоимость известна для 3 из 3.');
+    const known = factory([['iron-plate', 3]], []), shown = text(html(known));
+    expect(shown).toContain('По всем машинам завода, включая отмеченные и уже стоящие.');
+    expect(shown).not.toContain('известна для');
+    const partial = { ...known, materials: { ...known.materials, knownMachines: 2 } };
+    expect(text(html(partial))).toContain('По всем машинам завода, включая отмеченные и уже стоящие: стоимость известна для 2 из 3.');
   });
 
   it('без машин панели нет', () => {

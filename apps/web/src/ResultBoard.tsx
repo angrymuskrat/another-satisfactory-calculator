@@ -102,7 +102,7 @@ export function ResultBoard({ catalog, plan, result, model, order, built, progre
     </div>
     <div className={'board-panel board-next' + (step?.kind === 'ready' ? ' is-ready' : '')}><h3>{text.nextTitle}</h3>
       <small className="board-notice" role="status">{notice && !notice.error && <span key={noticeCount.current}>{notice.text.render(t)}</span>}</small>
-      {notice?.error && <small className="board-notice is-error" role="alert">{notice.text.render(t)}<ManualCopyField value={notice.value} label={notice.label} /></small>}
+      {notice?.error && <small className="board-notice is-error" role="alert">{notice.text.render(t)}<ManualCopyField value={notice.value} label={notice.label} onClose={reason => { setNotice(null); if (reason === 'escape') notice.button.focus(); }} /></small>}
       {!step ? <p className="board-next-note">{text.orderUnverified}</p>
         : step.kind === 'done' ? <><p className="board-next-name">{text.factoryBuilt}</p><p className="board-next-note">{text.allMarked}</p></>
           : !entry ? null : <>

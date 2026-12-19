@@ -1144,7 +1144,7 @@ export const ru = {
     moreTypes: (count: number) => `Ещё ${count} ${plural('ru', count, { one: 'тип', few: 'типа', many: 'типов', other: 'типа' })}`,
     cost: 'Стоимость постройки',
     costUnknown: (count: number) => `без ${count} ${plural('ru', count, { one: 'машины', other: 'машин' })}: ${count === 1 ? 'её' : 'их'} стоимость неизвестна`,
-    costScope: (known: number, total: number) => `По всем машинам завода, включая отмеченные и уже стоящие: стоимость известна для ${known} из ${total}.`,
+    costScope: (known: number, total: number) => `По всем машинам завода, включая отмеченные и уже стоящие${known < total ? `: стоимость известна для ${known} из ${total}` : ''}.`,
   },
   alternatesRanking: {
     verdicts: { output: 'Больше выпуска', feasibility: 'Заказ выполним', 'reachable-output': 'Больше достижимой доли', cost: 'Дешевле по порядку целей', none: 'Нет улучшения', unknown: 'Не установлено' },
