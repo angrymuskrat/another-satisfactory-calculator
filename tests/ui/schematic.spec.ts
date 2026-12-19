@@ -625,6 +625,19 @@ for (const width of [1440, 1600]) test(`на ${width} px управление с
   }
 });
 
+test('на подробной карточке «Железная пластина» с расходом видна целиком', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const plan = createDefaultPlan(catalog); plan.mode = 'target'; plan.settings.objective = 'smooth-power';
+  plan.targets = [{ itemId: 'iron-plate', rate: 52.5, weight: 1, scale: 1 }];
+  await calculate(page, 'target', plan);
+  await page.getByRole('tab', { name: 'Схема', exact: true }).click();
+  const graph = page.getByRole('region', { name: 'Схема строительства', exact: true });
+  await chooseDetail(graph, 'Подробно');
+  const names = graph.locator('.schematic-flows span', { hasText: /^Железная пластина$/ });
+  await expect(names.first()).toBeVisible();
+  expect(await names.evaluateAll(all => all.filter(name => name.scrollWidth > name.clientWidth).map(name => name.parentElement!.textContent))).toEqual([]);
+});
+
 test('состояние постройки на подробной карточке читается целиком у поставки и группы из 12 зданий', async ({ page }) => {
   await calculate(page, 'target', smelters([12], [360]));
   await page.getByRole('tab', { name: 'Схема', exact: true }).click();

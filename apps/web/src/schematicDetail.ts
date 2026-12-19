@@ -27,5 +27,4 @@ export function chooseDetail(detail: SchematicDetail): void {
   for (const listener of listeners) listener();
 }
 
-/** One choice for every open schematic. */
 export const useSchematicDetail = () => useSyncExternalStore(subscribe, () => chosen ??= readDetail(browserStorage()));

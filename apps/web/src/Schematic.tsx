@@ -288,6 +288,6 @@ export function Schematic({ catalog, model, destinations, mode, scope, built, ma
     const id = residueTarget.current;
     residueTarget.current = null;
     if (id) document.getElementById('residue-' + id)?.focus();
-    else expandButton.current?.focus();
+    else if (document.activeElement === document.body) expandButton.current?.focus();
   }}>{expanded && content(true)}</dialog></>;
 }
