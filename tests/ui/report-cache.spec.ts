@@ -432,6 +432,37 @@ test('отчёт, рассчитанный до ответа о входе, по
   await expect(board(page)).toHaveCount(0);
 });
 
+test('ошибка прежнего расчёта не остаётся на экране после входа и выхода', async ({ page }) => {
+  await seed(page);
+  const { username } = await register(page);
+  await page.goto('/');
+  await page.waitForLoadState('networkidle');
+  await page.route(/solver\.worker/, route => route.abort());
+  const error = page.locator('.results-page').getByRole('alert');
+  const fail = async () => {
+    await nav(page, 'Результаты');
+    await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+    await expect(error).toBeVisible({ timeout: 30_000 });
+  };
+  await fail();
+  await nav(page, 'Профили');
+  await page.getByRole('button', { name: 'Выйти', exact: true }).click();
+  await expect(page.getByLabel('Логин', { exact: true })).toBeVisible();
+  await nav(page, 'Результаты');
+  await expect(page.locator('.empty-result')).toBeVisible();
+  await expect(error).toHaveCount(0);
+
+  await fail();
+  await nav(page, 'Профили');
+  await page.getByLabel('Логин', { exact: true }).fill(username);
+  await page.getByLabel('Пароль', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: 'Войти', exact: true }).click();
+  await expect(page.getByRole('heading', { name: username, exact: true })).toBeVisible();
+  await nav(page, 'Результаты');
+  await expect(page.locator('.empty-result')).toBeVisible();
+  await expect(error).toHaveCount(0);
+});
+
 test('выход не ждёт рабочее пространство: отчёт аккаунта скрыт, даже если оно не загрузилось', async ({ page }) => {
   await seed(page);
   const user = await register(page);

@@ -113,6 +113,26 @@ test('изменённые настройки запрещают выбор ст
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
+for (const width of [1440, 390]) test(`${width} px: правка плана при открытых карточках вариантов → плашка с перечнем, «Пересчитать» работает`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await page.addInitScript(value => { if (!localStorage.getItem('ficsit-plan-v1')) localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)); }, plan);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+  await showVariantCards(page);
+  const cards = page.getByRole('region', { name: 'Выбор варианта производства', exact: true }), notice = page.locator('.stale-notice');
+  await expect(cards).toBeVisible();
+  await expect(notice).toHaveCount(0);
+  await page.getByRole('textbox', { name: 'Название плана' }).fill('Другой');
+  await expect(cards.locator('.stale-notice')).toHaveText(/^План рассчитан для прежних настроек\. Изменено: название плана\. Числа ниже — до правки\./);
+  await expect(notice).toHaveCount(1);
+  await expect(page.getByRole('status').filter({ hasText: /пересчёт|прежних настроек/ })).toHaveText(['Требуется пересчёт']);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  await notice.getByRole('button', { name: 'Пересчитать', exact: true }).click();
+  await expect(page.locator('.variant-title')).toBeFocused();
+  await expect(notice).toHaveCount(0);
+  await expect(page.locator('.result-board').or(cards.getByRole('button', { name: 'Использовать вариант' }).first()).first()).toBeVisible({ timeout: 30000 });
+});
+
 test('карточка «Проще построить» показывает число рецептов и настраивается с клавиатуры', async ({ page }) => {
   await page.addInitScript(value => localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)), plan);
   await page.goto('/');

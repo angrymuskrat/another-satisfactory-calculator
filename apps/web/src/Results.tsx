@@ -71,8 +71,8 @@ export function ModelNotes({ notes }: { notes: string[] }) {
   return <details className="panel model-notes"><summary>{text.aboutModel}</summary><ul>{notes.map(note => <li key={note}>{note}</li>)}</ul></details>;
 }
 const SHOWN_CHANGES = 3;
-/** Без role="status": о пересчёте объявляет постоянно смонтированная область в `Results`. */
-function StaleNotice({ solved, changes, onRecalculate }: { solved: boolean; changes: readonly string[]; onRecalculate?: () => void }) {
+/** Без role="status": о пересчёте объявляет постоянно смонтированная область экрана. */
+export function StaleNotice({ solved, changes, onRecalculate }: { solved: boolean; changes: readonly string[]; onRecalculate?: () => void }) {
   const text = useT().results;
   return <div className="alert warning stale-notice">
     <p><strong>{text.staleTitle(solved)}</strong>{' '}{!!changes.length && <>{text.staleChanges(changes.slice(0, SHOWN_CHANGES).join(', '), Math.max(0, changes.length - SHOWN_CHANGES))}{' '}</>}{text.staleNumbers(solved)}</p>

@@ -99,7 +99,7 @@ describe('что изменилось в плане после расчёта', 
     setActiveLocale({ id: 'en', tag: 'en-US' });
     const after = structuredClone(before);
     after.batch!.items[0] = { itemId: 'wire', required: 1250, stock: 10 };
-    expect(planChanges(catalog, before, after, en)).toEqual(['batch “Wire” 100 → 1,250', 'batch stock “Wire” 0 → 10']);
+    expect(planChanges(catalog, before, after, en)).toEqual(['batch "Wire" 100 → 1,250', 'batch stock "Wire" 0 → 10']);
   });
 
   it('названия и слова — на текущем языке', () => {
@@ -107,6 +107,6 @@ describe('что изменилось в плане после расчёта', 
     const before = base(), after = structuredClone(before);
     after.sources[0].limit = 1300;
     after.targets[0].rate = 12.5;
-    expect(planChanges(catalog, before, after, en)).toEqual(['source “Iron Ore” 240 → 1,300', 'goal “Iron Plate” 10 → 12.5']);
+    expect(planChanges(catalog, before, after, en)).toEqual(['source "Iron Ore" 240 → 1,300', 'goal "Iron Plate" 10 → 12.5']);
   });
 });

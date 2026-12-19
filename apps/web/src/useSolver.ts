@@ -115,11 +115,15 @@ export function useSolver(catalog: Catalog, plan: Plan, kind: 'variants' | 'orde
     setReport(null); setPending([]); setSelected(null); setBaseline(null); setChoosing(true); setSolvedInput('');
     setRestored(false); setRestoredAt(null);
   };
-  const reset = () => { stop(); setRunning(false); clearReport(); reportScope.current = null; };
+  const reset = () => { stop(); setRunning(false); setError(null); clearReport(); reportScope.current = null; };
   const dropRestored = () => { clearReport(); setCacheIssue('corrupt'); };
+  const outdated = report !== null && fingerprint !== solvedInput;
+  // Отчёт личной фабрики переживает работу с отдельным заказом, но на экране заказа это чужой план, а не его прежняя версия.
+  const foreign = outdated && session !== solvedSession;
   const calculate = useCallback((continueSearch = false) => {
     const previous = continueSearch && fingerprint === solvedInput ? report ?? undefined : undefined;
-    if (selected) setBaseline(structuredClone(selected));
+    if (selected && !foreign) setBaseline(structuredClone(selected));
+    else if (session !== solvedSession) setBaseline(null);
     stop(); setRunning(true); setSolvedSession(session); setStartedAt(Date.now()); setAnswered(false); setError(null);
     if (!previous) { setReport(null); setPending([]); }
     setSelected(null); setChoosing(true);
@@ -154,11 +158,8 @@ export function useSolver(catalog: Catalog, plan: Plan, kind: 'variants' | 'orde
       timer.current = setTimeout(() => { setError(lazyText(m => m.useSolver.timedOut)); setRunning(false); stop(); }, searchDuration(plan, previous) + 5000);
       instance.postMessage({ kind, catalog, plan: solverPlan(plan, catalog), previous, requestId });
     } catch (error) { setError(lazyText(m => errorText(error, m, m.useSolver.startFailed))); setRunning(false); stop(); }
-  }, [catalog, plan, kind, fingerprint, stop, report, selected, solvedInput, session]);
+  }, [catalog, plan, kind, fingerprint, stop, report, selected, foreign, solvedInput, session, solvedSession]);
   const cancel = useCallback(() => { stop(); setRunning(false); setError(lazyText(m => m.useSolver.cancelled)); }, [stop]);
-  const outdated = report !== null && fingerprint !== solvedInput;
-  // Отчёт личной фабрики переживает работу с отдельным заказом, но на экране заказа это чужой план, а не его прежняя версия.
-  const foreign = outdated && session !== solvedSession;
   const stale = outdated && !foreign;
   const solvedPlan = useMemo(() => stale ? JSON.parse(solvedInput) as Plan : null, [stale, solvedInput]);
   const choose = (id: ProductionVariant['id']): Plan | null => {

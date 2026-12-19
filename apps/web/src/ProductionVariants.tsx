@@ -3,7 +3,7 @@ import { ArrowLeft } from 'lucide-react';
 import { buildComplexity } from '../../../packages/domain/complexity';
 import type { Catalog, Plan, ProductionVariant, Result } from '../../../packages/domain/types';
 import { canRefine, hasSolution } from '../../../packages/domain/types';
-import { ModelNotes, Results, usedResources } from './Results';
+import { ModelNotes, Results, StaleNotice, usedResources } from './Results';
 import { ParetoResults } from './ParetoResults';
 import { format, unit } from './controls';
 import type { useSolver } from './useSolver';
@@ -99,6 +99,7 @@ export function ProductionVariants({ catalog, plan: currentPlan, setPlan, solver
     <h2 className="variant-title" ref={heading} tabIndex={-1}>{showCards || running && !selected ? text.heading : selected ? title(selected, t) : text.headingCalculation}</h2>
     {showCards ? <section aria-label={text.chooseLabel} className="production-variants">
       <p role="status">{stale ? hasVariants && text.recalcNeeded : running ? <span aria-hidden="true">{text.variantsAppearing}</span> : hasVariants ? text.chooseHint : text.noVariantDone}</p>
+      {stale && hasVariants && <StaleNotice solved changes={changes} onRecalculate={recalculate} />}
       {error && <p role="alert" className="alert error">{error}</p>}
       {!!report?.workingPlans?.length && <section className="panel" aria-label={text.workingPlansLabel}>
         <h3>{text.workingPlansTitle}</h3>

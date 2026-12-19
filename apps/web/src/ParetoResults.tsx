@@ -3,7 +3,7 @@ import type { Catalog, Plan, Result } from '../../../packages/domain/types';
 import { hasSolution } from '../../../packages/domain/types';
 import { coordinates } from '../../../packages/solver/pareto';
 import { buildConstruction } from '../../../packages/domain/construction';
-import { Results } from './Results';
+import { Results, StaleNotice } from './Results';
 import { InputLimits } from './ParetoSettings';
 import { format, unit } from './controls';
 import { compareFactories } from './paretoComparison';
@@ -36,6 +36,7 @@ export function ParetoResults({ catalog, plan, setPlan, solver, constructionScop
       <button className="primary-button" disabled={running} onClick={() => solver.calculate()}>{text.recalculate}</button>{meta && <button className="secondary-button" disabled={running || stale} onClick={() => solver.calculate(true)}>{text.continueSearch}</button>}
     </section>
     {comparison && <p className="hint">{text.comparisonBase(renderMessage(comparison.label, t), comparison.result.products.map(p => text.orderRate(itemName(p.itemId), metric(p.rate))).join(', '))}</p>}
+    {choosing && stale && <StaleNotice solved={valid.length > 0} changes={changes} onRecalculate={onRecalculate} />}
     {choosing && valid.length > 0 && <section className="panel" aria-label={text.tradeoffsLabel}>
       <label>{text.sortBy}{' '}<select aria-label={text.sortLabel} value={sort} onChange={e => setSort(e.target.value)}><option value="power">{text.sortPower}</option><option value="peak">{text.sortPeak}</option><option value="machines">{text.sortMachines}</option>{items.map(i => <option key={i.id} value={i.id}>{itemName(i.id)}</option>)}</select></label>
       <details><summary>{text.resourceColumns}</summary>{items.map(i => <label key={i.id} className="inline-check"><input type="checkbox" checked={!hidden.includes(i.id)} onChange={() => setHidden(hidden.includes(i.id) ? hidden.filter(id => id !== i.id) : [...hidden, i.id])} />{itemName(i.id)}</label>)}</details>

@@ -17,13 +17,12 @@ const same = (a: unknown, b: unknown) => canonicalJson(withoutEmpty(a)) === cano
 const missingFrom = (ids: string[], other: string[]) => { const known = new Set(other); return ids.filter(id => !known.has(id)); };
 const reordered = (a: string[], b: string[]) => a.filter(id => b.includes(id)).join('\n') !== b.filter(id => a.includes(id)).join('\n');
 
-/** Всё, что перечень ниже не называет поимённо. */
 function unnamedSettings({ name, targets, sources, settings, batch, ...rest }: Plan, named: Set<string>) {
   const { enabledRecipeIds, enabledBuildingIds, beltId, pipeId, clock, ...other } = settings;
   return { ...rest, settings: other, batch: batch && { ...batch, items: batch.items.map(row => named.has(row.itemId) ? { itemId: row.itemId } : row) } };
 }
 
-/** Что игрок поменял между двумя планами: короткие фразы на текущем языке, по убыванию важности. */
+/** По убыванию важности. */
 export function planChanges(catalog: Catalog, before: Plan, after: Plan, t: Messages): string[] {
   const text = t.planChanges;
   const changes: string[] = [];
