@@ -80,3 +80,16 @@ it('продолжает поиск, сохраняет проверенные �
   const stale = solvePareto(catalog, changed, highs, performance.now() - 1, undefined, next);
   expect(stale.variants.every(v => v.result.status === 'timeout')).toBe(true);
 });
+it('численный сбой направления остаётся в списке неудач, а не выдаётся за уточнение по времени', () => {
+  const { catalog, plan } = fixture();
+  let firstObjective: string | undefined;
+  const engine: typeof highs = { ...highs, solve: (lp, options) => {
+    const objective = lp.split('\n')[1];
+    firstObjective ??= objective;
+    return objective === firstObjective ? highs.solve(lp, options)
+      : { Status: 'Infeasible', Columns: {}, Rows: [], ObjectiveValue: NaN } as ReturnType<typeof highs.solve>;
+  } };
+  const report = solvePareto(catalog, plan, engine, performance.now() + 5000);
+  expect(report.pareto!.failures[0]).toMatchObject({ status: 'error', message: { code: 'solve.refinementNumericFailure' } });
+  expect(report.variants.map(v => v.label.code)).not.toContain('pareto.refinementLabel');
+});

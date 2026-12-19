@@ -13,6 +13,7 @@ export const samples: { [K in MessageCode]: Message } = {
   'solve.integerMachinesUnconfirmed': msg('solve.integerMachinesUnconfirmed'),
   'solve.integerToleranceFailure': msg('solve.integerToleranceFailure'),
   'solve.timedOutWithPlan': msg('solve.timedOutWithPlan', { machineMinimum: 12 }),
+  'solve.numericFailureWithPlan': msg('solve.numericFailureWithPlan'),
   'solve.optimalFixedClock': msg('solve.optimalFixedClock'),
   'solve.autoClockApproximate': msg('solve.autoClockApproximate'),
   'solve.noteAveragePower': msg('solve.noteAveragePower'),

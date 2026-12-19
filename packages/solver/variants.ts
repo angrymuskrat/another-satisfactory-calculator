@@ -1,6 +1,6 @@
 import { usesPareto } from '../domain/searchDuration';
 import type { Catalog, Plan, ProductionVariant, ProductionVariants, Result } from '../domain/types';
-import { hasSolution } from '../domain/types';
+import { canRefine, hasSolution } from '../domain/types';
 import { parsePlan } from '../domain/validation';
 import { emptyResult, solve } from './solve';
 import { solvePareto } from './pareto';
@@ -57,7 +57,7 @@ export function solveVariants(catalog: Catalog, input: Plan, rawHighs: Parameter
   if (previous) for (const [i, v] of variants.entries()) v.result = previous.variants[i].result;
   const report: ProductionVariants = { variants, equivalent: false, pass: (previous?.pass ?? 0) + 1 };
   if (previous?.workingPlans) report.workingPlans = structuredClone(previous.workingPlans);
-  const remaining = variants.filter(v => !previous || !hasSolution(v.result) || v.result.searchProgress);
+  const remaining = variants.filter(v => !previous || !hasSolution(v.result) || canRefine(v.result));
   const refresh = (pending: string[]) => {
     for (const [i, variant] of variants.entries()) {
       variant.sameAs = variants.slice(0, i).find(other => !other.sameAs
@@ -82,11 +82,18 @@ export function solveVariants(catalog: Catalog, input: Plan, rawHighs: Parameter
     if (!hasSolution(variant.result) || hasSolution(result) && (!next || !last
       || next.completedTiers > last.completedTiers
       || next.completedTiers === last.completedTiers && (next.currentCost ?? Infinity) < (last.currentCost ?? Infinity))) variant.result = result;
+    else if (next?.stopped && next.completedTiers === last?.completedTiers) variant.result = stopRefinement(variant.result, result.message, next.stopped);
     if (variant.id !== 'maximum') variant.result = enforceVariantOutputLoss(input, variants[0].result, variant.result);
     refresh(remaining.slice(index + 1).map(v => v.id));
   }
   if (!remaining.length) refresh([]);
   return report;
+}
+
+/** Прежний план не хуже найденного до сбоя, но дальше той же ступени поиск не продвинется. */
+function stopRefinement(kept: Result, message: Message, stopped: 'numeric'): Result {
+  return { ...kept, message, modelNotes: kept.modelNotes?.map(note => note.code === kept.message.code ? message : note),
+    searchProgress: { ...kept.searchProgress!, stopped } };
 }
 
 export function enforceVariantOutputLoss(input: Plan, maximum: Result, economy: Result): Result {

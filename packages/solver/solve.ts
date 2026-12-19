@@ -24,7 +24,7 @@ export function solve(catalog: Catalog, input: Plan, highs: Highs, deadline = pe
   const { routingAttempt } = options;
   let requested = input;
   let approximatePower = false;
-  let recover: (() => Result | null) | undefined;
+  let recover: ((reason: 'timeout' | 'numeric') => Result | null) | undefined;
   try {
     if (input.settings.beltRouting?.enabled && !routingAttempt) return solveWithBeltRouting(catalog, input, deadline, (candidate, limit, attempt) => solve(catalog, candidate, highs, limit, { ...options, retainOnTimeout: false, routingAttempt: attempt }));
     const plan = effectivePlan(catalog, applyBatch(parsePlan(input)));
@@ -123,19 +123,22 @@ export function solve(catalog: Catalog, input: Plan, highs: Highs, deadline = pe
     const recipesFirst = !plan.settings.pareto && plan.settings.objective === 'smooth-power' ? plan.settings.recipesFirst : undefined;
     let machineMinimum: number | undefined;
     let outputConfirmed = plan.mode === 'target';
-    recover = () => {
+    recover = reason => {
       if (!retain || !outputConfirmed) return null;
+      // Pareto lists failed directions in `failures`; a recovered plan there is labelled as out of time.
+      if (reason === 'numeric' && plan.settings.pareto) return null;
       // New binary columns may only exist in the next tier (e.g. recipe selection).
       const cost = (candidate: Record<string, number>) => [...currentObjective.keys()].every(id => Object.hasOwn(candidate, id))
         ? currentSign * dot(currentObjective, candidate) : undefined;
-      const candidates = [timedValues, lastConfirmed].filter((v): v is Record<string, number> => !!v);
+      const candidates = (reason === 'timeout' ? [timedValues, lastConfirmed] : [lastConfirmed]).filter((v): v is Record<string, number> => !!v);
       for (const candidate of candidates.sort((a, b) => (cost(a) ?? Infinity) - (cost(b) ?? Infinity))) {
         const result = materialize(candidate);
         if (!hasSolution(result)) continue;
         result.status = 'approximate';
-        result.message = msg('solve.timedOutWithPlan', machineMinimum !== undefined ? { machineMinimum } : undefined);
+        result.message = reason === 'numeric' ? msg('solve.numericFailureWithPlan')
+          : msg('solve.timedOutWithPlan', machineMinimum !== undefined ? { machineMinimum } : undefined);
         result.modelNotes?.unshift(result.message);
-        result.searchProgress = { completedTiers, currentCost: cost(candidate), machineMinimum };
+        result.searchProgress = { completedTiers, currentCost: cost(candidate), machineMinimum, ...(reason === 'numeric' ? { stopped: reason } : {}) };
         return result;
       }
       return null;
@@ -335,8 +338,9 @@ export function solve(catalog: Catalog, input: Plan, highs: Highs, deadline = pe
     }
   } catch (error) {
     if (error instanceof SolveFailure) {
-      if (error.status === 'timeout') {
-        const incumbent = recover?.();
+      const numeric = error.detail?.code === 'solve.refinementNumericFailure';
+      if (error.status === 'timeout' || numeric) {
+        const incumbent = recover?.(numeric ? 'numeric' : 'timeout');
         if (incumbent) return incumbent;
       }
       if (approximatePower && error.status === 'infeasible') return emptyResult('error', msg('solve.autoClockInfeasible'));

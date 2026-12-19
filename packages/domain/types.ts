@@ -162,7 +162,7 @@ export interface ResourceResult {
   sourceId: string; itemId: string; rate: number; limit: number | null; power: number;
 }
 export interface Result {
-  searchProgress?: { completedTiers: number; currentCost?: number; machineMinimum?: number };
+  searchProgress?: { completedTiers: number; currentCost?: number; machineMinimum?: number; stopped?: 'numeric' };
   fuelProvenance?: { sources: { sourceId: string; rate: number }[]; steps: { configurationId: string; cycles: number }[] };
   generation?: { power: number; localPower: number; localPeak: number; importPower: number; reserve: number };
   beltRouting?: import('./beltRoutingResult').BeltRoutingResult;
@@ -188,6 +188,7 @@ export interface Result {
   maxBalanceError: number;
 }
 export const hasSolution = (result: Result | null | undefined): result is Result & { status: 'optimal' | 'approximate' } => result?.status === 'optimal' || result?.status === 'approximate';
+export const canRefine = (result: Result) => !!result.searchProgress && !result.searchProgress.stopped;
 export interface ProductionVariant { id: string; label: Message; plan: Plan; result: Result; sameAs?: ProductionVariant['id'] }
 export interface ProductionVariants { variants: ProductionVariant[]; equivalent: boolean;
   supplyGaps?: import('./supplyGap').SupplyGap[];

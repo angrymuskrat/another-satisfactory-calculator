@@ -5,7 +5,7 @@ import { parsePlan } from '../packages/domain/validation';
 import { validateResult } from '../packages/solver/validate';
 import { createDefaultPlan } from '../packages/domain/defaults';
 import gameCatalog from '../packages/game-data/catalog.json';
-import type { Catalog, Plan } from '../packages/domain/types';
+import type { Catalog, Plan, ProductionVariants } from '../packages/domain/types';
 import { solveVariants } from '../packages/solver/variants';
 import { prepareRecipeSetup } from '../packages/domain/recipeProgress';
 import { renderMessage } from '../apps/web/src/i18n/renderMessage';
@@ -285,5 +285,77 @@ describe('повторные модели вариантов', () => {
     expect(report.variants.every(v => v.result.searchProgress)).toBe(true);
     expect(report.variants.slice(1).map(v => v.sameAs)).toEqual(['maximum', 'maximum', 'maximum']);
     expect(report.equivalent).toBe(false);
+  });
+});
+
+describe('численный сбой уточнения', () => {
+  const infeasible = () => ({ Status: 'Infeasible', Columns: {}, Rows: [], ObjectiveValue: NaN }) as ReturnType<typeof highs.solve>;
+  /** Вносит сбой на ступени «Проще» после минимума машин и минимума рецептов. В первом проходе минимум машин приходит из кеша и сюда не попадает. */
+  function brokenAfterRecipeCount(status: 'Infeasible' | 'Time limit reached', onlySimple = false) {
+    let simple = onlySimple, calls = 0, stage = 0;
+    let previousObjective: string | undefined;
+    const lastGoodStage = onlySimple ? 2 : 1;
+    const engine: typeof highs = { ...highs, solve: (lp, options) => {
+      calls++;
+      if (simple) {
+        const objective = lp.split('\n')[1];
+        if (objective !== previousObjective) stage++;
+        previousObjective = objective;
+        if (stage > lastGoodStage) return { ...infeasible(), Status: status } as ReturnType<typeof highs.solve>;
+      }
+      return highs.solve(lp, options);
+    } };
+    const run = (previous?: ProductionVariants) => solveVariants(catalog, ironPlates(), engine, performance.now() + 20000,
+      (_report, pending) => { if (pending.join() === 'simple') simple = true; }, previous);
+    return { run, calls: () => calls };
+  }
+  const simpleOf = (report: ProductionVariants) => report.variants.find(v => v.id === 'simple')!;
+
+  it('показывает последний подтверждённый план вместо ошибки', () => {
+    const simple = simpleOf(brokenAfterRecipeCount('Infeasible').run());
+    expect(simple.result.status).toBe('approximate');
+    expect(simple.result.message.code).toBe('solve.numericFailureWithPlan');
+    expect(simple.result.modelNotes?.[0].code).toBe('solve.numericFailureWithPlan');
+    expect(simple.result.searchProgress).toMatchObject({ completedTiers: 2, machineMinimum: 6, stopped: 'numeric' });
+    expect(simple.result.steps.reduce((sum, s) => sum + s.installedMachines, 0)).toBeGreaterThanOrEqual(6);
+    expect(validateResult(catalog, simple.plan, simple.result).errors).toEqual([]);
+  });
+  it('сбой до подтверждения всего выпуска остаётся ошибкой', () => {
+    const plan = ironPlates();
+    plan.mode = 'maximize'; plan.policy = 'priority';
+    plan.targets.push({ itemId: 'iron-ingot', rate: 1, scale: 1, weight: 1 });
+    let firstObjective: string | undefined;
+    const engine: typeof highs = { ...highs, solve: (lp, options) => {
+      const objective = lp.split('\n')[1];
+      firstObjective ??= objective;
+      return objective === firstObjective ? highs.solve(lp, options) : infeasible();
+    } };
+    const result = solve(catalog, plan, engine, undefined, { retainOnTimeout: true });
+    expect(result.status).toBe('error');
+    expect(result.message.code).toBe('solve.refinementNumericFailure');
+    expect(result.searchProgress).toBeUndefined();
+  });
+  it('продолжение не пересчитывает сбой', () => {
+    const { run, calls } = brokenAfterRecipeCount('Infeasible');
+    const first = run();
+    const before = calls();
+    const next = run(first);
+    expect(calls()).toBe(before);
+    expect(simpleOf(next).result).toEqual(simpleOf(first).result);
+    expect(next.equivalent).toBe(false);
+  });
+  it('сбой на той же ступени, где раньше кончилось время, прекращает продолжение и сохраняет план', () => {
+    const timedOut = brokenAfterRecipeCount('Time limit reached').run();
+    expect(simpleOf(timedOut).result.message.code).toBe('solve.timedOutWithPlan');
+    const failing = brokenAfterRecipeCount('Infeasible', true);
+    const stopped = failing.run(timedOut);
+    const { result } = simpleOf(stopped);
+    expect(result.message.code).toBe('solve.numericFailureWithPlan');
+    expect(result.modelNotes?.map(n => n.code)).not.toContain('solve.timedOutWithPlan');
+    expect(result.searchProgress).toEqual({ ...simpleOf(timedOut).result.searchProgress, stopped: 'numeric' });
+    expect(result.steps).toEqual(simpleOf(timedOut).result.steps);
+    const before = failing.calls();
+    failing.run(stopped);
+    expect(failing.calls()).toBe(before);
   });
 });
