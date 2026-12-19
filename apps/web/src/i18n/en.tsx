@@ -1513,7 +1513,7 @@ export const en: Messages = {
     'solve.integerToleranceFailure': 'The numerical tolerance did not allow confirming the physical machine counts. Increase the flow scale; the order is not proven infeasible.',
     'solve.timedOutWithPlan': (p: CoreParams) => 'A verified plan was found. Time ran out for refinement over the full recipe set.'
       + (p.machineMinimum !== undefined ? ` The confirmed minimum for this output in the full model is ${countParam(p.machineMinimum, 'machine', 'machines')}.` : ''),
-    'solve.numericFailureWithPlan': 'The solver hit a numerical failure at one of the last stages. The last verified plan is shown; continuing the search will not improve it.',
+    'solve.numericFailureWithPlan': 'The solver hit a numerical failure at one of the refinement stages. The last verified plan is shown; continuing the search will not improve it.',
     'solve.optimalFixedClock': 'The optimal layout was found in the fixed clock speed model.',
     'solve.autoClockApproximate': 'Machine count and working clock speeds are fitted. A feasible plan with approximate power optimization; exact power values are verified.',
     'solve.noteAveragePower': 'Average power is calculated from the duty share at the set clock speed. Idle time and start-up are not counted; installed power is shown separately.',

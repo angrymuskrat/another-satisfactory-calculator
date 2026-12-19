@@ -20,7 +20,7 @@ self.onmessage = async (event: MessageEvent<{ kind?: 'variants' | 'order'; catal
     const deadline = performance.now() + searchDuration(plan, previous);
     let report: ProductionVariants;
     if (kind === 'order' && !usesPareto(plan)) {
-      const result = solve(catalog, plan, engine, deadline, { retainOnTimeout: true });
+      const result = solve(catalog, plan, engine, deadline, { retainConfirmed: true });
       report = { variants: [{ id: 'order', label: msg('solverWorker.orderLabel'), plan, result }], equivalent: false };
     } else {
       report = solveVariants(catalog, plan, engine, deadline, (partial, pending) => {

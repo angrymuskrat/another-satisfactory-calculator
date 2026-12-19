@@ -169,3 +169,27 @@ test('раздел «Вся цепочка» свёрнут, открывает�
   await expect(result.locator('details.quick-order-chain')).toHaveCount(0);
   await expect(result.getByText(/Вся цепочка/)).toHaveCount(0);
 });
+
+for (const [name, code, text] of [
+  ['численный сбой', 'solve.numericFailureWithPlan', 'Решатель дал численный сбой на одной из ступеней уточнения.'],
+  ['тайм-аут', 'solve.timedOutWithPlan', 'Время уточнения по полному набору рецептов истекло.'],
+]) test(`быстрый заказ объясняет, почему план приближённый: ${name}`, async ({ page }) => {
+  await page.route(/solver\.worker/, async route => {
+    const response = await route.fetch();
+    const patch = `const __patched = self.postMessage.bind(self); self.postMessage = message => {
+      for (const { result } of message.report.variants) {
+        result.message = { code: '${code}' };
+        result.searchProgress = { completedTiers: 2 };
+      }
+      __patched(message);
+    };\n`;
+    await route.fulfill({ response, body: patch + await response.text() });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Рассчитать по продукту' }).click();
+  const quick = page.getByRole('region', { name: 'Рассчитать по продукту' });
+  await quick.getByRole('button', { name: 'Рассчитать заказ' }).click();
+  const result = quick.getByRole('region', { name: 'Результат заказа' });
+  await expect(result.getByRole('heading', { name: 'Первый производственный блок' })).toBeVisible();
+  await expect(result).toContainText(text);
+});

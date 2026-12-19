@@ -48,7 +48,7 @@ export function findWorkingPlans(catalog: Catalog, input: Plan, highs: Parameter
     if (seen.has(key) || performance.now() >= until) continue;
     seen.add(key);
     const restricted: Plan = { ...physicalPlan, settings: { ...physicalPlan.settings, enabledRecipeIds: ids } };
-    const result = solve(catalog, restricted, highs, until, { retainOnTimeout: true });
+    const result = solve(catalog, restricted, highs, until, { retainConfirmed: true });
     if (!hasSolution(result)) continue;
     // A restricted minimum cannot certify the full machine budget, even if its integer solve finished.
     delete result.machineBudget;

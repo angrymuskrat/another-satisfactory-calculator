@@ -89,6 +89,7 @@ function SnapshotCalculation({ catalog, plan }: { catalog: Catalog; plan: Plan }
     {error && <p className="alert warning" role="status">{error}</p>}
     {variant && <>
       <p role="status" className={'status-badge ' + variant.result.status}>{statusText(variant.result, t).title}</p>
+      {variant.result.searchProgress && <p>{renderMessage(variant.result.message, t)}</p>}
       {report?.pareto && <p className="hint">{t.quickOrder.paretoVariant(renderMessage(variant.label, t))}</p>}
       {hasSolution(variant.result) && <OrderSummary catalog={catalog} plan={variant.plan} result={variant.result} />}
     </>}

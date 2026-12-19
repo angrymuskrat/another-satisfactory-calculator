@@ -23,7 +23,7 @@ it('не приписывает первому допустимому решен
     const result = highs.solve(...args);
     return result.Status === 'Optimal' ? { ...result, Status: 'Time limit reached' } : result;
   } };
-  const early = () => solve(catalog, plan, interrupted, undefined, { retainOnTimeout: true });
+  const early = () => solve(catalog, plan, interrupted, undefined, { retainConfirmed: true });
   const result = early();
   expect(result.status).toBe('approximate');
   expect(result.searchProgress?.machineMinimum).toBeUndefined();
@@ -48,7 +48,7 @@ it('сохраняет подтверждённую ступень числа м
     const result = highs.solve(...args);
     return ++calls < 3 ? result : { Status: 'Time limit reached', Columns: {}, Rows: [], ObjectiveValue: NaN };
   } };
-  const result = solve(catalog, plan, engine, undefined, { retainOnTimeout: true });
+  const result = solve(catalog, plan, engine, undefined, { retainConfirmed: true });
   expect(result.status, renderMessage(result.message, ru)).toBe('approximate');
   expect(result.searchProgress).toMatchObject({ completedTiers: 1, machineMinimum: 2 });
   expect(validateResult(catalog, plan, result).errors).toEqual([]);

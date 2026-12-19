@@ -376,7 +376,7 @@ test('вариант после численного сбоя помечен п�
     await expect(page.getByRole('heading', { name: 'Максимальный выпуск', exact: true })).toBeVisible({ timeout: 30000 });
     await page.getByRole('button', { name: 'Вернуться к вариантам', exact: true }).click();
     const economy = page.getByRole('article', { name: 'Экономия энергии · приближённо', exact: true });
-    await expect(economy).toContainText('Решатель дал численный сбой на одной из последних ступеней.');
+    await expect(economy).toContainText('Решатель дал численный сбой на одной из ступеней уточнения.');
     await expect(economy.getByRole('button', { name: 'Использовать вариант', exact: true })).toBeEnabled();
     await expect(page.getByRole('button', { name: 'Продолжить оптимизацию', exact: true })).toHaveCount(0);
   };

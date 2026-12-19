@@ -77,7 +77,7 @@ export function solveVariants(catalog: Catalog, input: Plan, rawHighs: Parameter
   const start = performance.now(), span = Math.max(0, deadline - start);
   for (const [index, variant] of remaining.entries()) {
     const until = index === remaining.length - 1 ? deadline : start + span * (index + 1) / remaining.length;
-    const result = solve(catalog, variant.plan, highs, until, { retainOnTimeout: true });
+    const result = solve(catalog, variant.plan, highs, until, { retainConfirmed: true });
     const last = variant.result.searchProgress, next = result.searchProgress;
     if (!hasSolution(variant.result) || hasSolution(result) && (!next || !last
       || next.completedTiers > last.completedTiers

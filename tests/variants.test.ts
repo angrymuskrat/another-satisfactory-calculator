@@ -289,10 +289,14 @@ describe('повторные модели вариантов', () => {
 });
 
 describe('численный сбой уточнения', () => {
-  const infeasible = () => ({ Status: 'Infeasible', Columns: {}, Rows: [], ObjectiveValue: NaN }) as ReturnType<typeof highs.solve>;
-  /** Вносит сбой на ступени «Проще» после минимума машин и минимума рецептов. В первом проходе минимум машин приходит из кеша и сюда не попадает. */
-  function brokenAfterRecipeCount(status: 'Infeasible' | 'Time limit reached', onlySimple = false) {
-    let simple = onlySimple, calls = 0, stage = 0;
+  type Failure = 'Infeasible' | 'Unbounded' | 'Solve error' | 'Time limit reached';
+  const failed = (status: Failure) => ({ Status: status, Columns: {}, Rows: [], ObjectiveValue: NaN }) as unknown as ReturnType<typeof highs.solve>;
+  /**
+   * Вносит сбой на ступени «Проще» после минимума машин и минимума рецептов. В первом проходе минимум машин приходит из кеша и сюда не попадает.
+   * goodCalls — сколько обращений сбойной ступени решаются: первое ищет оптимум, второе проверяет его с целыми машинами.
+   */
+  function brokenAfterRecipeCount(fail: () => ReturnType<typeof highs.solve>, { onlySimple = false, goodCalls = 0 } = {}) {
+    let simple = onlySimple, calls = 0, stage = 0, brokenStageCalls = 0;
     let previousObjective: string | undefined;
     const lastGoodStage = onlySimple ? 2 : 1;
     const engine: typeof highs = { ...highs, solve: (lp, options) => {
@@ -301,7 +305,7 @@ describe('численный сбой уточнения', () => {
         const objective = lp.split('\n')[1];
         if (objective !== previousObjective) stage++;
         previousObjective = objective;
-        if (stage > lastGoodStage) return { ...infeasible(), Status: status } as ReturnType<typeof highs.solve>;
+        if (stage > lastGoodStage && ++brokenStageCalls > goodCalls) return fail();
       }
       return highs.solve(lp, options);
     } };
@@ -311,14 +315,26 @@ describe('численный сбой уточнения', () => {
   }
   const simpleOf = (report: ProductionVariants) => report.variants.find(v => v.id === 'simple')!;
 
-  it('показывает последний подтверждённый план вместо ошибки', () => {
-    const simple = simpleOf(brokenAfterRecipeCount('Infeasible').run());
+  it.each<[string, () => ReturnType<typeof highs.solve>, number]>([
+    ['ложная невыполнимость', () => failed('Infeasible'), 0],
+    ['ложная невыполнимость с целыми машинами', () => failed('Infeasible'), 1],
+    ['ложная неограниченность', () => failed('Unbounded'), 0],
+    ['ошибочный статус с целыми машинами', () => failed('Solve error'), 1],
+    ['исключение HiGHS', () => { throw new Error('Unable to solve the problem'); }, 0],
+  ])('показывает последний подтверждённый план вместо ошибки: %s', (_name, fail, goodCalls) => {
+    const simple = simpleOf(brokenAfterRecipeCount(fail, { goodCalls }).run());
     expect(simple.result.status).toBe('approximate');
     expect(simple.result.message.code).toBe('solve.numericFailureWithPlan');
     expect(simple.result.modelNotes?.[0].code).toBe('solve.numericFailureWithPlan');
     expect(simple.result.searchProgress).toMatchObject({ completedTiers: 2, machineMinimum: 6, stopped: 'numeric' });
     expect(simple.result.steps.reduce((sum, s) => sum + s.installedMachines, 0)).toBeGreaterThanOrEqual(6);
     expect(validateResult(catalog, simple.plan, simple.result).errors).toEqual([]);
+  });
+  it('исключение HiGHS без подтверждённой ступени остаётся ошибкой с её текстом', () => {
+    const engine: typeof highs = { ...highs, solve: () => { throw new Error('Unable to solve the problem'); } };
+    const result = solve(catalog, ironPlates(), engine, undefined, { retainConfirmed: true });
+    expect(result.status).toBe('error');
+    expect(renderMessage(result.message, ru)).toBe('Unable to solve the problem');
   });
   it('сбой до подтверждения всего выпуска остаётся ошибкой', () => {
     const plan = ironPlates();
@@ -328,15 +344,15 @@ describe('численный сбой уточнения', () => {
     const engine: typeof highs = { ...highs, solve: (lp, options) => {
       const objective = lp.split('\n')[1];
       firstObjective ??= objective;
-      return objective === firstObjective ? highs.solve(lp, options) : infeasible();
+      return objective === firstObjective ? highs.solve(lp, options) : failed('Infeasible');
     } };
-    const result = solve(catalog, plan, engine, undefined, { retainOnTimeout: true });
+    const result = solve(catalog, plan, engine, undefined, { retainConfirmed: true });
     expect(result.status).toBe('error');
     expect(result.message.code).toBe('solve.refinementNumericFailure');
     expect(result.searchProgress).toBeUndefined();
   });
   it('продолжение не пересчитывает сбой', () => {
-    const { run, calls } = brokenAfterRecipeCount('Infeasible');
+    const { run, calls } = brokenAfterRecipeCount(() => failed('Infeasible'));
     const first = run();
     const before = calls();
     const next = run(first);
@@ -344,10 +360,10 @@ describe('численный сбой уточнения', () => {
     expect(simpleOf(next).result).toEqual(simpleOf(first).result);
     expect(next.equivalent).toBe(false);
   });
-  it('сбой на той же ступени, где раньше кончилось время, прекращает продолжение и сохраняет план', () => {
-    const timedOut = brokenAfterRecipeCount('Time limit reached').run();
+  it.each([0, 1])('сбой на той же ступени, где раньше кончилось время, прекращает продолжение и сохраняет план; успешных обращений ступени: %i', goodCalls => {
+    const timedOut = brokenAfterRecipeCount(() => failed('Time limit reached')).run();
     expect(simpleOf(timedOut).result.message.code).toBe('solve.timedOutWithPlan');
-    const failing = brokenAfterRecipeCount('Infeasible', true);
+    const failing = brokenAfterRecipeCount(() => failed('Infeasible'), { onlySimple: true, goodCalls });
     const stopped = failing.run(timedOut);
     const { result } = simpleOf(stopped);
     expect(result.message.code).toBe('solve.numericFailureWithPlan');
