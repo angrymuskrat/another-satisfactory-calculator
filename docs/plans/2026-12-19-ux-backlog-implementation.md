@@ -30,7 +30,7 @@
 - Не называть результат оптимальным без статуса решателя.
 - Цвета, отступы и движение — только токенами из `DESIGN.md`.
 - Vitest: `MSYS_NO_PATHCONV=1 docker exec -w /repo asc-dev sh -c 'pnpm exec vitest run <файл>'`; типы — `pnpm typecheck` там же.
-- Playwright — в образе `asc-test-runner:local`. На чистом `master` там падают `lazy-screens.spec.ts:49` и `planner-layout.spec.ts:132` (docs/STATUS.md): это не регрессия.
+- Playwright — в образе `asc-test-runner:local`. `lazy-screens`, `report-cache` и `calculate-shortcut` ждут собранные файлы и на dev-сервере падают всегда: их запускать против сборки.
 - Коммит после задачи — только если пользователь разрешил коммиты в эту ветку; push не делать.
 
 ## Review Focus
