@@ -71,8 +71,10 @@ export function useSolver(catalog: Catalog, plan: Plan, kind: 'variants' | 'orde
   useEffect(() => {
     // У другой фабрики или владельца план может совпадать, но отчёт у неё свой: читается её запись.
     if (scope !== null && reportScope.current !== null && reportScope.current !== scope) {
-      stop(); setRunning(false); clearReport(); reportScope.current = null;
+      reset();
     }
+    // Расчёт, начатый до загрузки workspace, получает область вместе с ним: иначе смена владельца его не сбросит.
+    if (scope !== null && reportScope.current === null && solvedSession === session) reportScope.current = scope;
     if (scope !== null && cacheable.current?.scope !== scope) setRestoredAt(null);
     if (worker.current || report && fingerprint === solvedInput && reportScope.current === scope) return;
     setCacheIssue(null);
@@ -113,6 +115,7 @@ export function useSolver(catalog: Catalog, plan: Plan, kind: 'variants' | 'orde
     setReport(null); setPending([]); setSelected(null); setBaseline(null); setChoosing(true); setSolvedInput('');
     setRestored(false); setRestoredAt(null);
   };
+  const reset = () => { stop(); setRunning(false); clearReport(); reportScope.current = null; };
   const dropRestored = () => { clearReport(); setCacheIssue('corrupt'); };
   const calculate = useCallback((continueSearch = false) => {
     const previous = continueSearch && fingerprint === solvedInput ? report ?? undefined : undefined;
@@ -182,5 +185,5 @@ export function useSolver(catalog: Catalog, plan: Plan, kind: 'variants' | 'orde
     : { report, pending, selected, baseline, choosing, result: selected?.result ?? failure?.result ?? null, restoredAt, cacheIssue };
   return { ...shown, solvedPlan,
     running, startedAt: running ? startedAt : null, answered, error: error?.render(t) ?? null, stale, accepted, restored, dropRestored,
-    calculate, cancel, choose, preview, showChoices: () => setChoosing(true) };
+    calculate, cancel, choose, preview, reset, showChoices: () => setChoosing(true) };
 }

@@ -87,6 +87,21 @@ describe('что изменилось в плане после расчёта', 
     expect(changed(p => { p.settings.pareto = false; p.settings.selfSupply = undefined; p.sources[0].importPower = null; p.targets[0].maxRate = null; })).toEqual([]);
   });
 
+  it('партия: количество и запас предмета было → стало, время и состав — «другие настройки»', () => {
+    const before = base();
+    before.batch = { minutes: 60, items: [{ itemId: 'wire', required: 100, stock: 0 }, { itemId: 'iron-plate', required: 50, stock: 5 }] };
+    expect(changed(p => { p.batch!.items[0].required = 250; }, before)).toEqual(['партия «Проволока» 100 → 250']);
+    expect(changed(p => { p.batch!.items[1].stock = 0; }, before)).toEqual(['запас для партии «Железная пластина» 5 → 0']);
+    expect(changed(p => { p.batch!.items[0] = { itemId: 'wire', required: 250, stock: 10 }; }, before)).toEqual(['партия «Проволока» 100 → 250', 'запас для партии «Проволока» 0 → 10']);
+    expect(changed(p => { p.batch!.items[0].required = 100 + 1e-9; }, before)).toEqual(['партия «Проволока» изменена']);
+    expect(changed(p => { p.batch!.minutes = 30; }, before)).toEqual(['другие настройки']);
+    expect(changed(p => { p.batch!.items.pop(); }, before)).toEqual(['другие настройки']);
+    setActiveLocale({ id: 'en', tag: 'en-US' });
+    const after = structuredClone(before);
+    after.batch!.items[0] = { itemId: 'wire', required: 1250, stock: 10 };
+    expect(planChanges(catalog, before, after, en)).toEqual(['batch “Wire” 100 → 1,250', 'batch stock “Wire” 0 → 10']);
+  });
+
   it('названия и слова — на текущем языке', () => {
     setActiveLocale({ id: 'en', tag: 'en-US' });
     const before = base(), after = structuredClone(before);

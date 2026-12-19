@@ -1,4 +1,4 @@
-import { useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowRight, Boxes, Factory, Info, Layers, TriangleAlert } from 'lucide-react';
 import type { Catalog, Plan, Result } from '../../../packages/domain/types';
 import { hasSolution } from '../../../packages/domain/types';
@@ -38,6 +38,7 @@ function ResultBody({ catalog, plan, result, model, scope, residueItemIds, child
   const [ownView, setOwnView] = useState<ConstructionView>('instruction');
   const view = shared?.view ?? ownView, setView = shared?.onView ?? setOwnView;
   const [focus, setFocus] = useState<string | null>(null);
+  const clearFocus = useCallback(() => setFocus(null), []);
   const build = useRef<HTMLDetailsElement>(null);
   // A new object on every render would restart the schematic layout worker.
   const destinationsKey = JSON.stringify([result.products, result.exports, plan.exports]);
@@ -59,7 +60,7 @@ function ResultBody({ catalog, plan, result, model, scope, residueItemIds, child
     <div className="result-sections">
       <Section title={text.build} open sectionRef={build}>
         <Construction residueItemIds={residueItemIds} scope={scope} catalog={catalog} model={model} destinations={destinations} marks={marks} view={view} onView={setView}
-          nextId={step?.kind === 'ready' ? step.id : undefined} focus={focus} onFocused={() => setFocus(null)} />
+          nextId={step?.kind === 'ready' ? step.id : undefined} focus={focus} onFocused={clearFocus} />
       </Section>
       {children}
     </div>
@@ -80,7 +81,7 @@ function StaleNotice({ solved, changes, onRecalculate }: { solved: boolean; chan
 }
 const noResidues: string[] = [];
 /** `plan` — план, по которому получен `result`; при `stale` текущий план от него уже отличается на `changes`. */
-export function Results({ catalog, plan, result, stale, changes = [], running, error, onEnableRecipe, onRecalculate, constructionScope }: { constructionScope?: string; catalog: Catalog; plan: Plan; result: Result | null; stale: boolean; changes?: readonly string[]; onRecalculate?: () => void; running: boolean; error: string | null; onEnableRecipe?: (recipeId: string) => void }) {
+export function Results({ catalog, plan, result, stale, changes = [], running, error, allowedRecipeIds, onEnableRecipe, onRecalculate, constructionScope }: { constructionScope?: string; catalog: Catalog; plan: Plan; result: Result | null; stale: boolean; changes?: readonly string[]; onRecalculate?: () => void; running: boolean; error: string | null; allowedRecipeIds?: readonly string[]; onEnableRecipe?: (recipeId: string) => void }) {
   const t = useT();
   const text = t.results;
   const item = (id: string) => catalog.items.find(i => i.id === id);
@@ -139,7 +140,7 @@ export function Results({ catalog, plan, result, stale, changes = [], running, e
                     {model.externalSources.map(source => <p key={source.sourceId}>{text.externalSource(source.power === null, renderMessage(source.name, t), format(source.rate, 6), unit(item(source.itemId)), source.power === null ? null : format(source.power))}</p>)}
                     <PowerCoverage catalog={catalog} average={model.averagePower} peak={model.peakPower} reserve={reserve} />
                   </Section>
-                  <AlternatesRanking catalog={catalog} plan={plan} result={result} stale={stale} onEnable={onEnableRecipe} />
+                  <AlternatesRanking catalog={catalog} plan={plan} result={result} stale={stale} allowedRecipeIds={allowedRecipeIds} onEnable={onEnableRecipe} />
                 </ResultBody>}
         {result.status === 'infeasible' && result.feasibleAlternative && <section className="panel feasible-alternative" aria-labelledby="alternative-title"><div className="section-heading"><div><h3 id="alternative-title">{text.reachableOutput}</h3></div><span className="status-badge stale">{text.orderShare(format(result.feasibleAlternative.fraction * 100, 8))}</span></div><p className="hint">{text.alternativeHint}</p>{result.feasibleAlternative.products.map(product => <div className="output-row" key={product.itemId}><ItemIcon item={item(product.itemId)} size={36} /><div><strong>{itemName(product.itemId)}</strong></div><strong className="output-rate">{format(product.rate, 6)}<small>{unit(item(product.itemId))}</small></strong></div>)}<div className="simple-row"><span>{text.alternativePower}</span><strong>{text.mw(format(result.feasibleAlternative.power))}</strong></div>{!!result.feasibleAlternative.bottlenecks.length && <div className="alternative-bottlenecks"><h4>{text.bottlenecks}</h4><ul>{result.feasibleAlternative.bottlenecks.map((bottleneck, index) => <li key={index}>{renderMessage(bottleneck, t)}</li>)}</ul></div>}</section>}
         {hasSolution(result) && <ModelNotes notes={[...resourceNotes, ...(result.modelNotes ?? []).map(note => renderMessage(note, t))]} />}

@@ -1,4 +1,4 @@
-import { useId, useRef, type KeyboardEvent } from 'react';
+import { memo, useId, useRef, type KeyboardEvent } from 'react';
 import type { Catalog } from '../../../packages/domain/types';
 import type { ConstructionGroup, ConstructionModel } from '../../../packages/domain/construction';
 import { orderDependencies } from '../../../packages/domain/dependencies';
@@ -16,7 +16,8 @@ import { defaultScope, type ConstructionMarks } from './useConstructionMarks';
 
 export type ConstructionView = 'instruction' | SchematicMode;
 
-export function Construction({ catalog, model, destinations, scope = defaultScope, residueItemIds, marks, view, onView, nextId, focus, onFocused }: {
+// Пропсы должны быть стабильны между рендерами: иначе большая инструкция перерисовывается на каждое нажатие клавиши в плане.
+export const Construction = memo(function Construction({ catalog, model, destinations, scope = defaultScope, residueItemIds, marks, view, onView, nextId, focus, onFocused }: {
   catalog: Catalog; model: ConstructionModel; destinations: SchematicDestinations; scope?: string; residueItemIds?: readonly string[];
   marks: ConstructionMarks; view: ConstructionView; onView: (view: ConstructionView) => void;
   nextId?: string; focus?: string | null; onFocused?: () => void;
@@ -84,7 +85,7 @@ export function Construction({ catalog, model, destinations, scope = defaultScop
     </>}
     </div>
   </div>;
-}
+});
 
 export function CatalogStatus({ catalog }: { catalog: Catalog }) {
   const t = useT();

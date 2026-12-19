@@ -18,9 +18,9 @@ const missingFrom = (ids: string[], other: string[]) => { const known = new Set(
 const reordered = (a: string[], b: string[]) => a.filter(id => b.includes(id)).join('\n') !== b.filter(id => a.includes(id)).join('\n');
 
 /** Всё, что перечень ниже не называет поимённо. */
-function unnamedSettings({ name, targets, sources, settings, ...rest }: Plan) {
+function unnamedSettings({ name, targets, sources, settings, batch, ...rest }: Plan, named: Set<string>) {
   const { enabledRecipeIds, enabledBuildingIds, beltId, pipeId, clock, ...other } = settings;
-  return { ...rest, settings: other };
+  return { ...rest, settings: other, batch: batch && { ...batch, items: batch.items.map(row => named.has(row.itemId) ? { itemId: row.itemId } : row) } };
 }
 
 /** Что игрок поменял между двумя планами: короткие фразы на текущем языке, по убыванию важности. */
@@ -52,6 +52,19 @@ export function planChanges(catalog: Catalog, before: Plan, after: Plan, t: Mess
   }
   for (const target of before.targets) if (!after.targets.some(x => x.itemId === target.itemId)) changes.push(text.targetRemoved(itemName(target.itemId)));
 
+  const batchItems = new Set<string>();
+  for (const row of after.batch?.items ?? []) {
+    const old = before.batch?.items.find(x => x.itemId === row.itemId);
+    if (!old) continue;
+    batchItems.add(row.itemId);
+    if (same(old, row)) continue;
+    const name = itemName(row.itemId);
+    const required = [format(old.required, 6), format(row.required, 6)] as const, stock = [format(old.stock, 6), format(row.stock, 6)] as const;
+    if (required[0] !== required[1]) changes.push(text.batchRequired(name, ...required));
+    if (stock[0] !== stock[1]) changes.push(text.batchStock(name, ...stock));
+    if (required[0] === required[1] && stock[0] === stock[1]) changes.push(text.batchChanged(name));
+  }
+
   const was = before.settings, now = after.settings;
   for (const [phrase, old, current] of [[text.recipes, was.enabledRecipeIds, now.enabledRecipeIds], [text.buildings, was.enabledBuildingIds, now.enabledBuildingIds]] as const) {
     const on = missingFrom(current, old).length, off = missingFrom(old, current).length;
@@ -63,7 +76,7 @@ export function planChanges(catalog: Catalog, before: Plan, after: Plan, t: Mess
   }
   if (was.clock !== now.clock) changes.push(text.clock(format(was.clock, 6), format(now.clock, 6)));
   if (before.name !== after.name) changes.push(text.planName);
-  if (!same(unnamedSettings(before), unnamedSettings(after))
+  if (!same(unnamedSettings(before, batchItems), unnamedSettings(after, batchItems))
     || reordered(before.targets.map(x => x.itemId), after.targets.map(x => x.itemId))
     || reordered(before.sources.map(s => s.id), after.sources.map(s => s.id))) changes.push(text.other);
   return changes;

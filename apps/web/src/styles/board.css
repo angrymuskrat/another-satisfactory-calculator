@@ -277,6 +277,7 @@
 }
 
 .variant-bar {
+  margin-bottom: var(--space-3);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
