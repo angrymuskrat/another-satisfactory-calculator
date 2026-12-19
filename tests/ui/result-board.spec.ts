@@ -205,7 +205,57 @@ test('«Дальше строим»: частота, число машин и п
     await expect(button, String(name)).toBeVisible();
     const shown = (await button.innerText()).match(/^[\d\s\u00a0.,]+/)![0].replace(/[\s\u00a0]/g, '').replace(',', '.');
     await button.click();
-    await expect(button.locator('xpath=..').getByRole('status')).toHaveText('Число скопировано');
+    await expect(next.getByRole('status')).toHaveText('Число скопировано');
     expect(Number(await clipboard()), String(name)).toBeCloseTo(Number(shown), 5);
   }
+});
+
+for (const [width, height] of [[1440, 900], [390, 844]]) {
+  test(`${width}×${height}: уведомление о копировании не двигает табло и гаснет`, async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.setViewportSize({ width, height });
+    const plan = order(); plan.targets[0].rate = 7.3;
+    await solve(page, plan);
+    for (let i = 0; i < 2; i++) await markReady(page).click();
+    const next = page.locator('.board-next');
+    await expect(next.getByRole('button', { name: /: Вход, / }).first()).toBeVisible();
+    const rects = () => next.evaluate(el => ({
+      panel: el.getBoundingClientRect().toJSON(),
+      rows: [...el.querySelectorAll('.board-specs > div, .board-flows li')].map(row => ({
+        row: row.getBoundingClientRect().toJSON(),
+        text: [...row.querySelectorAll(':scope > span:first-child')].map(n => n.getBoundingClientRect().toJSON()),
+        number: row.querySelector('.copy-value')?.getBoundingClientRect().toJSON(),
+      })),
+      scrollsX: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    }));
+    await page.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished)));
+    await expect(next.getByRole('button', { name: /: частота$/ })).toHaveText(/\d%$/);
+    const before = await rects();
+    for (const name of [/: частота$/, /: число машин$/, /: Вход, /, /: Выход, /]) {
+      await next.getByRole('button', { name }).first().click();
+      const status = next.getByRole('status');
+      await expect(status).toHaveText('Число скопировано');
+      const after = await rects();
+      expect(after.scrollsX).toBe(false);
+      expect(after.panel.height).toBe(before.panel.height);
+      after.rows.forEach((row, i) => {
+        expect(row.row.y - after.panel.y).toBeCloseTo(before.rows[i].row.y - before.panel.y, 1);
+        expect(row.row.height).toBe(before.rows[i].row.height);
+        for (const label of row.text) if (row.number && label.width > 0) expect(label.right <= row.number.left + 0.5 || label.left >= row.number.right - 0.5, 'число не пересекается с названием').toBe(true);
+      });
+      const notice = (await status.boundingBox())!, panel = (await next.boundingBox())!;
+      expect(notice.x + notice.width).toBeLessThanOrEqual(panel.x + panel.width);
+    }
+    await expect(next.getByRole('status')).toBeHidden({ timeout: 6000 });
+  });
+}
+
+test('отказ буфера на табло остаётся ошибкой до следующего копирования', async ({ page }) => {
+  await solve(page, order());
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => { throw new DOMException('Denied', 'NotAllowedError'); } } }));
+  const next = page.locator('.board-next');
+  await next.getByRole('button', { name: /: частота$/ }).click();
+  await expect(next.getByRole('alert')).toContainText('Не удалось скопировать');
+  await page.waitForTimeout(4500);
+  await expect(next.getByRole('alert')).toBeVisible();
 });

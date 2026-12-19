@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Check } from 'lucide-react';
 import type { Catalog, Plan, Result } from '../../../packages/domain/types';
 import type { ConstructionGroup, ConstructionModel } from '../../../packages/domain/construction';
@@ -8,7 +8,7 @@ import { sourceLabel } from '../../../packages/domain/sourceLabel';
 import type { MachineSpan, SchematicModel, SchematicNode } from '../../../packages/domain/schematic';
 import { builtCount, type BuiltRanges, type constructionDependencies, type NextBuildStep } from '../../../packages/domain/constructionProgress';
 import { format, ItemIcon, unit } from './controls';
-import { CopyNumber } from './CopyNumber';
+import { CopyNumber, type CopyNotice } from './CopyNumber';
 import { usedResources } from './resultResources';
 import { useT } from './i18n';
 import { gameName } from './i18n/gameNames';
@@ -29,6 +29,7 @@ export function buildOrder(model: ConstructionModel, graph: SchematicModel | nul
 export const BOARD_CELL_LIMIT = 120;
 const SHOWN_ROWS = 5;
 const EPSILON = 1e-6;
+const NOTICE_MS = 3000;
 const rate = (value: number) => value !== 0 && Math.abs(value) < 1e-6 ? value.toExponential(3) : format(value, 6);
 
 function Meter({ value, limit, label }: { value: number; limit: number; label: string }) {
@@ -43,6 +44,15 @@ export function ResultBoard({ catalog, plan, result, model, order, built, progre
 }) {
   const t = useT();
   const text = t.resultBoard;
+  const [notice, setNotice] = useState<CopyNotice | null>(null);
+  const noticeTimer = useRef<number | undefined>(undefined);
+  const showNotice = (next: CopyNotice) => {
+    window.clearTimeout(noticeTimer.current);
+    setNotice(next);
+    if (!next.error) noticeTimer.current = window.setTimeout(() => setNotice(null), NOTICE_MS);
+  };
+  const stepKey = step ? `${step.kind}:${'id' in step ? step.id : ''}` : '';
+  useEffect(() => { setNotice(null); return () => window.clearTimeout(noticeTimer.current); }, [stepKey]);
   const item = (id: string) => catalog.items.find(i => i.id === id);
   const name = (id: string) => gameName('item', id, item(id)?.name ?? id);
   const batch = batchEstimate(plan, result);
@@ -70,7 +80,7 @@ export function ResultBoard({ catalog, plan, result, model, order, built, progre
   const current = entry?.group, node = entry?.node, supply = node?.kind === 'source';
   const machine = current && (current.kind === 'extraction' ? catalog.miners.find(b => b.id === current.buildingId) : catalog.buildings.find(b => b.id === current.buildingId));
   const stepName = node ? renderMessage(node.label, t) : current ? gameName(current.kind === 'extraction' ? 'miner' : 'building', current.buildingId, machine?.name ?? current.buildingId) : '';
-  const flows = (title: string, list: ConstructionGroup['averageInputs']) => <div><h4>{title}</h4>{list.length ? <ul>{list.map(f => <li key={f.itemId}><span><ItemIcon item={item(f.itemId)} size={18} />{name(f.itemId)}</span><span className="board-number"><CopyNumber value={f.rate} label={text.flowLabel(stepName, title, name(f.itemId))} suffix={unit(item(f.itemId))} /></span></li>)}</ul> : <p>{text.none}</p>}</div>;
+  const flows = (title: string, list: ConstructionGroup['averageInputs']) => <div><h4>{title}</h4>{list.length ? <ul>{list.map(f => <li key={f.itemId}><span><ItemIcon item={item(f.itemId)} size={18} />{name(f.itemId)}</span><span className="board-number"><CopyNumber value={f.rate} label={text.flowLabel(stepName, title, name(f.itemId))} suffix={unit(item(f.itemId))} onNotice={showNotice} /></span></li>)}</ul> : <p>{text.none}</p>}</div>;
   return <section className="result-board" aria-label={text.label}>
     <div className="board-stack">
       <div className="board-panel board-goal"><h3>{text.goal}</h3>
@@ -89,6 +99,7 @@ export function ResultBoard({ catalog, plan, result, model, order, built, progre
       </div>
     </div>
     <div className={'board-panel board-next' + (step?.kind === 'ready' ? ' is-ready' : '')}><h3>{text.nextTitle}</h3>
+      {notice && <small className={'board-notice' + (notice.error ? ' is-error' : '')} role={notice.error ? 'alert' : 'status'}>{notice.text.render(t)}</small>}
       {!step ? <p className="board-next-note">{text.orderUnverified}</p>
         : step.kind === 'done' ? <><p className="board-next-name">{text.factoryBuilt}</p><p className="board-next-note">{text.allMarked}</p></>
           : !entry ? null : <>
@@ -99,8 +110,8 @@ export function ResultBoard({ catalog, plan, result, model, order, built, progre
                 {!!step.missing.length && <ul className="board-missing">{step.missing.slice(0, SHOWN_ROWS).map(m => <li key={JSON.stringify([m.id, m.index, m.itemId])}>{m.itemId ? name(m.itemId) : text.wellLink} — {renderMessage(m.label, t)}</li>)}</ul>}</>
                 : <>
                   {current ? <><dl className="board-specs">
-                    <div><dt>{text.readyToBuild}</dt><dd className="board-number"><CopyNumber value={step.ready} label={text.readyLabel(stepName)} /><small>{text.ofRemaining(step.remaining)}</small></dd></div>
-                    <div><dt>{text.clock}</dt><dd className="board-number"><CopyNumber value={current.clock} label={text.clockLabel(stepName)} suffix="%" /></dd></div>
+                    <div><dt>{text.readyToBuild}</dt><dd className="board-number"><CopyNumber value={step.ready} label={text.readyLabel(stepName)} onNotice={showNotice} /><small>{text.ofRemaining(step.remaining)}</small></dd></div>
+                    <div><dt>{text.clock}</dt><dd className="board-number"><CopyNumber value={current.clock} label={text.clockLabel(stepName)} suffix="%" tight onNotice={showNotice} /></dd></div>
                     <div><dt>{text.mwAverage}</dt><dd className="board-number">{format(current.averagePower)}</dd></div>
                   </dl>
                   <div className="board-flows">{flows(text.input, current.averageInputs)}{flows(text.output, current.averageOutputs)}</div></>
