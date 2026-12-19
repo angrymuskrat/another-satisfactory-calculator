@@ -193,3 +193,19 @@ test('схема при отдалении упрощает карточки, р
   await expect(page.locator('.schematic-node.simple')).toHaveCount(0);
   expect(await saved()).toBe(before);
 });
+
+test('«Дальше строим»: частота, число машин и поток копируются в буфер', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await solve(page, order());
+  const next = page.locator('.board-next');
+  const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+  const copyButton = (name: RegExp) => next.getByRole('button', { name });
+  for (const name of [/^Скопировать: .+: частота$/, /^Скопировать: .+: число машин$/, /^Скопировать: .+: Выход, .+$/]) {
+    const button = copyButton(name).first();
+    await expect(button, String(name)).toBeVisible();
+    const shown = (await button.innerText()).match(/^[\d\s\u00a0.,]+/)![0].replace(/[\s\u00a0]/g, '').replace(',', '.');
+    await button.click();
+    await expect(button.locator('xpath=..').getByRole('status')).toHaveText('Число скопировано');
+    expect(Number(await clipboard()), String(name)).toBeCloseTo(Number(shown), 5);
+  }
+});
