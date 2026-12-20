@@ -1,9 +1,10 @@
-import { BOOST_POWER_EXPONENT, CLOCK_POWER_EXPONENT, MIN_CLOCK_RATIO } from '../domain/gameMechanics';
+import { BOOST_POWER_EXPONENT, CLOCK_POWER_EXPONENT, MIN_CLOCK_RATIO, machineLoad } from '../domain/gameMechanics';
 import type { Catalog, Plan, Recipe, Source } from '../domain/types';
 import { add, Model, type Expression } from './model';
 import { canOptimizeClock, productionConfigurations, wellConfiguration, type ProductionConfiguration } from '../domain/production';
 import { clockPower } from './clockPower';
 import { buildFuelProvenance } from './fuelProvenance';
+import { shipmentLimit, sinkAccepts } from '../domain/disposal';
 import { DomainError } from '../domain/messages';
 export interface RecipeVariable { configuration: ProductionConfiguration; recipe: Recipe; variable: string; countVariable: string | null; capacity: number; cyclesAtClock: number; power: number; powerMax: number; powerPerCycle: number; minimumPowerPerCycle: number; autoClock: boolean }
 export interface SourceVariable { source: Source; variable: string; countVariable: string | null; capacity: number; limit: number | null; powerPerUnit: number; installedPower: number }
@@ -43,8 +44,7 @@ export function buildModel(catalog: Catalog, plan: Plan) {
     if (!enabledRecipes.has(recipe.id) || !enabledBuildings.has(recipe.buildingId)) continue;
     const building = buildings.get(recipe.buildingId);
     if (!building || recipe.seconds <= 0 || (!recipe.generation && recipe.outputs.length === 0)) throw new DomainError('build.invalidRecipe', { id: recipe.id });
-    const cyclesAtClock = 60 / recipe.seconds * clock;
-    const machinePower = (recipe.power ?? building.power) * clock ** CLOCK_POWER_EXPONENT * configuration.boost ** BOOST_POWER_EXPONENT;
+    const { cycles: cyclesAtClock, power: machinePower, powerPerCycle } = machineLoad(recipe, building, clock, configuration.boost);
     const machineMax = (recipe.powerMax ?? building.powerMax ?? recipe.power ?? building.power) * clock ** CLOCK_POWER_EXPONENT * configuration.boost ** BOOST_POWER_EXPONENT;
     if (!Number.isFinite(machinePower) || machinePower < 0) throw new DomainError('build.unknownRecipePower', { id: recipe.id });
     let capacity = cyclesAtClock;
@@ -57,7 +57,6 @@ export function buildModel(catalog: Catalog, plan: Plan) {
         capacity = Math.min(capacity, (item.fluid ? pipe.rate : belt.rate) / ingredient.amount);
       }
     }
-    const powerPerCycle = machinePower / cyclesAtClock;
     const autoClock = canOptimizeClock(plan, configuration);
     const minimumPowerPerCycle = autoClock ? powerPerCycle * (MIN_CLOCK_RATIO / clock) ** (CLOCK_POWER_EXPONENT - 1) : powerPerCycle;
     const countVariable = needsCounts ? countFor(recipe.buildingId, configuration.existing || null) : null;
@@ -138,8 +137,7 @@ export function buildModel(catalog: Catalog, plan: Plan) {
   const disposal: { itemId: string; variable: string }[] = [];
   const exports = (plan.exports ?? []).map(e => {
     check(e.itemId);
-    const allowed = e.name.trim() && !(plan.settings.processFluidsOnSite && items.get(e.itemId)!.fluid);
-    const variable = model.variable(allowed ? e.limit : 0);
+    const variable = model.variable(shipmentLimit(plan, items.get(e.itemId)!, e));
     add(balance.get(e.itemId)!, variable, -1);
     return { itemId: e.itemId, variable };
   });
@@ -150,7 +148,7 @@ export function buildModel(catalog: Catalog, plan: Plan) {
     add(peakPower, sinkCount, sink.power); add(machineCount, sinkCount, 1);
     countsByBuilding.set('awesome-sink', new Map([[sinkCount, 1]]));
     const throughput = new Map([[sinkCount, -belt.rate]]);
-    for (const item of catalog.items.filter(i => i.sinkable && !i.fluid)) {
+    for (const item of catalog.items.filter(sinkAccepts)) {
       const variable = model.variable(); add(balance.get(item.id)!, variable, -1); add(throughput, variable, 1);
       disposal.push({ itemId: item.id, variable });
     }

@@ -19,14 +19,14 @@ const physicalCount = (equivalent: number) => Math.max(1, Math.ceil(equivalent -
 export function emptyResult(status: Result['status'], message: Message): Result {
   return { status, message, products: [], steps: [], resources: [], surplus: [], power: 0, productionPower: 0, extractionPower: 0, sinkPower: 0, installedPower: 0, objectiveValue: 0, warnings: [], diagnostics: [], maxBalanceError: 0 };
 }
-export interface SolveOptions { primary?: string; inputCaps?: Record<string, number>; powerCap?: number; routingAttempt?: RoutingAttempt; retainOnTimeout?: boolean }
+export interface SolveOptions { primary?: string; inputCaps?: Record<string, number>; powerCap?: number; routingAttempt?: RoutingAttempt; retainConfirmed?: boolean }
 export function solve(catalog: Catalog, input: Plan, highs: Highs, deadline = performance.now() + 20000, options: SolveOptions = {}): Result {
   const { routingAttempt } = options;
   let requested = input;
   let approximatePower = false;
-  let recover: (() => Result | null) | undefined;
+  let recover: ((reason: 'timeout' | 'numeric') => Result | null) | undefined;
   try {
-    if (input.settings.beltRouting?.enabled && !routingAttempt) return solveWithBeltRouting(catalog, input, deadline, (candidate, limit, attempt) => solve(catalog, candidate, highs, limit, { ...options, retainOnTimeout: false, routingAttempt: attempt }));
+    if (input.settings.beltRouting?.enabled && !routingAttempt) return solveWithBeltRouting(catalog, input, deadline, (candidate, limit, attempt) => solve(catalog, candidate, highs, limit, { ...options, retainConfirmed: false, routingAttempt: attempt }));
     const plan = effectivePlan(catalog, applyBatch(parsePlan(input)));
     requested = plan;
     if (plan.mode === 'maximize' && plan.targets.some(t => t.rate <= 0)) return emptyResult('error', msg('solve.ratioNotPositive'));
@@ -44,7 +44,7 @@ export function solve(catalog: Catalog, input: Plan, highs: Highs, deadline = pe
     let values: Record<string, number> = {};
     let confirmed = false;
     // An auxiliary routing composition has its own restricted search space.
-    const retain = options.retainOnTimeout && !routingAttempt;
+    const retain = options.retainConfirmed && !routingAttempt;
     let completedTiers = 0;
     let currentObjective: Expression = new Map();
     let currentSign = 1;
@@ -54,12 +54,16 @@ export function solve(catalog: Catalog, input: Plan, highs: Highs, deadline = pe
     for (const r of built.recipeVariables) if (r.countVariable) integerFlows.set(r.countVariable, [r.variable]);
     for (const s of built.sourceVariables) if (s.countVariable) integerFlows.set(s.countVariable, [s.variable]);
     if (built.sinkCount) integerFlows.set(built.sinkCount, built.disposal.map(d => d.variable));
+    function runHighs(...args: Parameters<Highs['solve']>) {
+      try { return highs.solve(...args); }
+      catch (error) { throw new SolveFailure('error', messageOf(error, msg('solve.unknownError'))); }
+    }
     function optimizeRaw(objective: Expression, maximize = false): number {
       currentObjective = objective;
       currentSign = maximize ? -1 : 1;
       const remaining = (deadline - performance.now()) / 1000;
       if (remaining <= 0) throw new SolveFailure('timeout');
-      const solution = highs.solve(model.serialize(objective, maximize), {
+      const solution = runHighs(model.serialize(objective, maximize), {
         time_limit: remaining, output_flag: false, log_to_console: false,
         primal_feasibility_tolerance: 1e-8, dual_feasibility_tolerance: 1e-8,
         mip_rel_gap: 1e-9, mip_abs_gap: 1e-8,
@@ -71,7 +75,7 @@ export function solve(catalog: Catalog, input: Plan, highs: Highs, deadline = pe
       }
       if (solution.Status !== 'Optimal') {
         if (solution.Status.toLowerCase().includes('infeasible')) {
-          const checked = highs.solve(model.serialize(objective, maximize), { presolve: 'off', time_limit: Math.max(0.01, (deadline - performance.now()) / 1000), output_flag: false, primal_feasibility_tolerance: 1e-8, dual_feasibility_tolerance: 1e-8, mip_feasibility_tolerance: 1e-10, mip_rel_gap: 1e-9, mip_abs_gap: 1e-8 });
+          const checked = runHighs(model.serialize(objective, maximize), { presolve: 'off', time_limit: Math.max(0.01, (deadline - performance.now()) / 1000), output_flag: false, primal_feasibility_tolerance: 1e-8, dual_feasibility_tolerance: 1e-8, mip_feasibility_tolerance: 1e-10, mip_rel_gap: 1e-9, mip_abs_gap: 1e-8 });
           if (checked.Status !== 'Optimal') throw new SolveFailure(statusOf(checked.Status));
           values = Object.fromEntries(Object.entries(checked.Columns).map(([name, c]) => [name, c.Primal]));
         } else throw new SolveFailure(statusOf(solution.Status));
@@ -123,19 +127,22 @@ export function solve(catalog: Catalog, input: Plan, highs: Highs, deadline = pe
     const recipesFirst = !plan.settings.pareto && plan.settings.objective === 'smooth-power' ? plan.settings.recipesFirst : undefined;
     let machineMinimum: number | undefined;
     let outputConfirmed = plan.mode === 'target';
-    recover = () => {
+    recover = reason => {
       if (!retain || !outputConfirmed) return null;
+      // Pareto lists failed directions in `failures`; a recovered plan there is labelled as out of time.
+      if (reason === 'numeric' && plan.settings.pareto) return null;
       // New binary columns may only exist in the next tier (e.g. recipe selection).
       const cost = (candidate: Record<string, number>) => [...currentObjective.keys()].every(id => Object.hasOwn(candidate, id))
         ? currentSign * dot(currentObjective, candidate) : undefined;
-      const candidates = [timedValues, lastConfirmed].filter((v): v is Record<string, number> => !!v);
+      const candidates = (reason === 'timeout' ? [timedValues, lastConfirmed] : [lastConfirmed]).filter((v): v is Record<string, number> => !!v);
       for (const candidate of candidates.sort((a, b) => (cost(a) ?? Infinity) - (cost(b) ?? Infinity))) {
         const result = materialize(candidate);
         if (!hasSolution(result)) continue;
         result.status = 'approximate';
-        result.message = msg('solve.timedOutWithPlan', machineMinimum !== undefined ? { machineMinimum } : undefined);
+        result.message = reason === 'numeric' ? msg('solve.numericFailureWithPlan')
+          : msg('solve.timedOutWithPlan', machineMinimum !== undefined ? { machineMinimum } : undefined);
         result.modelNotes?.unshift(result.message);
-        result.searchProgress = { completedTiers, currentCost: cost(candidate), machineMinimum };
+        result.searchProgress = { completedTiers, currentCost: cost(candidate), machineMinimum, ...(reason === 'numeric' ? { stopped: reason } : {}) };
         return result;
       }
       return null;
@@ -335,10 +342,10 @@ export function solve(catalog: Catalog, input: Plan, highs: Highs, deadline = pe
     }
   } catch (error) {
     if (error instanceof SolveFailure) {
-      if (error.status === 'timeout') {
-        const incumbent = recover?.();
-        if (incumbent) return incumbent;
-      }
+      // A confirmed solution stays feasible for every later tier and costs are never negative,
+      // so any later refusal except a timeout is numerical, whatever status HiGHS reports.
+      const incumbent = recover?.(error.status === 'timeout' ? 'timeout' : 'numeric');
+      if (incumbent) return incumbent;
       if (approximatePower && error.status === 'infeasible') return emptyResult('error', msg('solve.autoClockInfeasible'));
       const result = emptyResult(error.status, {
         infeasible: msg('solve.infeasible'),

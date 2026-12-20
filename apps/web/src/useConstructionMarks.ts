@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { ConstructionModel } from '../../../packages/domain/construction';
 import type { MachineSpan } from '../../../packages/domain/schematic';
 import { useT } from './i18n';
@@ -40,23 +40,25 @@ export function useConstructionMarks(model: ConstructionModel, scope = defaultSc
     try { return { ranges: restoredRanges(model, scope, readHistory()), error: null as LazyText | null }; }
     catch { return { ranges: {} as BuiltRanges, error: lazyText(m => m.useConstructionMarks.loadFailed) as LazyText | null }; }
   });
-  const update = (change: (ranges: BuiltRanges) => BuiltRanges) => {
-    let ranges = change(saved.ranges);
-    let error: LazyText | null = null;
-    try {
-      const history = readHistory();
-      if (!saved.error) ranges = change(restoredRanges(model, scope, history));
-      const entries = [...history.filter(entry => entry.fingerprint !== model.fingerprint || (entry.scope ?? defaultScope) !== scope),
-        { fingerprint: model.fingerprint, scope, ids: [], ranges }].slice(-20);
-      setUserItem(localStorage, storageKey, JSON.stringify({ entries }));
-    }
-    catch { error = lazyText(m => m.useConstructionMarks.saveFailed); }
-    setSaved({ ranges, error });
-  };
-  return {
-    built: saved.ranges, error: saved.error?.render(t) ?? '',
-    mark: (parts: MachineSpan[], count: number) => update(ranges => markFirst(ranges, parts, count)),
-    markParts: (parts: MachineSpan[]) => update(ranges => markBuilt(ranges, parts, true)),
-  };
+  return useMemo(() => {
+    const update = (change: (ranges: BuiltRanges) => BuiltRanges) => {
+      let ranges = change(saved.ranges);
+      let error: LazyText | null = null;
+      try {
+        const history = readHistory();
+        if (!saved.error) ranges = change(restoredRanges(model, scope, history));
+        const entries = [...history.filter(entry => entry.fingerprint !== model.fingerprint || (entry.scope ?? defaultScope) !== scope),
+          { fingerprint: model.fingerprint, scope, ids: [], ranges }].slice(-20);
+        setUserItem(localStorage, storageKey, JSON.stringify({ entries }));
+      }
+      catch { error = lazyText(m => m.useConstructionMarks.saveFailed); }
+      setSaved({ ranges, error });
+    };
+    return {
+      built: saved.ranges, error: saved.error?.render(t) ?? '',
+      mark: (parts: MachineSpan[], count: number) => update(ranges => markFirst(ranges, parts, count)),
+      markParts: (parts: MachineSpan[]) => update(ranges => markBuilt(ranges, parts, true)),
+    };
+  }, [saved, model, scope, t]);
 }
 export type ConstructionMarks = ReturnType<typeof useConstructionMarks>;

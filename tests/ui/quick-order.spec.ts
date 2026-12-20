@@ -1,5 +1,6 @@
 import { catalog } from './catalog';
 import { expect, test } from '@playwright/test';
+import { chooseMaximum } from './chooseVariant';
 import { liveInserts, watchLiveInserts } from './liveInserts';
 import { createDefaultPlan } from '../../packages/domain/defaults';
 
@@ -168,4 +169,47 @@ test('раздел «Вся цепочка» свёрнут, открывает�
   await expect(result).toContainText(/плавильн/i);
   await expect(result.locator('details.quick-order-chain')).toHaveCount(0);
   await expect(result.getByText(/Вся цепочка/)).toHaveCount(0);
+});
+
+for (const [name, code, text] of [
+  ['численный сбой', 'solve.numericFailureWithPlan', 'Решатель дал численный сбой на одной из ступеней уточнения.'],
+  ['тайм-аут', 'solve.timedOutWithPlan', 'Время уточнения по полному набору рецептов истекло.'],
+]) test(`быстрый заказ объясняет, почему план приближённый: ${name}`, async ({ page }) => {
+  await page.route(/solver\.worker/, async route => {
+    const response = await route.fetch();
+    const patch = `const __patched = self.postMessage.bind(self); self.postMessage = message => {
+      for (const { result } of message.report.variants) {
+        result.message = { code: '${code}' };
+        result.searchProgress = { completedTiers: 2 };
+      }
+      __patched(message);
+    };\n`;
+    await route.fulfill({ response, body: patch + await response.text() });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Рассчитать по продукту' }).click();
+  const quick = page.getByRole('region', { name: 'Рассчитать по продукту' });
+  await quick.getByRole('button', { name: 'Рассчитать заказ' }).click();
+  const result = quick.getByRole('region', { name: 'Результат заказа' });
+  await expect(result.getByRole('heading', { name: 'Первый производственный блок' })).toBeVisible();
+  await expect(result).toContainText(text);
+});
+
+test('расчёт своей фабрики не выдаётся за прежний план отдельного заказа и ждёт возврата', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+  await chooseMaximum(page);
+  const board = page.locator('.result-board'), results = page.getByRole('button', { name: 'Результаты', exact: true });
+  await expect(board).toBeVisible({ timeout: 30000 });
+  await page.getByRole('button', { name: 'Цели и ограничения', exact: true }).click();
+  await page.getByRole('button', { name: 'Рассчитать по продукту' }).click();
+  await page.getByRole('region', { name: 'Рассчитать по продукту' }).getByRole('button', { name: 'Расширенные настройки' }).click();
+  await results.click();
+  await expect(page.locator('.empty-result')).toBeVisible();
+  await expect(board).toHaveCount(0);
+  await expect(page.locator('.stale-notice')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Вернуться к своей фабрике' }).click();
+  await results.click();
+  await expect(board).toBeVisible();
+  await expect(page.locator('.stale-notice')).toHaveCount(0);
 });

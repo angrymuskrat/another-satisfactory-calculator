@@ -33,6 +33,30 @@ test('обзор, выбор клавиатурой, лимиты, пересч�
   await page.reload();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('ficsit-plan-v1')!).settings.inputLimits['iron-ore'])).toBe(1);
 });
+test('первый обзор заказа по ссылке не сравнивается с вариантом личной фабрики, повторный — сравнивается со своим', async ({ page }) => {
+  await page.addInitScript(plan => { if (!localStorage.getItem('ficsit-plan-v1')) localStorage.setItem('ficsit-plan-v1', JSON.stringify(plan)); }, fixture());
+  await page.goto('/');
+  const calculate = page.getByRole('button', { name: 'Рассчитать', exact: true }), base = page.getByText(/База сравнения:/);
+  const choose = page.getByRole('button', { name: /^Использовать:/ }).first();
+  const explore = async () => {
+    await calculate.click();
+    await expect(choose).toBeEnabled({ timeout: 65000 });
+    await expect(calculate).toBeVisible({ timeout: 65000 });
+  };
+  await explore();
+  await choose.click();
+  await explore();
+  await expect(base).toContainText('заказ Проволока: 30/мин');
+  await choose.click();
+  const order = fixture(); order.targets[0].rate = 20;
+  await page.evaluate(hash => { location.hash = hash; }, 'order=1.json.' + Buffer.from(JSON.stringify(order)).toString('base64url'));
+  await page.getByRole('button', { name: 'Расширенные настройки', exact: true }).click();
+  await explore();
+  await expect(base).toHaveCount(0);
+  await choose.click();
+  await explore();
+  await expect(base).toContainText('заказ Проволока: 20/мин');
+});
 test('самообеспечение входит в результат и строительную схему, каталог генерации открывается', async ({ page }) => {
   await page.addInitScript(plan => localStorage.setItem('ficsit-plan-v1', JSON.stringify(plan)), fixture(true));
   await page.goto('/'); await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
@@ -56,6 +80,28 @@ test('частичный ответ сохраняется после отмен
   await expect(choose).toBeEnabled();
   await page.getByRole('button', { name: 'Отменить расчёт', exact: true }).click();
   await expect(choose).toBeEnabled();
+  await expect(page.locator('.stale-notice')).toHaveCount(0);
   await page.locator('.results-page').getByRole('checkbox', { name: 'Без суммарного лимита: Уголь', exact: true }).uncheck();
   await expect(choose).toBeDisabled();
+  await expect(page.locator('.stale-notice')).toContainText('Изменено: другие настройки.');
+  await expect(page.getByRole('status').filter({ hasText: 'Требуется пересчёт' })).toHaveCount(1);
+});
+test('правка лимита при открытом варианте обзора оставляет его план под плашкой', async ({ page }) => {
+  await page.addInitScript(plan => localStorage.setItem('ficsit-plan-v1', JSON.stringify(plan)), fixture());
+  await page.goto('/'); await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+  const choose = page.getByRole('button', { name: /^Использовать:/ }).first();
+  await expect(choose).toBeEnabled({ timeout: 65000 });
+  await expect(page.getByRole('button', { name: 'Рассчитать', exact: true })).toBeVisible({ timeout: 65000 });
+  await choose.click();
+  const board = page.locator('.result-board'), notice = page.locator('.stale-notice');
+  await expect(board).toBeVisible();
+  const limits = page.locator('.results-page').getByRole('checkbox', { name: 'Без суммарного лимита: Железная руда', exact: true });
+  await limits.uncheck();
+  await expect(notice).toContainText('Изменено: другие настройки.');
+  await expect(board).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Требуется пересчёт' })).toHaveCount(1);
+  await notice.getByRole('button', { name: 'Пересчитать', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Приближённый обзор Парето', exact: true })).toBeFocused();
+  await expect(choose).toBeEnabled({ timeout: 65000 });
+  await expect(notice).toHaveCount(0);
 });

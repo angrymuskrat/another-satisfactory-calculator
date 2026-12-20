@@ -19,8 +19,19 @@
   display: flex;
   justify-content: space-between;
   align-items: start;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 0 14px;
   padding: 0 22px;
+}
+.schematic-heading > div:first-child {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.schematic-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px auto;
 }
 .schematic-heading h3 {
   font-size: var(--text-lg);
@@ -54,11 +65,14 @@
   min-width: 60px;
   padding: 6px 9px;
 }
+.schematic-controls > .segmented {
+  margin: 0;
+}
 .schematic-search {
   display: flex;
   align-items: center;
   gap: 7px;
-  flex: 1 1 220px;
+  flex: 1 1 180px;
   max-width: 340px;
   color: var(--muted);
 }
@@ -72,9 +86,8 @@
 }
 .schematic-help {
   position: relative;
-  margin-left: auto;
 }
-.schematic-controls .schematic-help > summary {
+.schematic-actions .schematic-help > summary {
   list-style: none;
   display: grid;
   place-items: center;
@@ -96,7 +109,7 @@
   right: 0;
   top: 38px;
   z-index: 6;
-  width: min(380px, calc(100vw - 32px));
+  width: min(380px, calc(100vw - 64px));
   padding: 12px 14px;
   background: var(--surface-raised);
   border: 1px solid var(--border-hover);
@@ -285,11 +298,11 @@
 .schematic-flows {
   list-style: none;
   margin: 0;
-  padding: 0 10px;
+  padding: 0 8px;
 }
 .schematic-flows li {
   display: flex;
-  gap: 5px;
+  gap: 4px;
   align-items: center;
   height: 18px;
   font-size: 12px;
@@ -304,7 +317,6 @@
 .schematic-flows strong {
   font-weight: 600;
   margin-left: auto;
-  padding-left: 4px;
 }
 .schematic-flows li.inputs::before {
   content: "←";
@@ -534,6 +546,16 @@
 .schematic-progress small {
   color: var(--success-text);
 }
+.schematic-node .schematic-progress {
+  gap: 4px;
+  padding: 0 6px;
+}
+.schematic-node .schematic-progress label {
+  gap: 6px;
+}
+.schematic-node .schematic-progress input[type="checkbox"] {
+  margin: 0;
+}
 .schematic-node.ready {
   border-color: var(--accent);
   border-style: dashed;
@@ -552,6 +574,9 @@
   line-height: 1.4;
   text-align: left;
   white-space: normal;
+}
+.schematic-node .schematic-progress .text-button {
+  white-space: nowrap;
 }
 .schematic-details .schematic-progress {
   height: auto;
@@ -630,9 +655,6 @@
   .schematic-notes-row {
     margin-inline: 14px;
   }
-  .schematic-help {
-    margin-left: 0;
-  }
   .schematic-stage {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -667,11 +689,10 @@
 .schematic-node.next {
   border: 2px solid var(--accent);
 }
+/* Above the button's transparent click area. */
 .schematic-next-tag {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  z-index: 1;
+  position: relative;
+  z-index: 3;
   padding: 1px 6px;
   background: var(--accent);
   color: var(--on-accent);
@@ -679,27 +700,13 @@
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
-.schematic-node.simple .schematic-node-button {
-  height: 100%;
-  padding: 0 calc(var(--move-size) + 8px) 0 10px;
+/* The tag shares the recipe line: in the bottom corner it would cover the recipe under a two-line title or the footer. */
+.schematic-node.next .schematic-node-button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  column-gap: 6px;
 }
-.schematic-node.simple .schematic-node-title {
-  justify-content: center;
-  gap: 10px;
-  height: 100%;
-}
-.schematic-node.simple .schematic-node-title svg {
-  width: 28px;
-  height: 28px;
-}
-.schematic-node.simple .schematic-node-title b {
-  font: 500 30px / 1 var(--font-number);
-}
-.schematic-node.simple .schematic-node-title strong,
-.schematic-node.simple .schematic-recipe {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
+.schematic-node.next .schematic-node-title {
+  grid-column: 1 / -1;
 }

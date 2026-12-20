@@ -113,6 +113,26 @@ test('изменённые настройки запрещают выбор ст
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
+for (const width of [1440, 390]) test(`${width} px: правка плана при открытых карточках вариантов → плашка с перечнем, «Пересчитать» работает`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await page.addInitScript(value => { if (!localStorage.getItem('ficsit-plan-v1')) localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)); }, plan);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+  await showVariantCards(page);
+  const cards = page.getByRole('region', { name: 'Выбор варианта производства', exact: true }), notice = page.locator('.stale-notice');
+  await expect(cards).toBeVisible();
+  await expect(notice).toHaveCount(0);
+  await page.getByRole('textbox', { name: 'Название плана' }).fill('Другой');
+  await expect(cards.locator('.stale-notice')).toHaveText(/^План рассчитан для прежних настроек\. Изменено: название плана\. Числа ниже — до правки\./);
+  await expect(notice).toHaveCount(1);
+  await expect(page.getByRole('status').filter({ hasText: /пересчёт|прежних настроек/ })).toHaveText(['Требуется пересчёт']);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  await notice.getByRole('button', { name: 'Пересчитать', exact: true }).click();
+  await expect(page.locator('.variant-title')).toBeFocused();
+  await expect(notice).toHaveCount(0);
+  await expect(page.locator('.result-board').or(cards.getByRole('button', { name: 'Использовать вариант' }).first()).first()).toBeVisible({ timeout: 30000 });
+});
+
 test('карточка «Проще построить» показывает число рецептов и настраивается с клавиатуры', async ({ page }) => {
   await page.addInitScript(value => localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)), plan);
   await page.goto('/');
@@ -347,4 +367,49 @@ test('«Продолжить оптимизацию» до первого отв
     await expect(page.locator('.solve-progress-text')).toHaveText('Подбираем рецепты и балансируем потоки…');
     await expect(page.locator('.solve-progress-text')).not.toContainText('вариант');
   } finally { release(); await page.unroute(/solver\.worker/); }
+});
+
+/** Меняет ход поиска в готовом ответе worker; сами планы остаются от решателя. */
+async function patchSearchProgress(page: Page, changes: Record<string, { stopped: boolean; sameAs?: string }>) {
+  await page.route(/solver\.worker/, async route => {
+    const response = await route.fetch();
+    const patch = `const __patched = self.postMessage.bind(self); self.postMessage = message => {
+      for (const variant of message.report.variants) {
+        const change = ${JSON.stringify(changes)}[variant.id];
+        if (!change || !message.done) continue;
+        variant.sameAs = change.sameAs;
+        variant.result.message = { code: change.stopped ? 'solve.numericFailureWithPlan' : 'solve.timedOutWithPlan' };
+        variant.result.searchProgress = { completedTiers: 2, ...(change.stopped ? { stopped: 'numeric' } : {}) };
+      }
+      __patched(message);
+    };\n`;
+    await route.fulfill({ response, body: patch + await response.text() });
+  });
+}
+
+test('вариант после численного сбоя помечен приближённым, продолжать нечего, и после перезагрузки тоже', async ({ page }) => {
+  await page.addInitScript(value => localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)), plan);
+  await patchSearchProgress(page, { economy: { stopped: true } });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+  const check = async () => {
+    await expect(page.getByRole('heading', { name: 'Максимальный выпуск', exact: true })).toBeVisible({ timeout: 30000 });
+    await page.getByRole('button', { name: 'Вернуться к вариантам', exact: true }).click();
+    const economy = page.getByRole('article', { name: 'Экономия энергии · приближённо', exact: true });
+    await expect(economy).toContainText('Решатель дал численный сбой на одной из ступеней уточнения.');
+    await expect(economy.getByRole('button', { name: 'Использовать вариант', exact: true })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Продолжить оптимизацию', exact: true })).toHaveCount(0);
+  };
+  await check();
+  await page.reload();
+  await check();
+});
+
+test('скрытый как совпавший вариант, который ещё можно уточнить, оставляет «Продолжить оптимизацию»', async ({ page }) => {
+  await page.addInitScript(value => localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)), plan);
+  await patchSearchProgress(page, { maximum: { stopped: true }, economy: { stopped: false, sameAs: 'maximum' } });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Продолжить оптимизацию', exact: true })).toBeVisible({ timeout: 30000 });
+  await expect(page.getByRole('article', { name: 'Максимальный выпуск · приближённо', exact: true })).toBeVisible();
 });

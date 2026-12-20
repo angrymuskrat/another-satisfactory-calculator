@@ -173,7 +173,7 @@ test('отчёт отменённого расчёта не сохраняетс
   expect(await raw(page)).toBeNull();
 });
 
-test('перезагрузка → правка плана → «Требуется пересчёт», табло нет, пометки «восстановлен» нет', async ({ page }) => {
+test('перезагрузка → правка плана → «Требуется пересчёт», табло прежнего плана, пометки «восстановлен» нет', async ({ page }) => {
   await seed(page);
   await calculateAndStore(page);
   await page.reload();
@@ -182,7 +182,8 @@ test('перезагрузка → правка плана → «Требует�
   await editPlan(page);
   await nav(page, 'Результаты');
   await expect(page.locator('.results-heading').getByText('Требуется пересчёт', { exact: true })).toBeVisible();
-  await expect(board(page)).toHaveCount(0);
+  await expect(page.locator('.stale-notice')).toContainText('План рассчитан для прежних настроек.');
+  await expect(board(page)).toBeVisible();
   await expect(note(page)).toHaveCount(0);
 });
 
@@ -374,6 +375,106 @@ test('выход → вход → перезагрузка → отчёта ак
   await expect(page.locator('.empty-result')).toBeVisible();
   await expect(note(page)).toHaveCount(0);
   expect(await scopes(page)).toEqual([]);
+});
+
+/** The account is unknown until `release`: a calculation started before it has no cache scope. */
+async function holdSession(page: Page) {
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/session', async route => { await held; await route.continue(); });
+  return release;
+}
+
+test('отчёт, рассчитанный до ответа о входе, после правки остаётся под плашкой', async ({ page }) => {
+  await seed(page);
+  await register(page);
+  const release = await holdSession(page);
+  await page.goto('/');
+  await calculate(page);
+  const loaded = page.waitForResponse('**/api/workspace');
+  release();
+  await loaded;
+  await page.waitForLoadState('networkidle');
+  await expect(board(page)).toBeVisible();
+  await editPlan(page);
+  await nav(page, 'Результаты');
+  await expect(page.locator('.stale-notice')).toContainText('План рассчитан для прежних настроек.');
+  await expect(board(page)).toBeVisible();
+});
+
+test('отчёт, рассчитанный до ответа о входе, после выхода не виден ни гостю, ни другому пользователю', async ({ page, playwright, baseURL }) => {
+  const other = await playwright.request.newContext({ baseURL });
+  const username = 'cache' + Math.random().toString(36).slice(2, 10);
+  expect((await other.post('/api/auth/register', { data: { username, password: PASSWORD } })).ok()).toBe(true);
+  await other.dispose();
+  await seed(page);
+  await register(page);
+  const release = await holdSession(page);
+  await page.goto('/');
+  await calculate(page);
+  release();
+  await page.waitForLoadState('networkidle');
+  await nav(page, 'Профили');
+  await page.getByRole('button', { name: 'Выйти', exact: true }).click();
+  await expect(page.getByLabel('Логин', { exact: true })).toBeVisible();
+  await nav(page, 'Результаты');
+  await expect(page.locator('.empty-result')).toBeVisible();
+  await expect(board(page)).toHaveCount(0);
+  await page.route('**/api/workspace', route => route.fulfill({ status: 500, json: {} }));
+  await nav(page, 'Профили');
+  await page.getByLabel('Логин', { exact: true }).fill(username);
+  await page.getByLabel('Пароль', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: 'Войти', exact: true }).click();
+  await expect(page.getByRole('heading', { name: username, exact: true })).toBeVisible();
+  await editPlan(page);
+  await nav(page, 'Результаты');
+  await expect(page.locator('.empty-result')).toBeVisible();
+  await expect(board(page)).toHaveCount(0);
+});
+
+test('ошибка прежнего расчёта не остаётся на экране после входа и выхода', async ({ page }) => {
+  await seed(page);
+  const { username } = await register(page);
+  await page.goto('/');
+  await page.waitForLoadState('networkidle');
+  await page.route(/solver\.worker/, route => route.abort());
+  const error = page.locator('.results-page').getByRole('alert');
+  const fail = async () => {
+    await nav(page, 'Результаты');
+    await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+    await expect(error).toBeVisible({ timeout: 30_000 });
+  };
+  await fail();
+  await nav(page, 'Профили');
+  await page.getByRole('button', { name: 'Выйти', exact: true }).click();
+  await expect(page.getByLabel('Логин', { exact: true })).toBeVisible();
+  await nav(page, 'Результаты');
+  await expect(page.locator('.empty-result')).toBeVisible();
+  await expect(error).toHaveCount(0);
+
+  await fail();
+  await nav(page, 'Профили');
+  await page.getByLabel('Логин', { exact: true }).fill(username);
+  await page.getByLabel('Пароль', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: 'Войти', exact: true }).click();
+  await expect(page.getByRole('heading', { name: username, exact: true })).toBeVisible();
+  await nav(page, 'Результаты');
+  await expect(page.locator('.empty-result')).toBeVisible();
+  await expect(error).toHaveCount(0);
+});
+
+test('выход не ждёт рабочее пространство: отчёт аккаунта скрыт, даже если оно не загрузилось', async ({ page }) => {
+  await seed(page);
+  const user = await register(page);
+  await calculateAndStore(page, `user:${user.id}:draft`);
+  await nav(page, 'Профили');
+  const exit = page.getByRole('button', { name: 'Выйти', exact: true });
+  await expect(exit).toBeEnabled();
+  await holdSession(page);
+  await exit.click();
+  await nav(page, 'Результаты');
+  await expect(page.locator('.empty-result')).toBeVisible();
+  await expect(board(page)).toHaveCount(0);
 });
 
 test('выход во время записи отчёта → отчёт аккаунта не остаётся в браузере', async ({ page }) => {

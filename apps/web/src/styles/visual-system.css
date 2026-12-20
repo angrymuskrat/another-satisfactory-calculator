@@ -282,9 +282,10 @@ td .copy-value {
   max-width: 100%;
 }
 .catalog-toolbar {
-  align-items: end;
+  align-items: start;
 }
-.catalog-filters {
+.catalog-filters,
+.catalog-order {
   display: contents;
 }
 .catalog-filters[hidden],
@@ -302,7 +303,11 @@ td .copy-value {
   flex-direction: column;
   min-width: 0;
 }
+.catalog-toolbar {
+  --filter-label-line: calc(var(--text-sm) * 1.2);
+}
 .catalog-filter > .field-label {
+  line-height: var(--filter-label-line);
   margin-bottom: var(--space-1);
   overflow: hidden;
   white-space: nowrap;
@@ -314,6 +319,30 @@ td .copy-value {
 .catalog-filters > .setup-check {
   min-height: 39px;
   margin: 0;
+}
+@media (min-width: 721px) {
+  .catalog-filters > .setup-check {
+    margin-top: calc(var(--filter-label-line) + var(--space-1));
+  }
+}
+.catalog-state > .segmented {
+  margin: 0;
+}
+.catalog-state > .hint {
+  max-width: none;
+  margin: var(--space-1) 0 0;
+}
+/* Строка пояснения занимает место и без текста: иначе выбор «Доступных» сдвигает следующий ряд. */
+.catalog-state > .hint[data-idle] {
+  visibility: hidden;
+}
+@media (max-width: 720px) {
+  .catalog-filters > .catalog-state {
+    grid-column: 1 / -1;
+  }
+  .catalog-state > .hint[data-idle] {
+    display: none;
+  }
 }
 .recipe-group-title {
   display: inline;
@@ -332,7 +361,11 @@ td .copy-value {
     flex: 1 1 100%;
   }
   .catalog-filters > .catalog-filter {
-    flex: 1 1 auto;
+    flex: 0 1 auto;
+  }
+  .catalog-order {
+    display: flex;
+    gap: var(--space-3);
   }
   .catalog-filter > select {
     field-sizing: content;
@@ -340,4 +373,11 @@ td .copy-value {
   .catalog-filters > .setup-check {
     flex: 0 0 auto;
   }
+}
+
+.empty-panel > h2 {
+  margin-bottom: var(--space-2);
+}
+.empty-panel > .secondary-button {
+  margin-top: var(--space-4);
 }

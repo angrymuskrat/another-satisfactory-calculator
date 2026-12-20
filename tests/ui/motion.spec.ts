@@ -34,7 +34,7 @@ async function holdQuickOrder(page: Page, check: (fill: ReturnType<Page['locator
 test('обычный режим: после расчёта у панелей табло есть анимация появления', async ({ page }) => {
   await solve(page);
   const names = await animationNames(page, '.board-panel');
-  expect(names).toHaveLength(5);
+  expect(names).toHaveLength(6);
   for (const name of names) expect(name).not.toBe('none');
 });
 

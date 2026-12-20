@@ -11,7 +11,7 @@ import { renderMessage } from './i18n/renderMessage';
 const signed = (value: number, digits = 2) => Math.abs(value) < 1e-6 ? '0' : `${value > 0 ? '+' : '−'}${format(Math.abs(value), digits)}`;
 
 /** Ranks disabled alternates for the solved chain; enabling one only changes the plan's recipe list. */
-export function AlternatesRanking({ catalog, plan, result, onEnable }: { catalog: Catalog; plan: Plan; result: Result; onEnable?: (recipeId: string) => void }) {
+export function AlternatesRanking({ catalog, plan, result, stale, allowedRecipeIds = plan.settings.enabledRecipeIds, onEnable }: { catalog: Catalog; plan: Plan; result: Result; stale: boolean; allowedRecipeIds?: readonly string[]; onEnable?: (recipeId: string) => void }) {
   const t = useT();
   const text = t.alternatesRanking;
   const analysis = useAnalysis(catalog, plan);
@@ -24,7 +24,8 @@ export function AlternatesRanking({ catalog, plan, result, onEnable }: { catalog
   return <section className="panel" aria-labelledby="alternates-title">
     <div className="section-heading"><h3 id="alternates-title">{text.title}</h3><span className="count-badge">{candidates.ids.length}</span></div>
     <p className="hint">{text.hint}</p>
-    {!report && !analysis.running && <button type="button" className="secondary-button" disabled={!candidates.ids.length} onClick={() => analysis.calculate({ kind: 'alternates' })}>{candidates.ids.length ? text.check(candidates.ids.length, candidates.omitted) : text.nothingToCheck}</button>}
+    {stale && <p className="hint">{text.afterRecalculation}</p>}
+    {!report && !analysis.running && <button type="button" className="secondary-button" disabled={stale || !candidates.ids.length} onClick={() => analysis.calculate({ kind: 'alternates' })}>{candidates.ids.length ? text.check(candidates.ids.length, candidates.omitted) : text.nothingToCheck}</button>}
     <p className="sr-only" aria-live="polite">{analysis.running ? text.checking : report ? text.ready : ''}</p>
     {analysis.running && <p><span className="spinner" />{text.checking}{' '}<button type="button" className="secondary-button" onClick={analysis.cancel}>{text.cancel}</button></p>}
     {analysis.error && <p role="alert">{analysis.error}</p>}
@@ -34,7 +35,7 @@ export function AlternatesRanking({ catalog, plan, result, onEnable }: { catalog
         <thead><tr><th scope="col">{text.colAlternative}</th><th scope="col">{text.colResult}</th><th scope="col">{text.colOutput}</th><th scope="col">{text.colMachines}</th><th scope="col">{text.colPower}</th><th scope="col">{text.colWeighted}</th>{onEnable && <th scope="col"><span className="sr-only">{text.colAction}</span></th>}</tr></thead>
         <tbody>{report.variants.map(v => {
           const c = v.comparison, fresh = newResources(v);
-          const enabled = plan.settings.enabledRecipeIds.includes(v.id);
+          const enabled = allowedRecipeIds.includes(v.id);
           const unused = v.benefit === 'none' && hasSolution(v.result) && !v.result.steps.some(s => s.recipeId === v.id);
           return <tr key={v.id}>
             <th scope="row">{renderMessage(v.label, t)}{!!fresh.length && <small className="hint">{text.newResources(fresh.join(', '))}</small>}</th>
@@ -43,7 +44,7 @@ export function AlternatesRanking({ catalog, plan, result, onEnable }: { catalog
             <td>{c ? signed(c.physical.total.delta, 0) : '—'}</td>
             <td>{cell(c?.power)}</td>
             <td>{cell(c?.resourceCost)}</td>
-            {onEnable && <td>{!unused && <button type="button" className="secondary-button" disabled={enabled} onClick={() => onEnable(v.id)}>{enabled ? text.allowed : text.allowInPlan}</button>}</td>}
+            {onEnable && <td>{!unused && <button type="button" className="secondary-button" disabled={stale || enabled} onClick={() => onEnable(v.id)}>{enabled ? text.allowed : text.allowInPlan}</button>}</td>}
           </tr>;
         })}</tbody>
       </table></div>

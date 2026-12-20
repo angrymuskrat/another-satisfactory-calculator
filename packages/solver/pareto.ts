@@ -74,7 +74,7 @@ export function solvePareto(catalog: Catalog, input: Plan, highs: Parameters<typ
   let attempts = 0;
   const run = (label: Message, options: SolveOptions) => {
     attempts++; meta.attempted++;
-    const result = solve(catalog, plan, highs, Math.min(deadline, performance.now() + Math.max(500, (deadline - performance.now()) / Math.max(1, 12 - attempts))), { ...options, retainOnTimeout: true });
+    const result = solve(catalog, plan, highs, Math.min(deadline, performance.now() + Math.max(500, (deadline - performance.now()) / Math.max(1, 12 - attempts))), { ...options, retainConfirmed: true });
     if (hasSolution(result)) {
       add({ id: `pareto-${meta.attempted}`, label: result.searchProgress ? msg('pareto.refinementLabel') : label, plan: structuredClone(plan), result });
     } else meta.failures.push({ label, status: result.status, message: result.message });

@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { closeNodeSize, placeFlowLabels, placeSchematicNodes, routeSchematicEdges, toCloseCoordinates, zoomAnchor, type Point, type SchematicLayout } from '../apps/web/src/schematicLayout';
+import { anchorNode, closeNodeSize, placeFlowLabels, placeSchematicNodes, routeSchematicEdges, toCloseCoordinates, zoomAnchor, type Point, type SchematicLayout } from '../apps/web/src/schematicLayout';
 import { layoutBoth, layoutWithElk, type MediumLayout } from '../apps/web/src/schematicElk';
 import { readPositions, schematicPositionsKey, writePositions } from '../apps/web/src/SchematicPosition';
 import type { SchematicNode } from '../packages/domain/schematic';
@@ -117,7 +117,23 @@ describe('близкая раскладка', () => {
     expect(toCloseCoordinates({ x: 70, y: 80 }, empty, empty)).toEqual({ x: 70, y: 80 });
   });
 
-  it('оставляет узел под курсором на месте при переходе через 100%', () => {
+  it('держит на месте выбранную карточку, пока она видна, иначе ближайшую к центру экрана', () => {
+    const layout: SchematicLayout = { width: 900, height: 400, rects: {
+      wide: { x: 0, y: 100, width: 400, height: 50 }, small: { x: 500, y: 100, width: 50, height: 50 },
+    } };
+    const view = (x: number, y: number) => ({ x, y, width: 200, height: 100 });
+    expect(anchorNode(layout, view(290, 70), null)).toBe('wide');
+    expect(anchorNode(layout, view(320, 150), null)).toBe('wide');
+    expect(anchorNode(layout, view(380, 150), null)).toBe('small');
+    expect(anchorNode(layout, view(399, 100), 'wide')).toBe('wide');
+    expect(anchorNode(layout, view(400, 100), 'wide')).toBe('small');
+    expect(anchorNode(layout, view(380, 149), 'wide')).toBe('wide');
+    expect(anchorNode(layout, view(380, 150), 'wide')).toBe('small');
+    expect(anchorNode(layout, view(290, 70), 'missing')).toBe('wide');
+    expect(anchorNode({ width: 0, height: 0, rects: {} }, view(0, 0), 'wide')).toBe('');
+  });
+
+  it('оставляет узел на месте экрана при смене раскладки и масштаба', () => {
     const scrollBefore = { scrollLeft: 400, scrollTop: 300 };
     const s = zoomAnchor(medium, close, 'b', { x: 300, y: 200 }, 0.9, 1, scrollBefore);
     const screenBefore = medium.rects.b.x * 0.9 - scrollBefore.scrollLeft;

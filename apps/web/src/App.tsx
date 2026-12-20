@@ -137,8 +137,8 @@ export function App() {
   const resetTrigger = useRef<HTMLButtonElement>(null);
   const wasResetOpen = useRef(false);
   useEffect(() => { if (!resetPending && wasResetOpen.current) resetTrigger.current?.focus(); wasResetOpen.current = resetPending; }, [resetPending]);
-  const solver = useSolver(catalog, plan, 'variants', { scope: isolated || !worldStore.ready ? null : reportCacheScope(worldStore.ownerId, activeFactoryId) });
   const constructionScope = personalSession ? JSON.stringify(['order', personalSession.scope]) : JSON.stringify([worldStore.ownerId ?? 'guest', activeFactoryId]);
+  const solver = useSolver(catalog, plan, 'variants', { scope: isolated || !worldStore.ready ? null : reportCacheScope(worldStore.ownerId, activeFactoryId), session: JSON.stringify([personalSession?.scope ?? null, activeFactoryId]) });
   const sidebarRef = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const sidebar = sidebarRef.current;
@@ -195,7 +195,7 @@ export function App() {
     });
   }, [localeChoices, worldStore.ready, worldStore.busy, worldStore.ownerId, worldStore.workspace]);
   // Запись отчёта, стоящая в очереди за очисткой при выходе, должна увидеть уже сменившуюся область.
-  const sessionChanged = () => flushSync(() => { setActiveFactoryId(null); setPlan(loadPersonalDraft()); void worldStore.load(); });
+  const sessionChanged = () => flushSync(() => { solver.reset(); setActiveFactoryId(null); setPlan(loadPersonalDraft()); void worldStore.load(); });
   const openLegacyPlan = (next: Plan) => { setActiveFactoryId(null); setPlan(next); };
   const exportPlan = () => {
     const preserved = !isolated && draftIssue && !draftReady ? localStorage.getItem(DRAFT_KEY) : null;

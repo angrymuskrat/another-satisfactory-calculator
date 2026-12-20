@@ -4,8 +4,7 @@ import type { SupplyGap } from '../domain/supplyGap';
 import { parsePlan } from '../domain/validation';
 import { effectivePlan } from '../domain/availability';
 import { applyBatch } from '../domain/batch';
-import { productionConfigurations } from '../domain/production';
-import { sourceCapacity } from '../domain/sourceCapacity';
+import { materialBalance } from './materialBalance';
 import { Model, add, type Expression } from './model';
 import { msg } from '../domain/messages';
 
@@ -16,20 +15,10 @@ export function diagnoseSupply(catalog: Catalog, input: Plan, highs: Awaited<Ret
   try {
     const plan = effectivePlan(catalog, applyBatch(parsePlan(input)));
     const model = new Model();
-    const balances = new Map(catalog.items.map(i => [i.id, new Map<string, number>()]));
-    const slots = productionConfigurations(catalog, plan);
-    const recipes = slots.filter(s => s.duty !== 0).map(s => {
-      const variable = model.variable();
-      for (const i of s.recipe.inputs) add(balances.get(i.itemId)!, variable, -i.amount);
-      for (const o of s.recipe.outputs) add(balances.get(o.itemId)!, variable, o.amount * s.boost);
-      return { recipe: s.recipe, variable };
-    });
-    const supplied = new Map<string, number>();
-    for (const s of plan.sources) supplied.set(s.itemId, (supplied.get(s.itemId) ?? 0) + (sourceCapacity(catalog, plan, s).limit ?? Infinity));
-    const capacity = new Map<string, number>(), extras = new Map<string, string>(), cost: Expression = new Map();
+    const { balances, recipes, available: capacity } = materialBalance(catalog, plan, model);
+    const extras = new Map<string, string>(), cost: Expression = new Map();
     for (const item of catalog.items) {
-      const available = Math.min(plan.settings.inputLimits?.[item.id] ?? Infinity, supplied.get(item.id) ?? (item.raw && plan.settings.resourcePolicy === 'unlimited-unlisted' ? Infinity : 0));
-      capacity.set(item.id, available);
+      const available = capacity.get(item.id)!;
       const balance = balances.get(item.id)!;
       if (available > 0) add(balance, model.variable(Number.isFinite(available) ? available : null), 1);
       if (item.raw && Number.isFinite(available)) {
@@ -64,8 +53,10 @@ export function diagnoseSupply(catalog: Catalog, input: Plan, highs: Awaited<Ret
   }
 }
 
+export const producesOutput = (report: ProductionVariants) => !!report.workingPlans?.length || report.variants.some(v => v.result.products.some(p => p.rate > 0));
+
 export function attachSupplyDiagnosis(catalog: Catalog, plan: Plan, highs: Awaited<ReturnType<typeof loadHighs>>, report: ProductionVariants) {
-  if (report.workingPlans?.length || report.variants.some(v => v.result.products.some(p => p.rate > 0))) return;
+  if (producesOutput(report)) return;
   const gaps = diagnoseSupply(catalog, plan, highs);
   if (!gaps.length) return;
   report.supplyGaps = gaps;

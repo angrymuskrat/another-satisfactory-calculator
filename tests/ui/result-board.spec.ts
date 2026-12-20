@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { createDefaultPlan } from '../../packages/domain/defaults';
 import type { Plan } from '../../packages/domain/types';
 import { largeOrder } from '../largeOrderFixture';
+import { liveInserts, watchLiveInserts } from './liveInserts';
 
 const order = () => { const plan = createDefaultPlan(catalog); plan.settings.objective = 'smooth-power'; plan.mode = 'target'; plan.targets[0].rate = 7.5; return plan; };
 async function solve(page: Page, plan: Plan) {
@@ -38,6 +39,8 @@ test('1920×1080: цель, «Дальше строим», «Построено�
   await expect(page.locator('.board-built')).toContainText('0/ 14');
   await expect(page.locator('.board-energy')).toContainText('65,64');
   await expect(page.locator('.board-raw')).toContainText('90 / 120 шт/мин');
+  const filled = await page.locator('.board-raw .board-meter').evaluate(el => el.firstElementChild!.getBoundingClientRect().width / el.clientWidth);
+  expect(filled).toBeCloseTo(0.75, 2);
 });
 
 test('блоки прежнего обзора доступны в разделах под табло, «Построить» открыт первым', async ({ page }) => {
@@ -170,26 +173,268 @@ test('«Показать на схеме» открывает схему и вы
   await expect(page.getByRole('region', { name: 'Подробности узла' })).toContainText('Буровая установка');
 });
 
-test('схема при отдалении упрощает карточки, ручная позиция сохраняется', async ({ page }) => {
+test('масштаб не меняет состав карточки на большой схеме, ручная позиция сохраняется', async ({ page }) => {
   test.setTimeout(150000);
   await page.setViewportSize({ width: 1920, height: 1080 });
   await openLargeOrder(page);
   await page.getByRole('tablist', { name: 'Вид строительства' }).getByRole('tab', { name: 'Схема', exact: true }).click();
   const first = page.locator('.schematic-node[data-kind="building"]').first();
   await expect(first).toBeVisible({ timeout: 60000 });
-  await page.getByRole('button', { name: 'Масштаб 100 процентов', exact: true }).click();
-  await expect(page.locator('.schematic-node.simple')).toHaveCount(0);
+  const zoom = page.getByRole('button', { name: 'Масштаб 100 процентов', exact: true });
+  await zoom.click();
+  const composition = () => page.locator('.schematic-canvas').evaluate(n => ({
+    cards: [...n.querySelectorAll<HTMLElement>('.schematic-node')].map(card => [card.style.width, card.style.height, card.querySelectorAll('svg, img').length, card.innerText]),
+    labels: [...n.querySelectorAll('.schematic-edges text')].map(label => label.textContent),
+  }));
   const handle = first.getByRole('button', { name: /^Переместить:/ });
   const saved = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([key]) => key.startsWith('satisfactory:schematic-layout:v2:'))));
   const untouched = await saved();
   await handle.focus(); await page.keyboard.press('ArrowRight');
   await expect.poll(saved).not.toBe(untouched);
   const before = await saved();
+  const full = await composition();
+  expect(full.labels.length).toBeGreaterThan(0);
   await page.getByRole('button', { name: 'Уместить', exact: true }).click();
-  await expect(first).toHaveClass(/simple/);
-  await expect(first.locator('.schematic-node-title b')).toBeVisible();
-  await expect(page.locator('.schematic-edges text')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Масштаб 100 процентов', exact: true }).click();
-  await expect(page.locator('.schematic-node.simple')).toHaveCount(0);
+  await expect.poll(async () => Number.parseInt(await zoom.innerText())).toBeLessThan(60);
+  expect(await composition()).toEqual(full);
+  await zoom.click();
+  await expect(zoom).toHaveText('100%');
+  expect(await composition()).toEqual(full);
   expect(await saved()).toBe(before);
 });
+
+test('«Дальше строим»: частота, число машин и поток копируются в буфер', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await solve(page, order());
+  const next = page.locator('.board-next');
+  const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+  const copyButton = (name: RegExp) => next.getByRole('button', { name });
+  for (const name of [/^Скопировать: .+: частота$/, /^Скопировать: .+: число машин$/, /^Скопировать: .+: Выход, .+$/]) {
+    const button = copyButton(name).first();
+    await expect(button, String(name)).toBeVisible();
+    const shown = (await button.innerText()).match(/^[\d\s\u00a0.,]+/)![0].replace(/[\s\u00a0]/g, '').replace(',', '.');
+    await button.click();
+    await expect(next.getByRole('status')).toHaveText('Число скопировано');
+    expect(Number(await clipboard()), String(name)).toBeCloseTo(Number(shown), 5);
+  }
+});
+
+for (const [width, height] of [[1440, 900], [390, 844]]) {
+  test(`${width}×${height}: уведомление о копировании не двигает табло и гаснет`, async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.setViewportSize({ width, height });
+    const plan = order(); plan.targets[0].rate = 7.3;
+    await solve(page, plan);
+    for (let i = 0; i < 2; i++) await markReady(page).click();
+    const next = page.locator('.board-next');
+    await expect(next.getByRole('button', { name: /: Вход, / }).first()).toBeVisible();
+    const rects = () => next.evaluate(el => ({
+      panel: el.getBoundingClientRect().toJSON(),
+      rows: [...el.querySelectorAll('.board-specs > div, .board-flows li')].map(row => ({
+        row: row.getBoundingClientRect().toJSON(),
+        text: [...row.querySelectorAll(':scope > span:first-child')].map(n => n.getBoundingClientRect().toJSON()),
+        number: row.querySelector('.copy-value')?.getBoundingClientRect().toJSON(),
+      })),
+      scrollsX: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    }));
+    await page.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished)));
+    await expect(next.getByRole('button', { name: /: частота$/ })).toHaveText(/\d%$/);
+    const before = await rects();
+    for (const name of [/: частота$/, /: число машин$/, /: Вход, /, /: Выход, /]) {
+      await next.getByRole('button', { name }).first().click();
+      const status = next.getByRole('status');
+      await expect(status).toHaveText('Число скопировано');
+      const after = await rects();
+      expect(after.scrollsX).toBe(false);
+      expect(after.panel.height).toBe(before.panel.height);
+      after.rows.forEach((row, i) => {
+        expect(row.row.y - after.panel.y).toBeCloseTo(before.rows[i].row.y - before.panel.y, 1);
+        expect(row.row.height).toBe(before.rows[i].row.height);
+        for (const label of row.text) if (row.number && label.width > 0) expect(label.right <= row.number.left + 0.5 || label.left >= row.number.right - 0.5, 'число не пересекается с названием').toBe(true);
+      });
+      const notice = (await status.boundingBox())!, panel = (await next.boundingBox())!;
+      expect(notice.x + notice.width).toBeLessThanOrEqual(panel.x + panel.width);
+    }
+    await expect(next.getByRole('status')).toBeHidden({ timeout: 6000 });
+  });
+}
+
+test('уведомление о копировании: область status смонтирована заранее, каждое копирование меняет её содержимое', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await watchLiveInserts(page);
+  await solve(page, order());
+  const next = page.locator('.board-next');
+  const status = next.getByRole('status');
+  await expect(status).toHaveCount(1);
+  await expect(status).toBeEmpty();
+  await expect(status).not.toBeVisible();
+  await status.evaluate(el => {
+    const changes: number[] = [];
+    (window as unknown as { statusChanges: number[] }).statusChanges = changes;
+    new MutationObserver(records => { for (const r of records) changes.push(r.addedNodes.length); }).observe(el, { childList: true });
+  });
+  const button = next.getByRole('button', { name: /: частота$/ });
+  await button.click();
+  await expect(status).toHaveText('Число скопировано');
+  await button.click();
+  await expect(status).toHaveText('Число скопировано');
+  const added = await page.evaluate(() => (window as unknown as { statusChanges: number[] }).statusChanges.filter(n => n > 0).length);
+  expect(added).toBe(2);
+  expect(await liveInserts(page)).toEqual([]);
+});
+
+test('отказ буфера на табло: плашка с полем числа, строки не двигаются, ошибка не гаснет по таймеру', async ({ page }) => {
+  await solve(page, order());
+  const next = page.locator('.board-next');
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => { throw new DOMException('Denied', 'NotAllowedError'); } } }));
+  await page.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished)));
+  const rows = () => next.evaluate(el => ({ height: el.getBoundingClientRect().height, rows: [...el.querySelectorAll('.board-specs > div, .board-flows li')].map(r => r.getBoundingClientRect().height) }));
+  const before = await rows();
+  await next.getByRole('button', { name: /: частота$/ }).click();
+  const alert = next.getByRole('alert');
+  await expect(alert).toContainText('Не удалось скопировать');
+  const field = alert.getByRole('textbox');
+  await expect(field).toHaveValue('100');
+  await expect(field).toHaveAttribute('aria-label', /^Число для ручного копирования: .+: частота$/);
+  expect(await rows()).toEqual(before);
+  await page.waitForTimeout(4500);
+  await expect(alert).toBeVisible();
+});
+
+test('плашка отказа буфера: число выделено, Escape возвращает фокус на число, уход фокуса закрывает, переключение окна — нет', async ({ page }) => {
+  await solve(page, order());
+  const next = page.locator('.board-next');
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => { throw new DOMException('Denied', 'NotAllowedError'); } } }));
+  const clock = next.getByRole('button', { name: /: частота$/ }), count = next.getByRole('button', { name: /: число машин$/ });
+  const alert = next.getByRole('alert'), field = alert.getByRole('textbox');
+  const selection = () => field.evaluate((input: HTMLInputElement) => input.value.slice(input.selectionStart!, input.selectionEnd!));
+  await clock.focus();
+  await page.keyboard.press('Enter');
+  await expect(field).toBeFocused();
+  expect(await selection()).toBe('100');
+  await page.keyboard.press('Escape');
+  await expect(alert).toHaveCount(0);
+  await expect(clock).toBeFocused();
+
+  await clock.click();
+  await expect(field).toBeFocused();
+  await field.evaluate(input => { input.dispatchEvent(new FocusEvent('blur')); input.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); });
+  await expect(alert).toBeVisible();
+  await count.click();
+  await expect(field).toHaveAttribute('aria-label', /: число машин$/);
+  await expect(field).toBeFocused();
+  expect(await selection()).toBe('1');
+  await page.keyboard.press('Tab');
+  await expect(alert).toHaveCount(0);
+  await expect(clock).not.toBeFocused();
+  await clock.click();
+  await expect(field).toBeFocused();
+  await next.getByRole('heading', { name: 'Дальше строим', exact: true }).click();
+  await expect(alert).toHaveCount(0);
+});
+
+const types = (page: Page) => page.locator('.board-types');
+const typeRow = (page: Page, name: string) => types(page).locator('.board-type').filter({ hasText: name });
+
+test('«Завод по типам»: строка раскрывается с клавиатуры и остаётся открытой после отметки, итоги равны «Построено»', async ({ page }) => {
+  await solve(page, order());
+  const smelter = typeRow(page, 'Плавильня');
+  const recipes = smelter.locator('> ul > li');
+  await expect(smelter.locator('> summary')).toContainText('0 / 3');
+  await expect(recipes).toBeHidden();
+  await smelter.locator('> summary').focus();
+  await page.keyboard.press('Enter');
+  await expect(recipes).toHaveText([/^Железный слиток × 3 \([\d,]+%\)$/]);
+  await markReady(page).click();
+  await expect(page.locator('.board-next')).toContainText('Плавильня');
+  const clock = await page.locator('.board-next').getByRole('button', { name: /: частота$/ }).innerText();
+  await expect(recipes).toContainText(`(${clock})`);
+  await markReady(page).click();
+  await expect(smelter.locator('> summary')).toContainText('3 / 3');
+  await expect(recipes).toBeVisible();
+  const sums = (await types(page).locator('.board-type > summary .board-number').allTextContents()).map(v => v.split(' / ').map(Number));
+  const total = (index: number) => sums.reduce((sum, pair) => sum + pair[index], 0);
+  await expect(page.locator('.board-built-count')).toContainText(`${total(0)}/ ${total(1)}`);
+  expect([total(0), total(1)]).toEqual([4, 14]);
+});
+
+test('«Завод по типам» на устаревшем плане остаётся и принимает отметки', async ({ page }) => {
+  await solve(page, order());
+  await typeRow(page, 'Буровая установка').locator('> summary').click();
+  await page.getByRole('textbox', { name: 'Название плана' }).fill('Другой');
+  await expect(page.locator('.stale-notice')).toBeVisible();
+  const miner = typeRow(page, 'Буровая установка');
+  await expect(miner.locator('> ul')).toBeVisible();
+  await markReady(page).click();
+  await expect(miner.locator('> summary')).toContainText('1 / 1');
+});
+
+/** Text of one panel drawn over other text of it, or past its right edge. */
+const textCollisions = (page: Page) => board(page).evaluate(el => [...el.querySelectorAll('.board-panel')].flatMap(panel => {
+  const edge = panel.getBoundingClientRect().right, texts: { text: string; r: DOMRect }[] = [];
+  const walker = document.createTreeWalker(panel, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (!node.parentElement!.checkVisibility()) continue;
+    const range = document.createRange(); range.selectNodeContents(node);
+    for (const r of range.getClientRects()) if (r.width > 1 && node.textContent!.trim()) texts.push({ text: node.textContent!.trim(), r });
+  }
+  // Boxes of neighbouring lines touch, so only an overlap of half a line counts.
+  const collide = (a: DOMRect, b: DOMRect) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1
+    && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > Math.min(a.height, b.height) / 2;
+  return [...texts.flatMap((a, i) => texts.slice(i + 1).filter(b => collide(a.r, b.r)).map(b => `${a.text} × ${b.text}`)),
+    ...texts.filter(t => t.r.right > edge).map(t => `${t.text} →`)];
+}));
+
+test('название и число не пересекаются в «Дальше строим» и других панелях на любой ширине', async ({ page }) => {
+  await solve(page, order());
+  for (let i = 0; i < 2; i++) await markReady(page).click();
+  await expect(page.locator('.board-next').getByRole('button', { name: /: Вход, / }).first()).toBeVisible();
+  for (const width of [390, 768, 1024, 1280, 1440, 1600, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await textCollisions(page), `${width} px`).toEqual([]);
+  }
+});
+
+test('дробная частота не накрывает соседние числа «Дальше строим», копируемые числа стоят под подписями', async ({ page }) => {
+  const plan = order(); plan.targets[0].rate = 7.3;
+  await solve(page, plan);
+  await markReady(page).click();
+  await expect(page.locator('.board-next').getByRole('button', { name: /: частота$/ })).toHaveText(/^\d+,\d{4,}%$/);
+  for (const width of [390, 800, 1024, 1200, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await textCollisions(page), `${width} px`).toEqual([]);
+  }
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const cells = await page.locator('.board-specs > div').evaluateAll(all => all.map(cell => {
+      const number = cell.querySelector('.copy-value');
+      return number && { shift: number.getBoundingClientRect().left - cell.querySelector('dt')!.getBoundingClientRect().left, height: number.getBoundingClientRect().height };
+    }));
+    for (const cell of cells) if (cell) { expect(cell.shift, `${width} px`).toBeCloseTo(0, 1); expect(cell.height).toBeGreaterThanOrEqual(24); }
+  }
+});
+
+for (const width of [390, 1024, 1440, 1600, 1920]) {
+  test(`${width} px: раскрытый «Завод по типам» и стоимость не дают прокрутки вбок и наложений`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openLargeOrder(page);
+    await expect(types(page)).toBeVisible();
+    await expect(types(page).locator('.board-type')).toHaveCount(7);
+    for (const summary of await types(page).locator('summary').all()) { await summary.focus(); await page.keyboard.press('Enter'); }
+    const closed = await types(page).locator('details:not([open])').count();
+    expect(closed).toBe(0);
+    await page.evaluate(() => Promise.allSettled(document.getAnimations().map(a => a.finished)));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    const { overlaps, overflowing } = await board(page).evaluate(el => {
+      const panels = [...el.querySelectorAll('.board-panel')].map(p => ({ name: p.className, r: p.getBoundingClientRect() }));
+      return {
+        overlaps: panels.flatMap((a, i) => panels.slice(i + 1).filter(b => a.r.left < b.r.right && b.r.left < a.r.right && a.r.top < b.r.bottom && b.r.top < a.r.bottom).map(b => `${a.name} × ${b.name}`)),
+        overflowing: [...el.querySelectorAll('.board-types *')].filter(n => n.getBoundingClientRect().right > n.closest('.board-panel')!.getBoundingClientRect().right).map(n => n.className),
+      };
+    });
+    expect(overlaps).toEqual([]);
+    expect(overflowing).toEqual([]);
+    expect(await textCollisions(page)).toEqual([]);
+    if (width === 390) expect((await types(page).boundingBox())!.y).toBeGreaterThan((await page.locator('.board-next').boundingBox())!.y);
+  });
+}

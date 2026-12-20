@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupRecipes, matchesRecipe, recipeMetrics, recipeAvailability } from '../apps/web/src/recipeCatalog';
+import { groupRecipes, matchesRecipe, matchesState, RECIPE_STATES, recipeMetrics, recipeAvailability } from '../apps/web/src/recipeCatalog';
 import { ru } from '../apps/web/src/i18n/ru';
 import { parseCatalogPlan } from '../apps/web/src/planStorage';
 import { createDefaultPlan } from '../packages/domain/defaults';
@@ -47,5 +47,34 @@ describe('каталог рецептов', () => {
     const availability = recipeAvailability(catalog, plan, screw, ru);
     expect(availability.enabled).toBe(true); expect(availability.opened).toBe(false); expect(availability.usable).toBe(false);
     expect(availability.reasons.length).toBeGreaterThan(0);
+  });
+  describe('состояние рецепта в фильтре', () => {
+    const allBuildings = catalog.buildings.map(b => b.id);
+    const worldPlan = (unlockedRecipeIds: string[]) => {
+      const plan = createDefaultPlan(catalog);
+      Object.assign(plan, { world: { id: 'w', revision: 1, unlockedRecipeIds, unlockedBuildingIds: allBuildings, beltId: plan.settings.beltId, pipeId: plan.settings.pipeId, overclockUnlocked: false, unlockedMilestoneIds: [] } });
+      return plan;
+    };
+    const states = (plan: ReturnType<typeof worldPlan>) => {
+      const availability = recipeAvailability(catalog, plan, screw, ru);
+      return RECIPE_STATES.filter(state => matchesState(availability, state));
+    };
+    it('закрытый, но включённый рецепт проходит «закрытые» и «включённые», но не «доступные»', () => {
+      expect(states(worldPlan([]))).toEqual(['all', 'enabled', 'closed']);
+    });
+    it('открытый включённый рецепт при выключенном здании проходит «включённые», но не «доступные»', () => {
+      const plan = worldPlan([screw.id]);
+      plan.settings.enabledBuildingIds = plan.settings.enabledBuildingIds.filter(id => id !== screw.buildingId);
+      expect(states(plan)).toEqual(['all', 'enabled']);
+    });
+    it('открытый включённый рецепт открытого здания проходит «доступные», выключенный — «выключенные»', () => {
+      const plan = worldPlan([screw.id]);
+      expect(states(plan)).toEqual(['all', 'available', 'enabled']);
+      plan.settings.enabledRecipeIds = plan.settings.enabledRecipeIds.filter(id => id !== screw.id);
+      expect(states(plan)).toEqual(['all', 'disabled']);
+    });
+    it('без мира рецепты не бывают закрытыми', () => {
+      expect(states(createDefaultPlan(catalog) as ReturnType<typeof worldPlan>)).toEqual(['all', 'available', 'enabled']);
+    });
   });
 });

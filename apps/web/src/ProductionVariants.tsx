@@ -1,9 +1,9 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { buildComplexity } from '../../../packages/domain/complexity';
 import type { Catalog, Plan, ProductionVariant, Result } from '../../../packages/domain/types';
-import { hasSolution } from '../../../packages/domain/types';
-import { ModelNotes, Results, usedResources } from './Results';
+import { canRefine, hasSolution } from '../../../packages/domain/types';
+import { ModelNotes, Results, StaleNotice, usedResources } from './Results';
 import { ParetoResults } from './ParetoResults';
 import { format, unit } from './controls';
 import type { useSolver } from './useSolver';
@@ -11,13 +11,18 @@ import { sourceLabel } from '../../../packages/domain/sourceLabel';
 import { useT, type Messages } from './i18n';
 import { statusText } from './statusText';
 import { isParetoView } from './SolveProgress';
+import { planChanges } from './planChanges';
 import { gameName } from './i18n/gameNames';
 import { renderMessage } from './i18n/renderMessage';
 
 const metric = (value: number, digits = 2) => value !== 0 && Math.abs(value) < 10 ** -digits ? value.toExponential(3) : format(value, digits);
 const weightedResources = (plan: Plan, result: Result) => result.resources.reduce((sum, r) => sum + r.rate * (plan.settings.resourceWeights[r.itemId] ?? 1), 0);
 type Variant = NonNullable<ReturnType<typeof useSolver>['report']>['variants'][number];
-const title = (v: Variant, t: Messages) => v.result.searchProgress ? t.productionVariants.refinement(renderMessage(v.label, t)) : renderMessage(v.label, t);
+const title = (v: Variant, t: Messages) => {
+  const label = renderMessage(v.label, t);
+  if (canRefine(v.result)) return t.productionVariants.refinement(label);
+  return v.result.searchProgress?.stopped ? t.productionVariants.approximate(label) : label;
+};
 type MetricRow = { key: string; label: string; value: (variant: Variant) => ReactNode };
 /** Строки карточки вне таблицы метрик: статус, название, описание, кнопка выбора. */
 const CARD_ROWS = 4;
@@ -32,11 +37,14 @@ const hint = (variant: ProductionVariant, plan: Plan, t: Messages) => {
   return text.hintWeighted(loss);
 };
 
-export function ProductionVariants({ catalog, plan, setPlan, solver, constructionScope }: { catalog: Catalog; plan: Plan; setPlan: (plan: Plan) => void; solver: ReturnType<typeof useSolver>; constructionScope?: string }) {
+export function ProductionVariants({ catalog, plan: currentPlan, setPlan, solver, constructionScope }: { catalog: Catalog; plan: Plan; setPlan: (plan: Plan) => void; solver: ReturnType<typeof useSolver>; constructionScope?: string }) {
   const t = useT();
   const text = t.productionVariants;
   const heading = useRef<HTMLHeadingElement>(null);
-  const { report, pending, selected, choosing, stale, running, error } = solver;
+  const { report, pending, selected, choosing, stale, solvedPlan, running, error } = solver;
+  const plan = stale && solvedPlan ? solvedPlan : currentPlan;
+  const changes = useMemo(() => stale && solvedPlan ? planChanges(catalog, solvedPlan, currentPlan, t) : [], [catalog, solvedPlan, currentPlan, stale, t]);
+  const recalculate = () => { solver.calculate(); focusHeading(); };
   const hasVariants = !!report?.workingPlans?.length || report?.variants.some(v => hasSolution(v.result));
   const showCards = report !== null && choosing;
   const baseline = report?.variants[0];
@@ -48,15 +56,15 @@ export function ProductionVariants({ catalog, plan, setPlan, solver, constructio
   const focusHeading = () => requestAnimationFrame(() => heading.current?.focus());
   const solvedVariants = variants?.filter(v => hasSolution(v.result)) ?? [];
   const autoShown = useRef<object | null>(null);
-  const finished = report && !report.pareto && !running && !stale && !selected && !report.workingPlans?.length && !pending.length
-    && variants?.every(v => !v.result.searchProgress && v.result.status !== 'timeout');
+  const resumable = report?.variants.some(v => canRefine(v.result) || v.result.status === 'timeout');
+  const finished = report && !report.pareto && !running && !stale && !selected && !report.workingPlans?.length && !pending.length && !resumable;
   const firstSolved = finished ? solvedVariants[0] : undefined;
   useEffect(() => {
     if (!firstSolved || autoShown.current === report) return;
     autoShown.current = report;
     solver.preview(firstSolved.id);
   });
-  if (isParetoView(plan, report)) return <ParetoResults catalog={catalog} plan={plan} setPlan={setPlan} solver={solver} constructionScope={constructionScope} />;
+  if (isParetoView(plan, report)) return <ParetoResults catalog={catalog} plan={currentPlan} setPlan={setPlan} solver={solver} constructionScope={constructionScope} changes={changes} heading={heading} onRecalculate={recalculate} />;
   const item = (id: string) => catalog.items.find(i => i.id === id);
   // Общий набор строк: одинаковые метрики стоят на одной высоте во всех вариантах.
   const solved = (variants ?? []).filter(v => hasSolution(v.result));
@@ -89,7 +97,8 @@ export function ProductionVariants({ catalog, plan, setPlan, solver, constructio
     {!showCards && selected && <button className="text-button variant-back" onClick={() => { solver.showChoices(); focusHeading(); }}><ArrowLeft size={14} />{text.backToVariants}</button>}
     <h2 className="variant-title" ref={heading} tabIndex={-1}>{showCards || running && !selected ? text.heading : selected ? title(selected, t) : text.headingCalculation}</h2>
     {showCards ? <section aria-label={text.chooseLabel} className="production-variants">
-      <p role="status">{stale ? text.recalcNeeded : running ? <span aria-hidden="true">{text.variantsAppearing}</span> : hasVariants ? text.chooseHint : text.noVariantDone}</p>
+      <p role="status">{stale ? hasVariants && text.recalcNeeded : running ? <span aria-hidden="true">{text.variantsAppearing}</span> : hasVariants ? text.chooseHint : text.noVariantDone}</p>
+      {stale && hasVariants && <StaleNotice solved changes={changes} onRecalculate={recalculate} />}
       {error && <p role="alert" className="alert error">{error}</p>}
       {!!report?.workingPlans?.length && <section className="panel" aria-label={text.workingPlansLabel}>
         <h3>{text.workingPlansTitle}</h3>
@@ -97,7 +106,7 @@ export function ProductionVariants({ catalog, plan, setPlan, solver, constructio
         {report.workingPlans.map(v => <p key={v.id}><strong>{renderMessage(v.label, t)}</strong>{text.workingPlanLine(v.result.steps.reduce((n, s) => n + s.installedMachines, 0), metric(v.result.power))}{' '}
           <button className="secondary-button" disabled={stale} onClick={() => { const next = solver.choose(v.id); if (next) { setPlan(next); focusHeading(); } }}>{text.openWorkingPlan}</button></p>)}
       </section>}
-      {!running && (pending.length > 0 || report?.variants.some(v => v.result.searchProgress || v.result.status === 'timeout')) && <button className="secondary-button" disabled={stale} onClick={() => solver.calculate(true)}>{text.continueOptimization}</button>}
+      {!running && (pending.length > 0 || resumable) && <button className="secondary-button" disabled={stale} onClick={() => solver.calculate(true)}>{text.continueOptimization}</button>}
       {!!merged.length && <p className="alert">{report?.equivalent ? text.allEqual : merged.join(' ')}</p>}
       <div className="variant-grid">{variants?.map(variant => {
         const { result } = variant;
@@ -114,7 +123,7 @@ export function ProductionVariants({ catalog, plan, setPlan, solver, constructio
         </article>;
       })}</div>
       {hasVariants && <ModelNotes notes={[text.noteFrequencies, text.noteHiddenResources]} />}
-      {!hasVariants && !running && <Results constructionScope={constructionScope} catalog={catalog} plan={report!.variants[0]?.plan ?? plan} result={solver.result} stale={stale} running={running} error={null} />}
+      {!hasVariants && !running && <Results constructionScope={constructionScope} catalog={catalog} plan={report!.variants[0]?.plan ?? plan} result={solver.result} stale={stale} changes={changes} onRecalculate={recalculate} running={running} error={null} />}
     </section> : <>
       {selected && <div className="variant-bar">
         {solvedVariants.length > 1 && <div className="segmented variant-switch" role="group" aria-label={text.shownVariant}>
@@ -123,7 +132,7 @@ export function ProductionVariants({ catalog, plan, setPlan, solver, constructio
         {!solver.accepted && <button className="secondary-button" disabled={stale} onClick={() => { const next = solver.choose(selected.id); if (next) setPlan(next); }}>{text.acceptVariant}</button>}
       </div>}
       {selected?.result.searchProgress && <p role="status">{renderMessage(selected.result.message, t)}</p>}
-      <Results constructionScope={constructionScope} key={selected?.id ?? 'pending'} catalog={catalog} plan={selected?.plan ?? plan} result={solver.result} stale={stale} running={running && !selected} error={selected ? null : error} onEnableRecipe={id => setPlan({ ...plan, settings: { ...plan.settings, enabledRecipeIds: [...plan.settings.enabledRecipeIds, id] } })} />
+      <Results constructionScope={constructionScope} key={selected?.id ?? 'pending'} catalog={catalog} plan={selected?.plan ?? plan} result={solver.result} stale={stale} changes={changes} onRecalculate={recalculate} running={running && !selected} error={selected ? null : error} allowedRecipeIds={currentPlan.settings.enabledRecipeIds} onEnableRecipe={id => setPlan({ ...currentPlan, settings: { ...currentPlan.settings, enabledRecipeIds: [...currentPlan.settings.enabledRecipeIds, id] } })} />
     </>}
   </>;
 }

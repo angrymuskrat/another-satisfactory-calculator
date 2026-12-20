@@ -5,7 +5,7 @@ import { parsePlan } from '../packages/domain/validation';
 import { validateResult } from '../packages/solver/validate';
 import { createDefaultPlan } from '../packages/domain/defaults';
 import gameCatalog from '../packages/game-data/catalog.json';
-import type { Catalog, Plan } from '../packages/domain/types';
+import type { Catalog, Plan, ProductionVariants } from '../packages/domain/types';
 import { solveVariants } from '../packages/solver/variants';
 import { prepareRecipeSetup } from '../packages/domain/recipeProgress';
 import { renderMessage } from '../apps/web/src/i18n/renderMessage';
@@ -185,8 +185,7 @@ describe('два проверенных варианта', () => {
     const start = performance.now();
     let expired = false;
     const timedHighs: typeof highs = { ...highs, solve: (...args: Parameters<typeof highs.solve>) => {
-      // Максимальный вариант не имеет лимита extraMachines; первый вызов
-      // экономичного варианта начинается после первого решения целиком.
+      // Первую модель «Экономии» берёт из кеша; срок истекает на следующей новой модели.
       const result = highs.solve(...args);
       if (expired && result.Status === 'Optimal') return { ...result, Status: 'Time limit reached' as const };
       return result;
@@ -203,7 +202,8 @@ describe('два проверенных варианта', () => {
     };
     const result = solveVariants(catalog, plan, timedHighs, start + 25000);
     expect(result.variants[0].result.status).toBe('approximate');
-    expect(result.variants[1].result.status).toBe('timeout');
+    expect(result.variants[1].result.status).toBe('approximate');
+    expect(result.variants[1].result.searchProgress).toBeDefined();
     expect(result.equivalent).toBe(false);
   });
 });
@@ -234,5 +234,144 @@ describe('прогресс вариантов', () => {
     const report = solveVariants(catalog, plan, highs, undefined, () => { calls++; });
     expect(report.variants[0].result.status).toBe('error');
     expect(calls).toBe(0);
+  });
+});
+
+function ironPlates(): Plan {
+  const plan = createDefaultPlan(catalog);
+  plan.mode = 'target';
+  plan.settings.enabledRecipeIds = ['iron-ingot', 'iron-plate'];
+  plan.targets = [{ itemId: 'iron-plate', rate: 60, scale: 1, weight: 1 }];
+  plan.sources = [{ id: 'ore', itemId: 'iron-ore', kind: 'flow', limit: 200, count: 1, purity: 1, clock: 100, minerId: '' }];
+  return plan;
+}
+
+function interruptedAfterMachineCount(): typeof highs {
+  let machineCountObjective: string | undefined;
+  return { ...highs, solve: (lp, options) => {
+    const solution = highs.solve(lp, options);
+    if (!lp.includes('\nGenerals\n')) return solution;
+    const objective = lp.split('\n')[1];
+    machineCountObjective ??= objective;
+    return objective === machineCountObjective ? solution : ({ ...solution, Status: 'Time limit reached' } as typeof solution);
+  } };
+}
+
+describe('повторные модели вариантов', () => {
+  it('не решает одну целочисленную модель повторно', () => {
+    const integerModels: string[] = [];
+    const counting: typeof highs = { ...highs, solve: (lp, options) => {
+      if (lp.includes('\nGenerals\n')) integerModels.push(lp);
+      return highs.solve(lp, options);
+    } };
+    const report = solveVariants(catalog, ironPlates(), counting, performance.now() + 20000);
+    for (const v of report.variants) {
+      expect(v.result.steps.reduce((sum, s) => sum + s.installedMachines, 0)).toBe(6);
+      expect(validateResult(catalog, v.plan, v.result).errors).toEqual([]);
+    }
+    expect(integerModels.length - new Set(integerModels).size).toBe(0);
+  });
+  it('показывает одинаковые незавершённые планы один раз', () => {
+    const report = solveVariants(catalog, ironPlates(), interruptedAfterMachineCount(), performance.now() + 20000);
+    const [maximum, economy] = report.variants;
+    expect(maximum.result.searchProgress).toBeDefined();
+    expect(economy.result.searchProgress).toBeDefined();
+    expect(economy.sameAs).toBe('maximum');
+  });
+  it('не объявляет равными варианты, у которых все планы незавершённые', () => {
+    const plan = ingots();
+    plan.settings.buildingLimits = { smelter: 1 };
+    const report = solveVariants(catalog, plan, interruptedAfterMachineCount(), performance.now() + 20000);
+    expect(report.variants.every(v => v.result.searchProgress)).toBe(true);
+    expect(report.variants.slice(1).map(v => v.sameAs)).toEqual(['maximum', 'maximum', 'maximum']);
+    expect(report.equivalent).toBe(false);
+  });
+});
+
+describe('численный сбой уточнения', () => {
+  type Failure = 'Infeasible' | 'Unbounded' | 'Solve error' | 'Time limit reached';
+  const failed = (status: Failure) => ({ Status: status, Columns: {}, Rows: [], ObjectiveValue: NaN }) as unknown as ReturnType<typeof highs.solve>;
+  /**
+   * Вносит сбой на ступени «Проще» после минимума машин и минимума рецептов. В первом проходе минимум машин приходит из кеша и сюда не попадает.
+   * goodCalls — сколько обращений сбойной ступени решаются: первое ищет оптимум, второе проверяет его с целыми машинами.
+   */
+  function brokenAfterRecipeCount(fail: () => ReturnType<typeof highs.solve>, { onlySimple = false, goodCalls = 0 } = {}) {
+    let simple = onlySimple, calls = 0, stage = 0, brokenStageCalls = 0;
+    let previousObjective: string | undefined;
+    const lastGoodStage = onlySimple ? 2 : 1;
+    const engine: typeof highs = { ...highs, solve: (lp, options) => {
+      calls++;
+      if (simple) {
+        const objective = lp.split('\n')[1];
+        if (objective !== previousObjective) stage++;
+        previousObjective = objective;
+        if (stage > lastGoodStage && ++brokenStageCalls > goodCalls) return fail();
+      }
+      return highs.solve(lp, options);
+    } };
+    const run = (previous?: ProductionVariants) => solveVariants(catalog, ironPlates(), engine, performance.now() + 20000,
+      (_report, pending) => { if (pending.join() === 'simple') simple = true; }, previous);
+    return { run, calls: () => calls };
+  }
+  const simpleOf = (report: ProductionVariants) => report.variants.find(v => v.id === 'simple')!;
+
+  it.each<[string, () => ReturnType<typeof highs.solve>, number]>([
+    ['ложная невыполнимость', () => failed('Infeasible'), 0],
+    ['ложная невыполнимость с целыми машинами', () => failed('Infeasible'), 1],
+    ['ложная неограниченность', () => failed('Unbounded'), 0],
+    ['ошибочный статус с целыми машинами', () => failed('Solve error'), 1],
+    ['исключение HiGHS', () => { throw new Error('Unable to solve the problem'); }, 0],
+  ])('показывает последний подтверждённый план вместо ошибки: %s', (_name, fail, goodCalls) => {
+    const simple = simpleOf(brokenAfterRecipeCount(fail, { goodCalls }).run());
+    expect(simple.result.status).toBe('approximate');
+    expect(simple.result.message.code).toBe('solve.numericFailureWithPlan');
+    expect(simple.result.modelNotes?.[0].code).toBe('solve.numericFailureWithPlan');
+    expect(simple.result.searchProgress).toMatchObject({ completedTiers: 2, machineMinimum: 6, stopped: 'numeric' });
+    expect(simple.result.steps.reduce((sum, s) => sum + s.installedMachines, 0)).toBeGreaterThanOrEqual(6);
+    expect(validateResult(catalog, simple.plan, simple.result).errors).toEqual([]);
+  });
+  it('исключение HiGHS без подтверждённой ступени остаётся ошибкой с её текстом', () => {
+    const engine: typeof highs = { ...highs, solve: () => { throw new Error('Unable to solve the problem'); } };
+    const result = solve(catalog, ironPlates(), engine, undefined, { retainConfirmed: true });
+    expect(result.status).toBe('error');
+    expect(renderMessage(result.message, ru)).toBe('Unable to solve the problem');
+  });
+  it('сбой до подтверждения всего выпуска остаётся ошибкой', () => {
+    const plan = ironPlates();
+    plan.mode = 'maximize'; plan.policy = 'priority';
+    plan.targets.push({ itemId: 'iron-ingot', rate: 1, scale: 1, weight: 1 });
+    let firstObjective: string | undefined;
+    const engine: typeof highs = { ...highs, solve: (lp, options) => {
+      const objective = lp.split('\n')[1];
+      firstObjective ??= objective;
+      return objective === firstObjective ? highs.solve(lp, options) : failed('Infeasible');
+    } };
+    const result = solve(catalog, plan, engine, undefined, { retainConfirmed: true });
+    expect(result.status).toBe('error');
+    expect(result.message.code).toBe('solve.refinementNumericFailure');
+    expect(result.searchProgress).toBeUndefined();
+  });
+  it('продолжение не пересчитывает сбой', () => {
+    const { run, calls } = brokenAfterRecipeCount(() => failed('Infeasible'));
+    const first = run();
+    const before = calls();
+    const next = run(first);
+    expect(calls()).toBe(before);
+    expect(simpleOf(next).result).toEqual(simpleOf(first).result);
+    expect(next.equivalent).toBe(false);
+  });
+  it.each([0, 1])('сбой на той же ступени, где раньше кончилось время, прекращает продолжение и сохраняет план; успешных обращений ступени: %i', goodCalls => {
+    const timedOut = brokenAfterRecipeCount(() => failed('Time limit reached')).run();
+    expect(simpleOf(timedOut).result.message.code).toBe('solve.timedOutWithPlan');
+    const failing = brokenAfterRecipeCount(() => failed('Infeasible'), { onlySimple: true, goodCalls });
+    const stopped = failing.run(timedOut);
+    const { result } = simpleOf(stopped);
+    expect(result.message.code).toBe('solve.numericFailureWithPlan');
+    expect(result.modelNotes?.map(n => n.code)).not.toContain('solve.timedOutWithPlan');
+    expect(result.searchProgress).toEqual({ ...simpleOf(timedOut).result.searchProgress, stopped: 'numeric' });
+    expect(result.steps).toEqual(simpleOf(timedOut).result.steps);
+    const before = failing.calls();
+    failing.run(stopped);
+    expect(failing.calls()).toBe(before);
   });
 });
