@@ -37,26 +37,34 @@ export function diagnoseResidues(catalog: Catalog, input: Plan, highs: Awaited<R
       const solution = highs.solve(model.serialize(goal, maximize), { output_flag: false, time_limit: Math.max(.001, (deadline - performance.now()) / 1000), primal_feasibility_tolerance: 1e-9 });
       return solution.Status === 'Optimal' ? Object.fromEntries(Object.entries(solution.Columns).map(([name, column]) => [name, column.Primal ?? 0])) : null;
     };
-    const widest = run(new Map([[share, 1]]), true);
-    if (!widest) return [];
-    model.constrain(new Map([[share, 1]]), '>=', widest[share] * (1 - 1e-9));
     const power: Expression = new Map(recipes.map(({ configuration, recipe, variable }) => {
       const building = catalog.buildings.find(b => b.id === recipe.buildingId)!;
       return [variable, machineLoad(recipe, building, configuration.clock / 100, configuration.boost).powerPerCycle];
     }));
+    const minimums = plan.mode === 'maximize' ? shared.filter(t => (t.minRate ?? 0) > 0) : [];
+    if (plan.policy === 'proportional') for (const t of minimums) model.constrain(new Map([[share, 1]]), '>=', t.minRate! / t.rate * scale);
+    else for (const t of minimums) if (Number.isFinite(available.get(t.itemId)!)) model.constrain(balances.get(t.itemId)!, '>=', t.minRate! - available.get(t.itemId)!);
+    const minimumCycles = minimums.length ? run(power) : {};
+    const widest = minimumCycles && run(new Map([[share, 1]]), true);
+    if (!widest) return [];
+    model.constrain(new Map([[share, 1]]), '>=', widest[share] * (1 - 1e-9));
     const cycles = run(power);
     if (!cycles) return [];
+    const requiredCycles = plan.mode === 'target' ? cycles : minimumCycles;
     const sink = plan.settings.allowSink && sinkAvailable(catalog, plan);
-    const hasOutlet = (item: Item, rate: number) => {
+    const hasOutlet = (item: Item, required: number) => {
       if (sink && sinkAccepts(item)) return true;
       const shipment = plan.exports?.find(e => e.itemId === item.id);
       const limit = shipment ? shipmentLimit(plan, item, shipment) : 0;
-      // Without `minRate` a short shipment only lowers a maximum; a fixed order becomes infeasible.
-      return limit > 0 && (plan.mode === 'maximize' || limit >= rate - MIN_RESIDUE);
+      // A short shipment only lowers a maximum, but the required output cannot shrink to fit it.
+      return limit > 0 && limit >= required - MIN_RESIDUE;
     };
     return catalog.items.filter(item => !targetIds.has(item.id))
-      .map(item => ({ item, rate: dot(balances.get(item.id)!, cycles) }))
-      .filter(({ item, rate }) => rate > MIN_RESIDUE && !hasOutlet(item, rate))
+      .map(item => {
+        const required = dot(balances.get(item.id)!, requiredCycles);
+        return { item, required, rate: Math.max(required, dot(balances.get(item.id)!, cycles)) };
+      })
+      .filter(({ item, rate, required }) => rate > MIN_RESIDUE && !hasOutlet(item, required))
       .map(({ item, rate }) => ({ itemId: item.id, rate }))
       .sort((a, b) => Math.abs(a.rate - b.rate) > MIN_RESIDUE ? b.rate - a.rate : a.itemId < b.itemId ? -1 : 1);
   } catch {

@@ -22,7 +22,7 @@ function unnamedSettings({ name, targets, sources, settings, batch, ...rest }: P
   return { ...rest, settings: other, batch: batch && { ...batch, items: batch.items.map(row => named.has(row.itemId) ? { itemId: row.itemId } : row) } };
 }
 
-/** По убыванию важности. */
+/** Плашка показывает только первые отличия, поэтому самые важные идут первыми. */
 export function planChanges(catalog: Catalog, before: Plan, after: Plan, t: Messages): string[] {
   const text = t.planChanges;
   const changes: string[] = [];

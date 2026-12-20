@@ -42,7 +42,6 @@ export function ProductionVariants({ catalog, plan: currentPlan, setPlan, solver
   const text = t.productionVariants;
   const heading = useRef<HTMLHeadingElement>(null);
   const { report, pending, selected, choosing, stale, solvedPlan, running, error } = solver;
-  // Отчёт описывается по плану, из которого получен; текущий план от него уже отличается.
   const plan = stale && solvedPlan ? solvedPlan : currentPlan;
   const changes = useMemo(() => stale && solvedPlan ? planChanges(catalog, solvedPlan, currentPlan, t) : [], [catalog, solvedPlan, currentPlan, stale, t]);
   const recalculate = () => { solver.calculate(); focusHeading(); };

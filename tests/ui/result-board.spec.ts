@@ -318,7 +318,6 @@ test('плашка отказа буфера: число выделено, Escap
 
   await clock.click();
   await expect(field).toBeFocused();
-  // A window switch blurs the field while it stays the active element of its page.
   await field.evaluate(input => { input.dispatchEvent(new FocusEvent('blur')); input.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); });
   await expect(alert).toBeVisible();
   await count.click();

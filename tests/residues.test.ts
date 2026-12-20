@@ -207,6 +207,59 @@ describe('побочные продукты, которым нужен отво�
     expect(shipped(fuel(), 100)).toEqual([]);
   });
 
+  describe('обязательный минимум при максимуме', () => {
+    const ship = (itemId: string, limit: number) => ({ itemId, limit, name: 'Соседняя фабрика' });
+    const both = (policy: Plan['policy'], oil: number, fuelMinimum: number) => {
+      const plan = { ...order([['fuel', 40], ['plastic', 20]], [['crude-oil', oil]], ['fuel', 'plastic'], 'maximize'), policy };
+      plan.targets[0].minRate = fuelMinimum;
+      return plan;
+    };
+    const named = (plan: Plan) => diagnoseResidues(catalog, plan, highs);
+
+    it('при пропорциях называет смолу, пока отгрузка не вмещает остаток обязательного выпуска', () => {
+      const plan = both('proportional', 90, 40);
+      const resin = { itemId: 'polymer-resin', rate: expect.closeTo(30, 6) }, heavy = { itemId: 'heavy-oil-residue', rate: expect.closeTo(10, 6) };
+      plan.exports = [ship('polymer-resin', 1)];
+      expect(named(plan)).toEqual([resin, heavy]);
+      plan.exports = [ship('polymer-resin', 1), ship('heavy-oil-residue', 10)];
+      expect(solve(catalog, plan, highs).products).toEqual([]);
+      expect(named(plan)).toEqual([resin]);
+      plan.exports = [ship('polymer-resin', 30), ship('heavy-oil-residue', 10)];
+      expect(named(plan)).toEqual([]);
+      expect(solve(catalog, plan, highs).products.map(p => p.rate)).toEqual([expect.closeTo(40, 5), expect.closeTo(20, 5)]);
+    });
+
+    it('сравнивает отгрузку с остатком минимума, а не наибольшего выпуска', () => {
+      const plan = both('proportional', 180, 40);
+      plan.exports = [ship('polymer-resin', 30), ship('heavy-oil-residue', 10)];
+      expect(named(plan)).toEqual([]);
+      plan.exports = [ship('polymer-resin', 29), ship('heavy-oil-residue', 10)];
+      expect(named(plan)).toEqual([{ itemId: 'polymer-resin', rate: expect.closeTo(60, 6) }]);
+    });
+
+    it.each(['priority', 'weighted'] as const)('при политике %s минимум топлива не требует отвода от второй цели', policy => {
+      const plan = both(policy, 90, 40);
+      const shipped = (limit: number) => ({ ...plan, exports: [ship('polymer-resin', limit), ship('heavy-oil-residue', 1)] });
+      expect(solve(catalog, shipped(29), highs).products).toEqual([]);
+      expect(named(shipped(29))).toEqual([{ itemId: 'polymer-resin', rate: expect.closeTo(30, 6) }]);
+      expect(solve(catalog, shipped(30), highs).products[0].rate).toBeCloseTo(40, 5);
+      expect(named(shipped(30))).toEqual([]);
+    });
+
+    it('минимум, закрытый неограниченной поставкой, не требует отвода', () => {
+      const plan = both('priority', 90, 40);
+      plan.sources.push({ ...plan.sources[0], id: 'fuel', itemId: 'fuel', limit: null });
+      expect(named(plan).map(f => f.itemId)).toEqual(['heavy-oil-residue']);
+      plan.exports = [ship('heavy-oil-residue', 1)];
+      expect(named(plan)).toEqual([]);
+    });
+
+    it('при минимуме больше доступного сырья ничего не утверждает', () => {
+      expect(named(both('proportional', 90, 50))).toEqual([]);
+      expect(named(both('priority', 90, 100))).toEqual([]);
+    });
+  });
+
   it.each([300, null])('считает остаток только от выпуска в пределах maxRate при лимите нефти %s', limit => {
     const plan = fuel();
     plan.targets[0].maxRate = 10;
