@@ -1,4 +1,4 @@
-import { showVariantCards, variantContainer } from './chooseVariant';
+import { showVariantCards, variantCell, variantContainer } from './chooseVariant';
 import { openSection } from './sections';
 import { expect, test } from '@playwright/test';
 
@@ -19,9 +19,9 @@ test('стандартная фабрика с глубиной 4 даёт дв�
   await expect(economy.getByRole('button', { name: 'Использовать вариант', exact: true })).toBeEnabled({ timeout: 35_000 });
   const table = page.getByRole('region', { name: 'Сравнение вариантов, горизонтальная прокрутка' });
   await table.getByRole('button', { name: 'Выпуск продуктов', exact: true }).click();
-  const output = table.locator('tr.variant-group:has(button:text("Выпуск продуктов")) + tr').getByRole('cell');
-  await expect(output.nth(0)).toContainText('10 шт/мин');
-  await expect(output.nth(1)).toContainText('9 шт/мин');
+  const output = table.locator('tr.variant-group:has(button:text("Выпуск продуктов")) + tr');
+  await expect(await variantCell(page, 'Максимальный выпуск', output)).toContainText('10 шт/мин');
+  await expect(await variantCell(page, 'Экономия энергии', output)).toContainText('9 шт/мин');
   const calculationMs = Date.now() - started;
   await maximum.getByRole('button', { name: 'Использовать вариант', exact: true }).click();
   await expect(page.locator('.results-heading .status-badge')).toHaveText('Допустимое приближение');

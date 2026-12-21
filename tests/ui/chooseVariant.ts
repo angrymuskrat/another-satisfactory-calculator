@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 /** Existing detail tests explicitly accept the first (maximum/compact) proposal.
  * A lone solved variant is shown on its own once the search ends, so its card can vanish before the click. */
@@ -22,4 +22,13 @@ export function variantContainer(page: Page, title: string) {
   return wide
     ? page.getByRole('columnheader').filter({ has: page.getByRole('heading', { name: title, exact: true }) })
     : page.getByRole('article', { name: title, exact: true });
+}
+
+/** Ячейка варианта в строке таблицы: номер столбца берётся из шапки с названием варианта, а не из позиции. */
+export async function variantCell(page: Page, title: string, row: Locator) {
+  const headers = page.getByRole('columnheader');
+  const names = await headers.evaluateAll((nodes, wanted) => nodes.map(node => !!node.querySelector('h3') && [...node.querySelectorAll('h3')].some(h => h.textContent === wanted)), title);
+  const index = names.indexOf(true);
+  expect(index, `в шапке таблицы нет варианта «${title}»`).toBeGreaterThan(0);
+  return row.getByRole('cell').nth(index - 1);
 }
