@@ -742,7 +742,7 @@ details.field-help[open] > summary.field-help-toggle {
   margin-bottom: 0;
 }
 .belt-groups {
-  margin: 8px 0;
+  margin: var(--space-2) 0;
   min-width: 0;
 }
 .belt-groups > summary {
@@ -750,12 +750,12 @@ details.field-help[open] > summary.field-help-toggle {
   color: var(--text-2);
 }
 .belt-groups ol {
-  margin: 8px 0;
-  padding-left: 20px;
+  margin: var(--space-2) 0;
+  padding-left: var(--space-5);
 }
 .belt-groups li {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: var(--space-1) var(--space-3);
   overflow-wrap: anywhere;
 }

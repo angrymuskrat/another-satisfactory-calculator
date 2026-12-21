@@ -71,7 +71,10 @@ describe('группы блока в инструкции', () => {
     const markup = html(factory(77, false));
     expect(markup).toContain('class="belt-groups"');
     expect(text(markup)).toContain('Разделить на 3 группы');
-    expect(text(markup)).toContain('26');
+    const shown = text(markup);
+    expect(shown).toMatch(/26 машин Вход: Железный слиток 780 /);
+    expect(shown).toMatch(/25 машин Вход: Железный слиток 750 /);
+    expect(shown).toContain('Теснее всего: Железный слиток, 30 на машину при 780 (Конвейерная лента ур. 5)');
   });
 
   it('блок, помещающийся в одну ленту, строки не получает', () => {
