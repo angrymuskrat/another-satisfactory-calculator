@@ -2,7 +2,7 @@
 
 ## Бэклог удобства, волна 1 (2026-12-19)
 
-- Ветка `claude/ux-backlog`, PR в `master`. [План](plans/2026-12-19-ux-backlog-implementation.md), пункты — в [бэклоге](backlog.md): REC-2, RES-1, RES-2, RES-3, SCH-1, BUG-2 и первые две части PERF-1.
+- Слито в `master` 2026-12-20 ([PR 19](https://github.com/angrymuskrat/another-satisfactory-calculator/pull/19)). [План](plans/2026-12-19-ux-backlog-implementation.md); закрытые пункты REC-2, RES-1, RES-2, RES-3, SCH-1, BUG-2 перенесены из бэклога в [историю](history/2026-12-20-ux-backlog-wave1.md) вместе с BUG-1 и BUG-3, PERF-1 с первыми двумя частями остаётся в [бэклоге](backlog.md).
 - **REC-2.** Состояние рецепта — пять кнопок, «Только альтернативные» — отдельный флажок, пустой список называет условия и сбрасывается ([Recipes.tsx](../apps/web/src/Recipes.tsx)).
 - **RES-1.** Частота, число машин и потоки «Дальше строим» копируются; одно уведомление в заголовке панели ([ResultBoard.tsx](../apps/web/src/ResultBoard.tsx)).
 - **RES-2.** Панель «Завод по типам»: построено / всего, рецепты по раскрытию, стоимость постройки ([BuildingSummary.tsx](../apps/web/src/BuildingSummary.tsx)). От макета отличается местом: полоса под «Дальше строим», а не колонка сбоку.

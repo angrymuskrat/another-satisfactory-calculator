@@ -8,7 +8,8 @@
 
 **Tech Stack:** TypeScript, React, HiGHS WASM, Vitest, Playwright.
 
-**Spec:** [docs/backlog.md](../backlog.md); вид экранов — принятые 2026-12-19 макеты, их содержание записано в пунктах бэклога.
+**Spec:** [docs/backlog.md](../backlog.md); вид экранов — принятые 2026-12-19 макеты, их содержание записано в пунктах бэклога. Закрытые пункты волны 1
+перенесены в [историю](../history/2026-12-20-ux-backlog-wave1.md).
 
 ## Волны
 
