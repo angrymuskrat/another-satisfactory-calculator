@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { displayNumber, roundClockUp, roundDisplay } from '../apps/web/src/displayNumber';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { CopyNumber, ManualCopyField } from '../apps/web/src/CopyNumber';
+import { copyText, displayClock, displayNumber, roundClockUp, roundDisplay, shownText } from '../apps/web/src/displayNumber';
 import { setActiveLocale } from '../apps/web/src/i18n/active';
 
 afterEach(() => setActiveLocale({ id: 'ru', tag: 'ru-RU' }));
@@ -17,7 +20,8 @@ describe('roundClockUp', () => {
     expect(roundClockUp(33.33331, 100)).toBe(33.334);
     expect(roundClockUp(75.0000000001, 100)).toBe(75);
     expect(roundClockUp(99.9996, 100)).toBe(100);
-    expect(roundClockUp(133.33331, 133.3333)).toBe(133.3333);
+    expect(roundClockUp(133.33325, 133.3333)).toBe(133.3333);
+    expect(roundClockUp(133.33331, 133.3333)).toBe(133.334);
     expect(roundClockUp(180, 100)).toBe(180);
   });
 });
@@ -26,6 +30,7 @@ describe('displayNumber', () => {
   it('по-русски', () => {
     expect(displayNumber(0.0004)).toBe('< 0,001');
     expect(displayNumber(0)).toBe('0');
+    expect(displayNumber(-0.0001)).toBe('0');
     expect(displayNumber(1234.5678)).toBe(new Intl.NumberFormat('ru', { maximumFractionDigits: 3 }).format(1234.568));
     expect(displayNumber(1234.5678)).toMatch(/^1\s234,568$/);
   });
@@ -33,5 +38,31 @@ describe('displayNumber', () => {
     setActiveLocale({ id: 'en', tag: 'en-US' });
     expect(displayNumber(0.0004)).toBe('< 0.001');
     expect(displayNumber(1234.5678)).toBe('1,234.568');
+  });
+});
+
+describe('что показано и что скопировано', () => {
+  it.each([
+    ['частота вверх', 33.33331, 100, '33,334', '33.334'],
+    ['предел плана целиком', 133.33325, 133.3333, '133,3333', '133.3333'],
+    ['обычное число', 3.14159, undefined, '3,142', '3.142'],
+    ['малое положительное — точное в буфере', 0.0004, undefined, '< 0,001', '0.0004'],
+    ['малое отрицательное', -0.0001, undefined, '0', '0'],
+  ])('%s', (_name, value, limit, shown, copied) => {
+    expect(shownText(value, limit)).toBe(shown);
+    expect(copyText(value, limit)).toBe(copied);
+  });
+
+  it('частота на экране не меньше точной', () => {
+    for (const clock of [33.33331, 12.0004, 99.9996, 133.33325, 75.2]) expect(Number(copyText(clock, 133.3333))).toBeGreaterThanOrEqual(clock - 1e-9);
+    expect(displayClock(0.0001, 100)).toBe('0,001');
+  });
+
+  it('CopyNumber и ManualCopyField выводят эти значения', () => {
+    const button = renderToStaticMarkup(createElement(CopyNumber, { value: 33.33331, label: 'x', suffix: '%', clockLimit: 100 }));
+    expect(button).toContain('33,334 %');
+    expect(renderToStaticMarkup(createElement(CopyNumber, { value: 0.0004, label: 'x' }))).toContain('&lt; 0,001');
+    expect(renderToStaticMarkup(createElement(ManualCopyField, { value: 33.33331, label: 'x', clockLimit: 100 }))).toContain('value="33.334"');
+    expect(renderToStaticMarkup(createElement(ManualCopyField, { value: 133.33325, label: 'x', clockLimit: 133.3333 }))).toContain('value="133.3333"');
   });
 });

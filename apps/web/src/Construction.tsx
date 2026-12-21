@@ -19,7 +19,7 @@ export type ConstructionView = 'instruction' | SchematicMode;
 
 // Пропсы должны быть стабильны между рендерами: иначе большая инструкция перерисовывается на каждое нажатие клавиши в плане.
 export const Construction = memo(function Construction({ catalog, model, destinations, scope = defaultScope, residueItemIds, marks, view, onView, nextId, focus, onFocused, clockLimit }: {
-  clockLimit: number; catalog: Catalog; model: ConstructionModel; destinations: SchematicDestinations; scope?: string; residueItemIds?: readonly string[];
+  catalog: Catalog; model: ConstructionModel; destinations: SchematicDestinations; scope?: string; residueItemIds?: readonly string[]; clockLimit: number;
   marks: ConstructionMarks; view: ConstructionView; onView: (view: ConstructionView) => void;
   nextId?: string; focus?: string | null; onFocused?: () => void;
 }) {

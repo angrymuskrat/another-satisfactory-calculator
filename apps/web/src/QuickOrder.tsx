@@ -106,7 +106,6 @@ function SnapshotCalculation({ catalog, plan }: { catalog: Catalog; plan: Plan }
   </section>;
 }
 
-
 function OrderSummary({ catalog, plan, result }: { catalog: Catalog; plan: Plan; result: Result }) {
   const t = useT();
   const construction = useMemo(() => {

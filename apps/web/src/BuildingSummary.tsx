@@ -5,7 +5,7 @@ import type { BuiltRanges } from '../../../packages/domain/constructionProgress'
 import { buildingSummary, type BuildingSummaryRow } from '../../../packages/domain/buildingSummary';
 import { buildingName } from '../../../packages/domain/schematic';
 import { format, ItemIcon } from './controls';
-import { displayNumber, roundClockUp } from './displayNumber';
+import { displayClock } from './displayNumber';
 import { useT } from './i18n';
 import { gameName } from './i18n/gameNames';
 import { renderMessage } from './i18n/renderMessage';
@@ -20,7 +20,7 @@ export const BuildingSummary = memo(function BuildingSummary({ catalog, model, b
   const nameOf = (buildingId: string) => { const name = buildingName(catalog, buildingId); return name ? renderMessage(name, t) : buildingId; };
   const typeRow = (row: BuildingSummaryRow) => <details className="board-type" key={`${row.kind}:${row.buildingId}`}>
     <summary><ItemIcon item={catalog.buildings.find(b => b.id === row.buildingId)} size={22} /><span>{nameOf(row.buildingId)}</span>{' '}<span className="board-number">{row.built} / {row.count}</span></summary>
-    <ul>{row.groups.map(group => <li key={group.id}><span>{renderMessage(group.name, t)}{!!group.somersloops && t.quickOrder.amplifiersPerMachine(group.somersloops)}</span>{' '}<span className="board-number">{text.group(group.count, displayNumber(roundClockUp(group.clock, clockLimit)))}</span></li>)}</ul>
+    <ul>{row.groups.map(group => <li key={group.id}><span>{renderMessage(group.name, t)}{!!group.somersloops && t.quickOrder.amplifiersPerMachine(group.somersloops)}</span>{' '}<span className="board-number">{text.group(group.count, displayClock(group.clock, clockLimit))}</span></li>)}</ul>
   </details>;
   const hidden = rows.slice(SHOWN_TYPES);
   const { items, unknown, knownMachines, totalMachines } = model.materials;
