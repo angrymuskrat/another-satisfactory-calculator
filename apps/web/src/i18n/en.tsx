@@ -1516,6 +1516,8 @@ export const en: Messages = {
     fit: 'Fit',
     detailGroup: 'Card detail',
     detail: { full: 'Detailed', brief: 'Brief' },
+    motion: 'Flow motion',
+    motionSystemOff: 'turned off by a system setting',
     searchLabel: 'Find on the schematic',
     searchPlaceholder: 'Building, recipe or item',
     searchCount: (position: number, total: number) => `${position} of ${total}`,

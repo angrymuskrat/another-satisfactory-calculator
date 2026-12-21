@@ -1513,6 +1513,8 @@ export const ru = {
     fit: 'Уместить',
     detailGroup: 'Уровень карточек',
     detail: { full: 'Подробно', brief: 'Кратко' },
+    motion: 'Движение потоков',
+    motionSystemOff: 'выключено настройкой системы',
     searchLabel: 'Найти на схеме',
     searchPlaceholder: 'Здание, рецепт или предмет',
     searchCount: (position: number, total: number) => `${position} из ${total}`,

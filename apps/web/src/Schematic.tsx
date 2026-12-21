@@ -14,6 +14,7 @@ import { anchorNode, placeFlowLabels, placeSchematicNodes, routeSchematicEdges, 
 import type { MediumLayout } from './schematicElk';
 import { useSchematicLayout } from './useSchematicLayout';
 import { chooseDetail, useSchematicDetail, type SchematicDetail } from './schematicDetail';
+import { chooseMotion, flowDots, flowSpeed, MOTION_EDGE_LIMIT, useReducedMotion, useSchematicMotion } from './schematicMotion';
 import { itemColor, itemLineWidth } from './schematicColors';
 import { BuildMark, number, SchematicNodeCard, type Destination } from './SchematicNodeCard';
 import { MoveNode, useSchematicPositions } from './SchematicPosition';
@@ -150,6 +151,21 @@ function SchematicView({ catalog, graph, built, mark, dependencies, manual, tran
     // 40 px in front of the consumer's port; wider labels move left so they stay off the card.
     return { id: e.id, at: { x: end.x - Math.max(40, width / 2 + 4), y: end.y }, width, height: 20 };
   })), [graph, layout, lines, items, selected, selectedEdge, chain]);
+  const motionOn = useSchematicMotion(), reducedMotion = useReducedMotion(), motionId = useId();
+  const dots = useMemo(() => {
+    const result = new Map<string, ReturnType<typeof flowDots>>();
+    if (!motionOn || reducedMotion) return result;
+    const flows = graph.edges.filter(e => e.kind === 'flow' && e.itemId && lines.has(e.id));
+    const chosen = !!selected || !!selectedEdge || chainItem !== null;
+    const medium = (e: SchematicEdge) => item(e.itemId)?.fluid ? 'fluid' : 'solid';
+    const maxRate = { solid: 0, fluid: 0 };
+    for (const e of flows) maxRate[medium(e)] = Math.max(maxRate[medium(e)], e.rate);
+    for (const e of flows) {
+      if (flows.length > MOTION_EDGE_LIMIT && !(chosen && highlight(e))) continue;
+      result.set(e.id, flowDots(lines.get(e.id)!, flowSpeed(e.rate, maxRate[medium(e)])));
+    }
+    return result;
+  }, [graph, lines, items, motionOn, reducedMotion, selected, selectedEdge, chain, chainItem]);
   const visibleEdge = (edge: SchematicEdge) => {
     const points = lines.get(edge.id);
     if (!points) return null;
@@ -160,6 +176,7 @@ function SchematicView({ catalog, graph, built, mark, dependencies, manual, tran
     return <g key={edge.id} data-rate={edge.rate} data-item-id={edge.itemId} style={style}
       className={`${edge.kind} ${fluid ? 'fluid' : ''} ${back ? 'back' : ''} ${highlight(edge) ? '' : 'dim'} ${selectedEdge === edge.id ? 'picked' : ''}`}>
       <path d={points.map((p, i) => `${i ? 'L' : 'M'} ${p.x} ${p.y}`).join(' ')} markerEnd={`url(#${marker})`} onClick={() => { select(edge.from); setSelectedEdge(edge.id); }}><title>{nodeLabel(edge.from)} → {nodeLabel(edge.to)} · {edgeText(edge)}</title></path>
+      {dots.get(edge.id)?.map((dot, i) => <circle key={i} className="flow-dot" cx={dot.x} cy={dot.y} r="3" aria-hidden="true" style={{ '--dx': `${dot.dx}px`, '--dy': `${dot.dy}px`, animationDuration: `${dot.seconds}s` } as CSSProperties} />)}
       {label && left !== undefined && <>
         {icon && <image href={icon} x={left + 2} y={label.y - 13} width="16" height="16" />}
         <text x={left + (icon ? 20 : 4)} y={label.y}>{labelText(edge)}</text>
@@ -221,6 +238,7 @@ function SchematicView({ catalog, graph, built, mark, dependencies, manual, tran
         } else if (e.key === 'Escape' && query) { e.preventDefault(); e.stopPropagation(); clearSearch(); }
       }} />
       {query.trim() && <span className="schematic-search-count" role="status">{t.schematic.searchCount(hit + 1, matches.length)}</span>}</div>
+    <label className="schematic-motion"><input type="checkbox" checked={motionOn && !reducedMotion} disabled={reducedMotion} aria-describedby={reducedMotion ? motionId : undefined} onChange={e => chooseMotion(e.target.checked)} />{t.schematic.motion}{reducedMotion && <span id={motionId} className="hint">{t.schematic.motionSystemOff}</span>}</label>
     <button type="button" className="secondary-button" disabled={!Object.keys(manual.positions).length} onClick={() => manual.save()}>{t.schematic.resetLayout}</button></div>
     {manual.error && <p className="hint" role="alert">{manual.error}</p>}
     {filter !== 'all' && !graph.nodes.some(n => progress.has(n.id) && matchesFilter(n)) && <BuildFilterEmpty filter={filter} onFilter={onFilter} />}

@@ -31,6 +31,12 @@
   animation: schematic-built var(--motion-slow) var(--motion-ease);
 }
 
+.schematic-edges .flow-dot {
+  fill: var(--edge-color, var(--edge-default));
+  pointer-events: none;
+  animation: flow-run linear infinite;
+}
+
 .solve-progress-fill {
   transition: transform var(--motion-base) var(--motion-ease);
 }
@@ -69,6 +75,16 @@
   from {
     opacity: 0.6;
     transform: scale(0.97);
+  }
+}
+@keyframes flow-run {
+  from {
+    transform: translate(0, 0);
+    opacity: 1;
+  }
+  to {
+    transform: translate(var(--dx), var(--dy));
+    opacity: 0;
   }
 }
 @keyframes solve-progress-run {
