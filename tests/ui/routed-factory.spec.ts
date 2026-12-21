@@ -1,4 +1,4 @@
-import { showVariantCards } from './chooseVariant';
+import { showVariantCards, variantContainer } from './chooseVariant';
 import { openSection } from './sections';
 import { expect, test } from '@playwright/test';
 
@@ -12,13 +12,16 @@ test('стандартная фабрика с глубиной 4 даёт дв�
   await page.getByRole('combobox', { name: 'Максимальная глубина', exact: true }).selectOption('4');
   const started = Date.now();
   await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
-  const maximum = page.getByRole('article', { name: 'Максимальный выпуск', exact: true });
-  const economy = page.getByRole('article', { name: 'Экономия энергии', exact: true });
+  const maximum = variantContainer(page, 'Максимальный выпуск');
+  const economy = variantContainer(page, 'Экономия энергии');
   await showVariantCards(page, 35_000);
   await expect(maximum.getByRole('button', { name: 'Использовать вариант', exact: true })).toBeEnabled({ timeout: 35_000 });
   await expect(economy.getByRole('button', { name: 'Использовать вариант', exact: true })).toBeEnabled({ timeout: 35_000 });
-  await expect(maximum.locator('.variant-metrics > div').first()).toContainText('10 шт/мин');
-  await expect(economy.locator('.variant-metrics > div').first()).toContainText('9 шт/мин');
+  const table = page.getByRole('region', { name: 'Сравнение вариантов, горизонтальная прокрутка' });
+  await table.getByRole('button', { name: 'Выпуск продуктов', exact: true }).click();
+  const output = table.locator('tr.variant-group:has(button:text("Выпуск продуктов")) + tr').getByRole('cell');
+  await expect(output.nth(0)).toContainText('10 шт/мин');
+  await expect(output.nth(1)).toContainText('9 шт/мин');
   const calculationMs = Date.now() - started;
   await maximum.getByRole('button', { name: 'Использовать вариант', exact: true }).click();
   await expect(page.locator('.results-heading .status-badge')).toHaveText('Допустимое приближение');
@@ -61,7 +64,7 @@ test('выключение учёта на стандартной фабрике
   await expect(depth).toHaveValue('4');
   await expect(depth).toBeDisabled();
   await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
-  const maximum = page.getByRole('article', { name: 'Максимальный выпуск', exact: true });
+  const maximum = variantContainer(page, 'Максимальный выпуск');
   await showVariantCards(page);
   await expect(maximum.getByRole('button', { name: 'Использовать вариант', exact: true })).toBeEnabled({ timeout: 30_000 });
   await maximum.getByRole('button', { name: 'Использовать вариант', exact: true }).click();

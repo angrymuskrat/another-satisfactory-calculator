@@ -15,3 +15,11 @@ export async function showVariantCards(page: Page, timeout = 30000) {
   await expect(page.getByRole('button', { name: 'Рассчитать', exact: true })).toBeVisible({ timeout });
   await page.getByRole('button', { name: 'Вернуться к вариантам', exact: true }).click({ timeout: 3000 }).catch(() => {});
 }
+
+/** Контейнер варианта на текущей ширине: шапка столбца таблицы от 851 px, карточка до 850 px. */
+export function variantContainer(page: Page, title: string) {
+  const wide = (page.viewportSize()?.width ?? 1280) > 850;
+  return wide
+    ? page.getByRole('columnheader').filter({ has: page.getByRole('heading', { name: title, exact: true }) })
+    : page.getByRole('article', { name: title, exact: true });
+}

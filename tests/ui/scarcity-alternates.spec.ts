@@ -1,7 +1,7 @@
 import { catalog } from './catalog';
 import { expect, test } from '@playwright/test';
 import { createDefaultPlan } from '../../packages/domain/defaults';
-import { chooseMaximum } from './chooseVariant';
+import { chooseMaximum, variantContainer } from './chooseVariant';
 import { openSection } from './sections';
 
 const plan = createDefaultPlan(catalog);
@@ -30,7 +30,7 @@ test('третья карточка и рейтинг альтернатив с 
   await seed(page);
   await page.goto('/');
   await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
-  const resources = page.getByRole('article', { name: 'Экономия редкого сырья', exact: true });
+  const resources = variantContainer(page, 'Экономия редкого сырья');
   await expect(resources.or(page.getByText('Все режимы дали одинаковый план', { exact: false })).or(page.getByText('«Экономия редкого сырья» совпадает', { exact: false })).first()).toBeVisible({ timeout: 30000 });
   await chooseMaximum(page);
   const ranking = await openSection(page, 'Что дадут альтернативы');
