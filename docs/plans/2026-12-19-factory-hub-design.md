@@ -1,7 +1,8 @@
 # Фабричный центр (HUB-1): дизайн
 
 Статус: на согласовании. Код не написан. Макет экрана и режим «Учёт» приняты
-пользователем 2026-12-19; остальные решения — предложения, они помечены.
+пользователем 2026-12-19, «места» мира в разделе «Данные» — 2026-12-20;
+остальные решения — предложения, они помечены.
 
 ## Зачем
 
@@ -95,29 +96,39 @@
 Всё хранится в `Workspace`, а не в `WorldSnapshot`: снимок мира копируется
 в план каждой фабрики, и правка центра делала бы все планы устаревшими.
 
+Завод со снимком — «место» мира, а не часть центра (решение пользователя
+2026-12-20, разбор MAP-1). На те же места ссылается
+[логистика](2026-12-20-logistics-map-design.md): завод вне центра тоже имеет
+снимок, а второго списка заводов нет.
+
 ```ts
+interface SiteFlows { inputs: (ProductResult & { hubId?: string })[]; outputs: ProductResult[];
+  power: { average: number; peak: number; complete: boolean } | null }
+type Site =
+  | { kind: 'factory'; id: string; worldId: string; factoryId: string;
+      snapshot: SiteFlows & { planHash: string; savedAt: string; status: 'optimal' | 'approximate' } | null; builtPlan?: Plan }
+  | { kind: 'manual'; id: string; worldId: string; name: string; flows: SiteFlows };
 interface Hub { id: string; worldId: string; name: string; base: HubSupply[]; members: HubMember[] }
 interface HubSupply { id: string; itemId: string; rate: number; nodeId?: string; power?: { average: number; peak: number } }
-interface HubFlows { inputs: ProductResult[]; outputs: ProductResult[];
-  power: { average: number; peak: number; complete: boolean } | null }
-type HubMember =
-  | { kind: 'factory'; id: string; factoryId: string; snapshot: HubFlows & { planHash: string; savedAt: string; status: 'optimal' | 'approximate' } | null;
-      shipped?: { itemId: string; limit: number }[]; builtPlan?: Plan }
-  | { kind: 'manual'; id: string; name: string; flows: HubFlows };
+interface HubMember { siteId: string; shipped?: { itemId: string; limit: number }[] }
 ```
 
-- `Workspace.hubs` и `Source.hubId` необязательны. Нет поля — нет центра,
-  старые планы и рабочие пространства читаются как раньше и не переписываются.
+- `Workspace.sites`, `Workspace.hubs` и `Source.hubId` необязательны. Нет поля —
+  нет мест и центра, старые планы и рабочие пространства читаются как раньше
+  и не переписываются.
+- `SiteFlows.inputs` — все внешние входы завода; взятые из центра помечены
+  `hubId`, и в расход центра идут только они.
+- У фабрики не больше одного места.
 - Схемы строгие ([worlds.ts:74](../../packages/domain/worlds.ts),
   [validation.ts:21](../../packages/domain/validation.ts)): файл с центром
   прежняя версия приложения отклонит явно.
-- `HubFlows.inputs` — только взятое из центра, `power` — потребность от сети.
+- `SiteFlows.power` — потребность от сети.
 - `shipped.limit` — сколько отдавать в центр не больше; 0 — не отдавать, нет
   записи — отдавать всё.
 - `builtPlan` — архив со своим снимком мира: с текущим миром не сверяется
   и при его правке не переписывается.
-- Проверка при сохранении: центр, фабрика и узел принадлежат одному миру;
-  фабрика состоит не больше чем в одном центре; ссылки не висят.
+- Проверка при сохранении: центр, место, фабрика и узел принадлежат одному миру;
+  место состоит не больше чем в одном центре; ссылки не висят.
 - Импорт рабочего пространства выдаёт новые ID и обновляет ссылки центра, как
   сейчас для общих узлов (`mergeWorkspace`).
 - API не меняется: центр едет внутри рабочего пространства с той же проверкой
