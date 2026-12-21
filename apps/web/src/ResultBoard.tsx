@@ -47,6 +47,7 @@ function BuiltGroups({ cells, segments, labelledBy, label, onShow }: { cells: Bu
     setActive(next);
     buttons.current[next]?.focus();
   };
+  if (!cells.length) return null;
   return <div className={segments ? 'board-segments' : 'board-cells'} role="group" aria-labelledby={labelledBy} onKeyDown={move}>
     {cells.map((c, index) => <button key={c.id} type="button" ref={el => { buttons.current[index] = el; }} tabIndex={index === current ? 0 : -1} aria-label={label(c)}
       style={segments ? { flexGrow: c.count } : undefined} onFocus={() => setActive(index)} onClick={() => onShow(c.id)}>
@@ -101,12 +102,13 @@ export function ResultBoard({ catalog, plan, result, model, order, built, progre
   const total = machines.reduce((sum, e) => sum + e.group!.count, 0);
   const done = machines.reduce((sum, e) => sum + builtCount(built, e.parts), 0);
   const builtHeading = useId();
-  const cells = machines.map(e => ({ id: e.id, name: renderMessage(buildingName(catalog, e.group!.buildingId) ?? e.group!.name, t), count: e.group!.count, built: builtCount(built, e.parts), ready: progress?.(e.parts, built).ready ?? 0 }));
+  const groupName = (group: ConstructionGroup) => renderMessage(buildingName(catalog, group.buildingId) ?? group.name, t);
+  const cells = machines.map(e => ({ id: e.id, name: groupName(e.group!), count: e.group!.count, built: builtCount(built, e.parts), ready: progress?.(e.parts, built).ready ?? 0 }));
   const resources = usedResources(plan, result.resources);
   const settings = plan.settings;
   const entry = step && step.kind !== 'done' ? order.find(e => e.id === step.id) : undefined;
   const current = entry?.group, node = entry?.node, supply = node?.kind === 'source';
-  const stepName = node ? renderMessage(node.label, t) : current ? renderMessage(buildingName(catalog, current.buildingId) ?? current.name, t) : '';
+  const stepName = node ? renderMessage(node.label, t) : current ? groupName(current) : '';
   const flows = (title: string, list: ConstructionGroup['averageInputs']) => <div><h4>{title}</h4>{list.length ? <ul>{list.map(f => <li key={f.itemId}><span><ItemIcon item={item(f.itemId)} size={18} />{name(f.itemId)}</span><span className="board-number"><CopyNumber value={f.rate} label={text.flowLabel(stepName, title, name(f.itemId))} suffix={unit(item(f.itemId))} onNotice={showNotice} /></span></li>)}</ul> : <p>{text.none}</p>}</div>;
   return <section className="result-board" aria-label={text.label}>
     <div className="board-stack">

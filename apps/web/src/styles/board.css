@@ -127,7 +127,7 @@
 .board-cells {
   display: flex;
   flex-wrap: wrap;
-  gap: 3px;
+  gap: var(--space-2);
 }
 .board-cells button,
 .board-segments button {
@@ -154,12 +154,14 @@
 }
 .board-segments {
   display: flex;
-  gap: 2px;
+  flex-wrap: wrap;
+  gap: var(--space-1) 2px;
 }
 .board-segments button {
   display: flex;
   align-items: center;
-  flex: 1 0 2px;
+  flex: 1 0 var(--space-2);
+  min-width: var(--space-2);
   min-height: 24px;
 }
 .board-segments button > span {

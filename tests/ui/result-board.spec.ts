@@ -193,9 +193,13 @@ test('«Построено»: группа ведёт к узлу на схем�
   await expect(panel.locator('button:focus')).toHaveCount(0);
   await page.keyboard.press('Shift+Tab');
   await expect(groups.first()).toBeFocused();
-  await groups.first().click();
+  const target = groups.last();
+  const buildingName = (await target.getAttribute('aria-label'))!.split(':')[0];
+  expect(await page.locator('.board-next-name').innerText()).not.toContain(buildingName);
+  await target.click();
   await expect(page.getByRole('tablist', { name: 'Вид строительства' }).getByRole('tab', { name: 'Схема', exact: true })).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('.schematic-node.selected')).toBeVisible({ timeout: 30000 });
+  await expect(page.getByRole('region', { name: 'Подробности узла' })).toContainText(buildingName);
 });
 
 test('большая фабрика: сегменты «Построено» остаются кнопками не ниже 24 px', async ({ page }) => {
@@ -205,6 +209,19 @@ test('большая фабрика: сегменты «Построено» о�
   expect(await segments.count()).toBeGreaterThan(1);
   for (const box of await segments.evaluateAll(list => list.map(el => el.getBoundingClientRect().height))) expect(box).toBeGreaterThanOrEqual(24);
   await expect(page.locator('.board-segments button[tabindex="0"]')).toHaveCount(1);
+});
+
+test('390 px, большая фабрика: сегменты «Построено» переносятся, не уже 8 px и не ниже 24 px, без прокрутки вбок', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openLargeOrder(page);
+  const container = page.locator('.board-segments');
+  await expect(container).toBeVisible();
+  expect(await container.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const sizes = await container.locator('button').evaluateAll(list => list.map(el => { const r = el.getBoundingClientRect(); return [r.width, r.height]; }));
+  expect(sizes.length).toBeGreaterThan(1);
+  for (const [width, height] of sizes) { expect(width).toBeGreaterThanOrEqual(8); expect(height).toBeGreaterThanOrEqual(24); }
 });
 
 test('масштаб не меняет состав карточки на большой схеме, ручная позиция сохраняется', async ({ page }) => {

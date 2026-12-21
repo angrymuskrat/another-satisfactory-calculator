@@ -42,11 +42,9 @@ it('«Построено» — группа с кнопкой на каждую 
   const groups = order.filter(e => e.group);
   expect(groups.length).toBeGreaterThan(0);
   const html = renderToStaticMarkup(createElement(ResultBoard, { catalog, plan, result, model, order, built: {}, progress, step, onMark: () => undefined, onShow: () => undefined }));
-  const panel = html.match(/<div class="board-panel board-built">.*?<\/div><\/div>/s)![0];
-  expect(panel).toContain('role="group"');
-  const buttons = [...panel.matchAll(/<button[^>]*>/g)].map(m => m[0]);
+  expect(html).toContain('role="group" aria-labelledby');
+  const buttons = [...html.matchAll(/<button[^>]*aria-label="[^"]+: построено 0 из \d+, показать на схеме"[^>]*>/g)].map(m => m[0]);
   expect(buttons).toHaveLength(groups.length);
-  for (const button of buttons) expect(button).toMatch(/aria-label="[^"]+: построено 0 из \d+, показать на схеме"/);
   expect(buttons.filter(b => b.includes('tabindex="0"'))).toHaveLength(1);
   expect(buttons.filter(b => b.includes('tabindex="-1"'))).toHaveLength(groups.length - 1);
 });
