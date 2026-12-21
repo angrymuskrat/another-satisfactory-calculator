@@ -1,4 +1,5 @@
 import { useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowRight, Boxes, Factory, Info, Layers, TriangleAlert } from 'lucide-react';
 import type { Catalog, Plan, Result } from '../../../packages/domain/types';
 import { hasSolution } from '../../../packages/domain/types';
@@ -14,7 +15,8 @@ import { sourceLabel } from '../../../packages/domain/sourceLabel';
 import { CatalogStatus, Construction, type ConstructionView } from './Construction';
 import { CopyNumber } from './CopyNumber';
 import { buildOrder, ResultBoard } from './ResultBoard';
-import { useConstructionMarks } from './useConstructionMarks';
+import { defaultScope, useConstructionMarks } from './useConstructionMarks';
+import { defaultResultView, readResultView, writeResultView, type ResultView } from './resultView';
 import { ConstructionViewContext } from './screenUrl';
 import { usedResources } from './resultResources';
 import { BatchResult } from './Batch';
@@ -32,9 +34,15 @@ export { usedResources };
 function Section({ title, count, className = '', open, children, sectionRef }: { title: string; count?: number; className?: string; open?: boolean; children: ReactNode; sectionRef?: React.Ref<HTMLDetailsElement> }) {
   return <details className={`result-section ${className}`} open={open} ref={sectionRef}><summary><h3>{title}</h3>{count !== undefined && <span className="count-badge">{count}</span>}</summary><div className="result-section-body">{children}</div></details>;
 }
-function ResultBody({ catalog, plan, result, model, scope, residueItemIds, children }: { catalog: Catalog; plan: Plan; result: Result; model: ConstructionModel; scope?: string; residueItemIds: readonly string[]; children: ReactNode }) {
+function browserStorage(): Storage | null {
+  try { return window.localStorage; } catch { return null; }
+}
+function ResultBody({ catalog, plan, result, model, scope, variantTitle, viewSlot, residueItemIds, children }: { viewSlot: HTMLElement | null; catalog: Catalog; plan: Plan; result: Result; model: ConstructionModel; scope?: string; variantTitle?: string; residueItemIds: readonly string[]; children: ReactNode }) {
   const text = useT().results;
   const marks = useConstructionMarks(model, scope);
+  const viewScope = scope ?? defaultScope;
+  const [resultView, setResultView] = useState<ResultView>(() => readResultView(browserStorage(), viewScope) ?? defaultResultView(Object.values(marks.built).some(ranges => ranges.length > 0)));
+  const chooseResultView = (next: ResultView) => { setResultView(next); writeResultView(browserStorage(), viewScope, next); };
   const shared = useContext(ConstructionViewContext);
   const [ownView, setOwnView] = useState<ConstructionView>('instruction');
   const view = shared?.view ?? ownView, setView = shared?.onView ?? setOwnView;
@@ -57,7 +65,10 @@ function ResultBody({ catalog, plan, result, model, scope, residueItemIds, child
     build.current?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   };
   return <>
-    <ResultBoard catalog={catalog} plan={plan} result={result} model={model} order={order} built={marks.built} progress={progress} step={step} onMark={marks.markParts} onShow={show} />
+    {viewSlot && createPortal(<div className="segmented" role="group" aria-label={text.viewLabel}>
+      {([['review', text.viewReview], ['build', text.viewBuild]] as const).map(([value, label]) => <button type="button" key={value} aria-pressed={resultView === value} onClick={() => chooseResultView(value)}>{label}</button>)}
+    </div>, viewSlot)}
+    <ResultBoard view={resultView} variantTitle={variantTitle} catalog={catalog} plan={plan} result={result} model={model} order={order} built={marks.built} progress={progress} step={step} onMark={marks.markParts} onShow={show} />
     <div className="result-sections">
       <Section title={text.build} open sectionRef={build}>
         <Construction clockLimit={plan.settings.clock} residueItemIds={residueItemIds} scope={scope} catalog={catalog} model={model} destinations={destinations} marks={marks} progress={progress} view={view} onView={setView}
@@ -82,9 +93,10 @@ export function StaleNotice({ solved, changes, onRecalculate }: { solved: boolea
 }
 const noResidues: string[] = [];
 /** `plan` — план, по которому получен `result`; при `stale` текущий план от него уже отличается на `changes`. */
-export function Results({ catalog, plan, result, stale, changes = [], running, error, allowedRecipeIds, onEnableRecipe, onRecalculate, constructionScope }: { constructionScope?: string; catalog: Catalog; plan: Plan; result: Result | null; stale: boolean; changes?: readonly string[]; onRecalculate?: () => void; running: boolean; error: string | null; allowedRecipeIds?: readonly string[]; onEnableRecipe?: (recipeId: string) => void }) {
+export function Results({ catalog, plan, result, stale, changes = [], running, error, allowedRecipeIds, onEnableRecipe, onRecalculate, constructionScope, variantTitle }: { constructionScope?: string; variantTitle?: string; catalog: Catalog; plan: Plan; result: Result | null; stale: boolean; changes?: readonly string[]; onRecalculate?: () => void; running: boolean; error: string | null; allowedRecipeIds?: readonly string[]; onEnableRecipe?: (recipeId: string) => void }) {
   const t = useT();
   const text = t.results;
+  const [viewSlot, setViewSlot] = useState<HTMLElement | null>(null);
   const item = (id: string) => catalog.items.find(i => i.id === id);
   const itemName = (id: string) => gameName('item', id, item(id)?.name ?? id);
   const resourceNotes = [text.noteStationary, text.noteMegawatts, text.noteImport];
@@ -113,7 +125,7 @@ export function Results({ catalog, plan, result, stale, changes = [], running, e
   const complexity = result && hasSolution(result) ? buildComplexity(plan, result) : null;
   return <div className="results-column">
     <p className="sr-only" role="status">{running || error ? '' : result ? stale ? text.settingsChanged : empty ? text.zeroOutput : statusText(result, t).title : text.notCalculated}</p>
-    {result && <div className="results-heading"><span className={'status-badge ' + (stale ? 'stale' : result.status)}><span />{stale ? text.recalcNeeded : empty ? text.zeroOutput : statusText(result, t).title}</span></div>}
+    {result && <div className="results-heading"><span className={'status-badge ' + (stale ? 'stale' : result.status)}><span />{stale ? text.recalcNeeded : empty ? text.zeroOutput : statusText(result, t).title}</span><div className="result-view-slot" ref={setViewSlot} /></div>}
     {result && stale && <StaleNotice solved={hasSolution(result) && !empty} changes={changes} onRecalculate={onRecalculate} />}
     {error && <div role="alert" className="alert error"><TriangleAlert size={18} />{error}</div>}
     {!result ? running ? null : <div className="empty-result"><div className="factory-illustration"><span className="orbit one" /><span className="orbit two" /><Factory size={72} strokeWidth={1.2} /><span className="factory-dot" /></div><h3>{text.emptyTitle}</h3><p>{text.emptyBody()}</p><div className="empty-steps"><span><Boxes size={16} />{text.stepResources}</span><ArrowRight size={14} /><span><Factory size={16} />{text.stepProduction}</span><ArrowRight size={14} /><span><Layers size={16} />{text.stepProducts}</span></div></div>
@@ -122,7 +134,7 @@ export function Results({ catalog, plan, result, stale, changes = [], running, e
         {!hasSolution(result) ? <div className="panel result-problem"><TriangleAlert size={32} /><h3>{statusText(result, t).title}</h3><p>{renderMessage(result.message, t)}</p>{result.status === 'infeasible' && <p className="hint">{text.infeasibleHint}</p>}{result.status === 'unbounded' && <p className="hint">{text.unboundedHint}</p>}</div>
             : empty ? <section className="panel result-problem"><Factory size={32} /><h3>{result.status === 'approximate' ? text.emptyApproxTitle : text.emptyNoPathTitle}</h3><p>{result.status === 'approximate' ? text.emptyApproxBody : text.emptyNoPathBody}</p><p>{text.emptyCheck}</p></section>
               : 'error' in calculated ? <section className="panel" role="alert"><h3>{text.recheckFailed}</h3><p>{errorText(calculated.error, t, text.checkFailed)}</p></section>
-: model && <ResultBody key={JSON.stringify([constructionScope, model.fingerprint])} catalog={catalog} plan={plan} result={result} model={model} scope={constructionScope} residueItemIds={residueItemIds}>
+: model && <ResultBody key={JSON.stringify([constructionScope, model.fingerprint])} catalog={catalog} plan={plan} result={result} model={model} scope={constructionScope} variantTitle={variantTitle} viewSlot={viewSlot} residueItemIds={residueItemIds}>
                   <Section title={text.summary} className="result-summary"><dl><div><dt>{text.productionMachines}</dt><dd>{model.production.reduce((sum, group) => sum + group.count, 0)}<small>{text.buildings}</small></dd></div><div><dt>{text.distinctRecipes}</dt><dd>{complexity?.distinctRecipes ?? 0}</dd></div><div><dt>{text.intermediateItems}</dt><dd>{complexity?.intermediateItems ?? 0}<small>{text.insideFactory}</small></dd></div></dl></Section>
                   <Section title={text.products} className="output-panel">{result.products.map(product => <div className="output-row" key={product.itemId}><ItemIcon item={item(product.itemId)} size={42} /><div><strong>{itemName(product.itemId)}</strong><small>{lines(product.itemId, product.rate) && text.parallel(lines(product.itemId, product.rate)!) + ' · '}{text.averageFlow}</small></div><CopyNumber value={product.rate} label={text.outputLabel(itemName(product.itemId))} suffix={unit(item(product.itemId))} /></div>)}</Section>
                   {!!result.exports?.length && <Section title={text.exports} className="output-panel">{result.exports.map(e => <div className="output-row" key={e.itemId}><ItemIcon item={item(e.itemId)} size={42} /><div><strong>{itemName(e.itemId)}</strong><small>{[lines(e.itemId, e.rate) && text.parallel(lines(e.itemId, e.rate)!), exportName(e.itemId)].filter(Boolean).join(' · ')}</small>{residueLink(e.itemId)}</div><CopyNumber value={e.rate} label={text.exportLabel(itemName(e.itemId))} suffix={unit(item(e.itemId))} /></div>)}</Section>}

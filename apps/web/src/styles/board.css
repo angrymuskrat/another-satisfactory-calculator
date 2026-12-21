@@ -512,3 +512,65 @@
   width: 100%;
   margin-top: var(--space-2);
 }
+
+.result-view-slot {
+  margin-left: auto;
+}
+.result-view-slot .segmented {
+  margin: 0;
+}
+@media (min-width: 721px) {
+  .result-board.is-build > .board-built,
+  .result-board.is-build > .board-next,
+  .result-board.is-build > .board-types {
+    align-self: start;
+  }
+  .result-board.is-build > .board-types {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 1600px) {
+  .result-board.is-build {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.25fr) minmax(0, 1.75fr);
+  }
+  .result-board.is-build > .board-types {
+    grid-column: 3;
+    grid-row: 2;
+  }
+}
+.plan-status {
+  grid-column: 1 / -1;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.plan-status > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-5);
+  min-height: 44px;
+  padding: var(--space-3) var(--space-5);
+  cursor: pointer;
+}
+.plan-status-variant {
+  font-weight: 600;
+}
+.plan-status-item.is-met {
+  color: var(--green);
+}
+.plan-status-item.is-warn {
+  color: var(--warning-text);
+}
+.plan-status-item.is-short {
+  color: var(--danger);
+}
+.plan-status-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  align-items: start;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--border);
+}

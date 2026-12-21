@@ -489,3 +489,119 @@ for (const width of [390, 1024, 1440, 1600, 1920]) {
     if (width === 390) expect((await types(page).boundingBox())!.y).toBeGreaterThan((await page.locator('.board-next').boundingBox())!.y);
   });
 }
+
+const viewSwitch = (page: Page) => page.getByRole('group', { name: 'Вид результата', exact: true });
+const viewButton = (page: Page, name: 'Проверка' | 'Стройка') => viewSwitch(page).getByRole('button', { name, exact: true });
+const buildHeading = (page: Page) => page.locator('.result-sections > details > summary h3', { hasText: /^Построить$/ });
+const statusLine = (page: Page) => page.locator('.plan-status');
+const mediumOrder = () => { const plan = createDefaultPlan(catalog); plan.mode = 'target'; plan.targets = [{ itemId: 'reinforced-iron-plate', rate: 60, weight: 1, scale: 1 }];
+  plan.sources = [{ id: 'iron-ore', itemId: 'iron-ore', kind: 'flow', limit: 5000, count: 1, purity: 1, minerId: '', clock: 100 }];
+  return plan;
+};
+async function recalculate(page: Page) {
+  await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+  await chooseMaximum(page);
+  await expect(board(page)).toBeVisible({ timeout: 60000 });
+}
+async function expectBuildOnFirstScreen(page: Page) {
+  await expect(page.locator('.solve-progress')).toHaveCount(0, { timeout: 60000 });
+  await viewButton(page, 'Стройка').click();
+  await expect(viewButton(page, 'Стройка')).toHaveAttribute('aria-pressed', 'true');
+  await expect(statusLine(page)).toBeVisible();
+  await page.evaluate(() => scrollTo(0, 0));
+  const box = (await buildHeading(page).boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(1080);
+}
+
+test.describe('виды «Проверка» и «Стройка»', () => {
+  test('«Стройка»: заголовок «Построить» на первом экране 1920×1080 для плана на ~10 машин', async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await solve(page, order());
+    await expectBuildOnFirstScreen(page);
+  });
+
+  test('«Стройка»: заголовок «Построить» на первом экране 1920×1080 для плана на ~80 машин', async ({ page }) => {
+    test.setTimeout(120000);
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await solve(page, mediumOrder());
+    const total = Number((await page.locator('.board-built-count small').innerText()).replace(/\D/g, ''));
+    expect(total).toBeGreaterThan(60);
+    expect(total).toBeLessThan(100);
+    await expectBuildOnFirstScreen(page);
+  });
+
+  test('«Стройка»: заголовок «Построить» на первом экране 1920×1080 для заказа из 14 продуктов', async ({ page }) => {
+    test.setTimeout(120000);
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await openLargeOrder(page);
+    await expectBuildOnFirstScreen(page);
+  });
+
+  test('без отметок открывается «Проверка», после отметки и перезагрузки — «Стройка», вид сам не меняется', async ({ page }) => {
+    await solve(page, order());
+    await expect(viewButton(page, 'Проверка')).toHaveAttribute('aria-pressed', 'true');
+    await expect(statusLine(page)).toHaveCount(0);
+    await markReady(page).click();
+    await expect(page.locator('.board-built-count')).toContainText('1/ 14');
+    await expect(viewButton(page, 'Проверка')).toHaveAttribute('aria-pressed', 'true');
+    await expect(statusLine(page)).toHaveCount(0);
+    await page.reload();
+    await recalculate(page);
+    await expect(viewButton(page, 'Стройка')).toHaveAttribute('aria-pressed', 'true');
+    await expect(statusLine(page)).toBeVisible();
+    await expect(page.locator('.board-built-count')).toContainText('1/ 14');
+  });
+
+  test('выбранная вручную «Проверка» переживает перезагрузку и новую отметку', async ({ page }) => {
+    await solve(page, order());
+    await markReady(page).click();
+    await page.reload();
+    await recalculate(page);
+    await expect(viewButton(page, 'Стройка')).toHaveAttribute('aria-pressed', 'true');
+    await viewButton(page, 'Проверка').click();
+    await expect(statusLine(page)).toHaveCount(0);
+    await markReady(page).click();
+    await expect(viewButton(page, 'Проверка')).toHaveAttribute('aria-pressed', 'true');
+    await page.reload();
+    await recalculate(page);
+    await expect(viewButton(page, 'Проверка')).toHaveAttribute('aria-pressed', 'true');
+    await expect(statusLine(page)).toHaveCount(0);
+  });
+
+  test('«Проверка» показывает панели в прежнем порядке, «Стройка» — строку состояния, «Построено», «Дальше строим», «Завод по типам»', async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await solve(page, order());
+    const tops = async (panels: string[]) => Promise.all(panels.map(async panel => (await page.locator(panel).boundingBox())!.y));
+    await expect(page.locator('.plan-status')).toHaveCount(0);
+    await viewButton(page, 'Стройка').click();
+    await expect(page.locator('.board-goal')).toBeHidden();
+    const [status, built, next, types] = await tops(['.plan-status', '.board-built', '.board-next', '.board-types']);
+    expect(status).toBeLessThan(built);
+    expect(built).toBeLessThanOrEqual(next);
+    expect(next).toBeLessThanOrEqual(types);
+    await viewButton(page, 'Проверка').click();
+    await expect(page.locator('.board-goal')).toBeVisible();
+    await expect(page.locator('.board-raw')).toBeVisible();
+  });
+
+  test('строка состояния раскрывается с клавиатуры и показывает «Цель», «Энергию» и «Сырьё»; выпуск и мощность названы в строке', async ({ page }) => {
+    await solve(page, order());
+    await viewButton(page, 'Стройка').click();
+    const summary = statusLine(page).locator('> summary');
+    await expect(summary).toContainText('выпуск по заказу');
+    await expect(summary).toContainText('средняя');
+    await expect(summary).toContainText('пик');
+    await expect(summary).toContainText('сырьё в лимите');
+    await expect(page.locator('.board-raw')).toBeHidden();
+    await summary.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.board-raw')).toBeVisible();
+    await expect(page.locator('.board-raw')).toContainText('90 / 120 шт/мин');
+    await expect(page.locator('.board-goal')).toBeVisible();
+    await expect(page.locator('.board-energy')).toBeVisible();
+    await page.keyboard.press('Space');
+    await expect(page.locator('.board-raw')).toBeHidden();
+  });
+
+});

@@ -10,6 +10,9 @@ import { builtCount, type BuiltRanges, type constructionDependencies, type NextB
 import { format, ItemIcon, unit } from './controls';
 import { displayNumber } from './displayNumber';
 import { BuildingSummary } from './BuildingSummary';
+import { PlanStatusLine } from './PlanStatusLine';
+import { outputState, planStatus } from './planStatus';
+import type { ResultView } from './resultView';
 import { CopyNumber, ManualCopyField, type CopyNotice } from './CopyNumber';
 import { usedResources } from './resultResources';
 import { useT } from './i18n';
@@ -30,7 +33,6 @@ export function buildOrder(model: ConstructionModel, graph: SchematicModel | nul
 /** Above this many machines a cell per machine stops being readable; one segment per group is drawn instead. */
 export const BOARD_CELL_LIMIT = 120;
 const SHOWN_ROWS = 5;
-const EPSILON = 1e-6;
 const NOTICE_MS = 3000;
 
 type BuiltCell = { id: string; name: string; count: number; built: number; ready: number };
@@ -63,8 +65,8 @@ function Meter({ value, limit, label }: { value: number; limit: number; label: s
   return <div className={'board-meter' + (share > .98 ? ' is-full' : '')} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={limit} aria-valuenow={Math.min(value, limit)}><span style={{ width: share * 100 + '%' }} /></div>;
 }
 
-export function ResultBoard({ catalog, plan, result, model, order, built, progress, step, onMark, onShow }: {
-  catalog: Catalog; plan: Plan; result: Result; model: ConstructionModel; order: BuildEntry[]; built: BuiltRanges;
+export function ResultBoard({ catalog, plan, result, model, order, built, progress, step, view, variantTitle, onMark, onShow }: {
+  view: ResultView; variantTitle?: string; catalog: Catalog; plan: Plan; result: Result; model: ConstructionModel; order: BuildEntry[]; built: BuiltRanges;
   progress: ReturnType<typeof constructionDependencies> | null; step: NextBuildStep | null;
   onMark: (parts: MachineSpan[]) => void; onShow: (id: string) => void;
 }) {
@@ -90,9 +92,9 @@ export function ResultBoard({ catalog, plan, result, model, order, built, progre
     if (row) return <>{text.batchGoal(format(row.required, 6), format(row.stock, 6), amount, row.remaining === 0 ? text.nothingToProduce : Number.isFinite(row.minutes) ? text.minutes(format(row.minutes, 2)) : text.noFlow)}</>;
     const index = plan.targets.findIndex(t => t.itemId === itemId), target = plan.targets[index];
     if (!target) return null;
-    const against = (wanted: number, label: string) => <>{label} {displayNumber(wanted)} · {value < wanted - EPSILON * Math.max(1, wanted)
+    const against = (wanted: number, label: string) => { const state = outputState(value, wanted); return <>{label} {displayNumber(wanted)} · {state === 'short'
       ? <span className="is-short">{text.shortage(displayNumber(wanted - value))}</span>
-      : value > wanted + EPSILON * Math.max(1, wanted) ? <span className="is-met">{text.surplus(displayNumber(value - wanted))}</span> : <span className="is-met">{text.met}</span>}</>;
+      : state === 'over' ? <span className="is-met">{text.surplus(displayNumber(value - wanted))}</span> : <span className="is-met">{text.met}</span>}</>; };
     if (plan.mode === 'target') return against(target.rate, text.orderLabel);
     if (target.minRate) return against(target.minRate, text.atLeast);
     if (plan.targets.length < 2) return <>{text.maximumFromRaw}</>;
@@ -110,22 +112,19 @@ export function ResultBoard({ catalog, plan, result, model, order, built, progre
   const current = entry?.group, node = entry?.node, supply = node?.kind === 'source';
   const stepName = node ? renderMessage(node.label, t) : current ? groupName(current) : '';
   const flows = (title: string, list: ConstructionGroup['averageInputs']) => <div><h4>{title}</h4>{list.length ? <ul>{list.map(f => <li key={f.itemId}><span><ItemIcon item={item(f.itemId)} size={18} />{name(f.itemId)}</span><span className="board-number"><CopyNumber value={f.rate} label={text.flowLabel(stepName, title, name(f.itemId))} suffix={unit(item(f.itemId))} onNotice={showNotice} /></span></li>)}</ul> : <p>{text.none}</p>}</div>;
-  return <section className="result-board" aria-label={text.label}>
-    <div className="board-stack">
-      <div className="board-panel board-goal"><h3>{text.goal}</h3>
+  const goalPanel = <div className="board-panel board-goal"><h3>{text.goal}</h3>
         {result.products.slice(0, SHOWN_ROWS).map(product => <div className={'board-goal-row' + (result.products.length > 2 ? ' is-compact' : '')} key={product.itemId}>
           <span className="board-goal-name"><ItemIcon item={item(product.itemId)} size={22} />{name(product.itemId)}</span>
           <strong className="board-number">{displayNumber(product.rate)}<small>{unit(item(product.itemId))}</small></strong>
           <span className="board-versus">{goal(product.itemId, product.rate)}</span>
         </div>)}
         {result.products.length > SHOWN_ROWS && <p className="board-more">{text.moreProducts(result.products.length - SHOWN_ROWS)}</p>}
-      </div>
-      <div className="board-panel board-built"><h3 id={builtHeading}>{text.built}</h3>
+      </div>;
+  const builtPanel = <div className="board-panel board-built"><h3 id={builtHeading}>{text.built}</h3>
         <p className="board-built-count"><strong className="board-number">{done}<small>/ {total}</small></strong><span>{text.machines}</span></p>
         <BuiltGroups cells={cells} segments={total > BOARD_CELL_LIMIT} labelledBy={builtHeading} label={c => text.builtGroup(c.name, c.built, c.count)} onShow={onShow} />
-      </div>
-    </div>
-    <div className={'board-panel board-next' + (step?.kind === 'ready' ? ' is-ready' : '')}><h3>{text.nextTitle}</h3>
+      </div>;
+  const nextPanel = <div className={'board-panel board-next' + (step?.kind === 'ready' ? ' is-ready' : '')}><h3>{text.nextTitle}</h3>
       <small className="board-notice" role="status">{notice && !notice.error && <span key={noticeCount.current}>{notice.text.render(t)}</span>}</small>
       {notice?.error && <small className="board-notice is-error" role="alert">{notice.text.render(t)}<ManualCopyField value={notice.value} label={notice.label} clockLimit={notice.clockLimit} onClose={reason => { setNotice(null); if (reason === 'escape') notice.button.focus(); }} /></small>}
       {!step ? <p className="board-next-note">{text.orderUnverified}</p>
@@ -152,10 +151,9 @@ export function ResultBoard({ catalog, plan, result, model, order, built, progre
               <button type="button" className="text-button" onClick={() => onShow(step.id)}>{text.showOnScheme}</button>
             </div>}
           </>}
-    </div>
-    <BuildingSummary catalog={catalog} model={model} built={built} clockLimit={plan.settings.clock} />
-    <div className="board-stack">
-      <div className="board-panel board-energy"><h3>{text.energy}</h3>
+    </div>;
+  const summary = <BuildingSummary catalog={catalog} model={model} built={built} clockLimit={plan.settings.clock} />;
+  const energyPanel = <div className="board-panel board-energy"><h3>{text.energy}</h3>
         <div className="board-energy-values">
           <p><strong className="board-number">{format(model.averagePower)}<small>{text.mwUnit}</small></strong><span>{text.average}</span></p>
           <p><strong className="board-number">{format(model.peakPower)}<small>{text.mwUnit}</small></strong><span>{text.peak}</span></p>
@@ -163,8 +161,8 @@ export function ResultBoard({ catalog, plan, result, model, order, built, progre
         {settings.powerLimit !== null && <><Meter value={model.averagePower} limit={settings.powerLimit} label={text.budgetMeter} /><p className="board-versus">{text.averageBudget(format(settings.powerLimit))}</p></>}
         {settings.peakPowerLimit != null && <p className="board-versus">{text.peakLimit(format(settings.peakPowerLimit))}</p>}
         <p className="board-more">{text.energyBoundary(model.externalSources.some(s => s.power === null))}</p>
-      </div>
-      <div className="board-panel board-raw"><h3>{text.raw}</h3>
+      </div>;
+  const rawPanel = <div className="board-panel board-raw"><h3>{text.raw}</h3>
         {resources.slice(0, SHOWN_ROWS).map(source => <div className="board-raw-row" key={source.sourceId}>
           <div><span><ItemIcon item={item(source.itemId)} size={18} />{renderMessage(sourceLabel(catalog, plan, source.sourceId, source.itemId), t)}</span>
             <span className="board-number">{displayNumber(source.rate)}{source.limit !== null && ` / ${format(source.limit)}`} {unit(item(source.itemId))}</span></div>
@@ -172,7 +170,15 @@ export function ResultBoard({ catalog, plan, result, model, order, built, progre
         </div>)}
         {!resources.length && <p className="board-more">{text.noExternal}</p>}
         {resources.length > SHOWN_ROWS && <p className="board-more">{text.moreSources(resources.length - SHOWN_ROWS)}</p>}
-      </div>
-    </div>
+      </div>;
+  if (view === 'build') return <section className="result-board is-build" aria-label={text.label}>
+    <PlanStatusLine catalog={catalog} status={planStatus(plan, result, model)} result={result} variantTitle={variantTitle}>{goalPanel}{energyPanel}{rawPanel}</PlanStatusLine>
+    {builtPanel}{nextPanel}{summary}
+  </section>;
+  return <section className="result-board" aria-label={text.label}>
+    <div className="board-stack">{goalPanel}{builtPanel}</div>
+    {nextPanel}
+    {summary}
+    <div className="board-stack">{energyPanel}{rawPanel}</div>
   </section>;
 }

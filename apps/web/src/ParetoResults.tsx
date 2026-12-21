@@ -54,6 +54,6 @@ export function ParetoResults({ catalog, plan, setPlan, solver, constructionScop
     </section>}
     {report && !running && <details className="diagnostics"><summary>{text.diagnostics}</summary><p>{text.checked(valid.length)}</p>{meta && <p>{text.explored(meta.attempted, meta.covered.length, meta.pending.length ? meta.pending.map(id => id === 'power' ? text.energy : itemName(id)).join(', ') : text.noneUnexplored)}</p>}{!!meta?.failures.length && <><p>{text.failures(meta.failures.length)}</p>{meta.failures.map((f, i) => <p key={i}>{renderMessage(f.label, t)}: {renderMessage(f.message, t)} ({f.status})</p>)}</>}</details>}
     {!valid.length && report?.variants.filter(v => !hasSolution(v.result)).map(v => <p key={v.id} role="alert" className="alert error">{renderMessage(v.result.message, t)}</p>)}
-    {planShown && <><button className="text-button" onClick={solver.showChoices}>{text.backToVariants}</button><Results constructionScope={constructionScope} catalog={catalog} plan={selected.plan} result={selected.result} running={false} stale={stale} changes={changes} onRecalculate={onRecalculate} error={null} /></>}
+    {planShown && <><button className="text-button" onClick={solver.showChoices}>{text.backToVariants}</button><Results constructionScope={constructionScope} variantTitle={renderMessage(selected.label, t)} catalog={catalog} plan={selected.plan} result={selected.result} running={false} stale={stale} changes={changes} onRecalculate={onRecalculate} error={null} /></>}
   </>;
 }

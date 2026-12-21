@@ -133,7 +133,7 @@ export function ProductionVariants({ catalog, plan: currentPlan, setPlan, solver
         {!solver.accepted && <button className="secondary-button" disabled={stale} onClick={() => { const next = solver.choose(selected.id); if (next) setPlan(next); }}>{text.acceptVariant}</button>}
       </div>}
       {selected?.result.searchProgress && <p role="status">{renderMessage(selected.result.message, t)}</p>}
-      <Results constructionScope={constructionScope} key={selected?.id ?? 'pending'} catalog={catalog} plan={selected?.plan ?? plan} result={solver.result} stale={stale} changes={changes} onRecalculate={recalculate} running={running && !selected} error={selected ? null : error} allowedRecipeIds={currentPlan.settings.enabledRecipeIds} onEnableRecipe={id => setPlan({ ...currentPlan, settings: { ...currentPlan.settings, enabledRecipeIds: [...currentPlan.settings.enabledRecipeIds, id] } })} />
+      <Results constructionScope={constructionScope} variantTitle={selected ? title(selected, t) : undefined} key={selected?.id ?? 'pending'} catalog={catalog} plan={selected?.plan ?? plan} result={solver.result} stale={stale} changes={changes} onRecalculate={recalculate} running={running && !selected} error={selected ? null : error} allowedRecipeIds={currentPlan.settings.enabledRecipeIds} onEnableRecipe={id => setPlan({ ...currentPlan, settings: { ...currentPlan.settings, enabledRecipeIds: [...currentPlan.settings.enabledRecipeIds, id] } })} />
     </>}
   </>;
 }
