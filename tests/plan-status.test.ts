@@ -91,6 +91,38 @@ describe('состояние плана', () => {
     expect(planStatus(known.plan, known.result, known.model).power.unknownImport).toBe(false);
   });
 
+  describe('партия', () => {
+    const batchSetup = (items: { itemId: string; required: number; stock: number }[], products: Result['products']) => {
+      const base = setup({ rate: 1, produced: 1 });
+      base.plan.batch = { minutes: 30, items };
+      base.result.products = products;
+      return base;
+    };
+
+    it('цели плана не сравниваются с выпуском: ложной нехватки нет, заказа нет', () => {
+      const { plan, result, model } = batchSetup([{ itemId: 'iron-plate', required: 100, stock: 40 }], [{ itemId: 'iron-plate', rate: 2 }]);
+      plan.targets[0].rate = 500;
+      const status = planStatus(plan, result, model);
+      expect(status.outputs).toEqual([{ itemId: 'iron-plate', rate: 2, wanted: null, state: 'free' }]);
+      expect(status.batch).toEqual({ minutes: 30, stalled: [] });
+    });
+
+    it('предмет без потока — в списке остановившихся, время считается по остальным', () => {
+      const { plan, result, model } = batchSetup([{ itemId: 'iron-plate', required: 100, stock: 40 }, { itemId: 'wire', required: 10, stock: 0 }], [{ itemId: 'iron-plate', rate: 4 }]);
+      expect(planStatus(plan, result, model).batch).toEqual({ minutes: 15, stalled: ['wire'] });
+    });
+
+    it('всё в запасе — времени нет и ничего не остановилось', () => {
+      const { plan, result, model } = batchSetup([{ itemId: 'iron-plate', required: 40, stock: 40 }], []);
+      expect(planStatus(plan, result, model).batch).toEqual({ minutes: null, stalled: [] });
+    });
+
+    it('без партии поля batch нет', () => {
+      const { plan, result, model } = setup();
+      expect(planStatus(plan, result, model).batch).toBeUndefined();
+    });
+  });
+
   it('избытки и отгрузки передаются без потерь', () => {
     const surplus = [{ itemId: 'wire', rate: 3 }, { itemId: 'screw', rate: 0.5 }];
     const exports = [{ itemId: 'iron-plate', rate: 10 }];

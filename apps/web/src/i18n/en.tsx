@@ -1099,6 +1099,9 @@ export const en: Messages = {
     rawFull: (items: string) => `raw input at the limit: ${items}`,
     surplus: (items: string) => `surplus: ${items}`,
     exports: (items: string) => `exports: ${items}`,
+    batchMinutes: (value: string) => `batch: ${value} min`,
+    batchDone: 'batch complete',
+    batchStalled: (items: string) => `no output: ${items}`,
     more: (count: number) => `${count} more`,
   },
   resultBoard: {

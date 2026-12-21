@@ -1096,6 +1096,9 @@ export const ru = {
     rawFull: (items: string) => `сырьё у лимита: ${items}`,
     surplus: (items: string) => `избыток: ${items}`,
     exports: (items: string) => `отгрузка: ${items}`,
+    batchMinutes: (value: string) => `партия: ${value} мин`,
+    batchDone: 'партия собрана',
+    batchStalled: (items: string) => `нет выпуска: ${items}`,
     more: (count: number) => `ещё ${count}`,
   },
   resultBoard: {

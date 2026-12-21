@@ -569,6 +569,30 @@ test.describe('виды «Проверка» и «Стройка»', () => {
     await expect(statusLine(page)).toHaveCount(0);
   });
 
+  test('390×844: строка с плашкой статуса и переключателем без прокрутки вбок, кнопки видны и не ниже 24 px', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await solve(page, order());
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    for (const name of ['Проверка', 'Стройка'] as const) {
+      await expect(viewButton(page, name)).toBeVisible();
+      expect((await viewButton(page, name).boundingBox())!.height).toBeGreaterThanOrEqual(24);
+    }
+    await viewButton(page, 'Стройка').click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(await page.locator('.results-heading').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  });
+
+  test('«Стройка» для партии показывает время партии, а не сравнение с целями', async ({ page }) => {
+    const plan = order();
+    plan.batch = { minutes: 30, items: [{ itemId: plan.targets[0].itemId, required: 100, stock: 40 }] };
+    await solve(page, plan);
+    await viewButton(page, 'Стройка').click();
+    const summary = statusLine(page).locator('> summary');
+    await expect(summary).toContainText(/партия: [\d,]+ мин/);
+    await expect(summary).not.toContainText('не хватает');
+    await expect(summary).not.toContainText('выпуск по заказу');
+  });
+
   test('«Проверка» показывает панели в прежнем порядке, «Стройка» — строку состояния, «Построено», «Дальше строим», «Завод по типам»', async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await solve(page, order());
@@ -603,5 +627,4 @@ test.describe('виды «Проверка» и «Стройка»', () => {
     await page.keyboard.press('Space');
     await expect(page.locator('.board-raw')).toBeHidden();
   });
-
 });

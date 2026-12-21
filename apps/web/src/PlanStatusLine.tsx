@@ -9,7 +9,7 @@ import type { PlanStatus } from './planStatus';
 
 const SHOWN_ITEMS = 3;
 type Tone = 'met' | 'warn' | 'short';
-const SOLVER_TONES = { ok: 'met', steel: undefined, warn: 'warn', bad: 'short' } as const;
+const SOLVER_TONES = { ok: undefined, steel: undefined, warn: 'warn', bad: 'short' } as const;
 
 export function PlanStatusLine({ catalog, status, result, variantTitle, children }: { catalog: Catalog; status: PlanStatus; result: Result; variantTitle?: string; children: ReactNode }) {
   const t = useT();
@@ -24,7 +24,12 @@ export function PlanStatusLine({ catalog, status, result, variantTitle, children
   const items: { key: string; tone?: Tone; text: string }[] = [];
   if (short.length) items.push({ key: 'short', tone: 'short', text: text.outputShort(list(short, o => amount(o.itemId, o.wanted! - o.rate))) });
   if (over.length) items.push({ key: 'over', tone: 'warn', text: text.outputOver(list(over, o => amount(o.itemId, o.rate - o.wanted!))) });
-  if (!short.length && !over.length) items.push({ key: 'output', text: ordered ? text.outputMet : text.outputFree });
+  const { batch } = status;
+  if (batch) {
+    if (batch.minutes !== null) items.push({ key: 'batch', text: text.batchMinutes(format(batch.minutes, 2)) });
+    else if (!batch.stalled.length) items.push({ key: 'batch', text: text.batchDone });
+    if (batch.stalled.length) items.push({ key: 'stalled', tone: 'warn', text: text.batchStalled(list(batch.stalled, name)) });
+  } else if (!short.length && !over.length) items.push({ key: 'output', text: ordered ? text.outputMet : text.outputFree });
   const { power, raw } = status;
   items.push(power.averageOver ? { key: 'average', tone: 'short', text: text.averageOver(format(power.average), format(power.averageLimit!)) } : { key: 'average', text: text.averagePower(format(power.average)) });
   items.push(power.peakOver ? { key: 'peak', tone: 'short', text: text.peakOver(format(power.peak), format(power.peakLimit!)) } : { key: 'peak', text: text.peakPower(format(power.peak)) });
@@ -40,9 +45,8 @@ export function PlanStatusLine({ catalog, status, result, variantTitle, children
   const solverTone = SOLVER_TONES[solver.tone];
   return <details className="plan-status">
     <summary>
-      {variantTitle && <strong className="plan-status-variant">{variantTitle}</strong>}
-      <span className={'plan-status-item' + (solverTone ? ` is-${solverTone}` : '')}>{solver.title}</span>
-      {items.map(entry => <span key={entry.key} className={'plan-status-item' + (entry.tone ? ` is-${entry.tone}` : '')}>{entry.text}</span>)}
+      {variantTitle && <><strong className="plan-status-variant">{variantTitle}</strong>{' · '}</>}
+      {[{ key: 'solver', tone: solverTone, text: solver.title }, ...items].map((entry, index) => <span key={entry.key} className={'plan-status-item' + (entry.tone ? ` is-${entry.tone}` : '')}>{index > 0 && ' · '}{entry.text}</span>)}
     </summary>
     <div className="plan-status-body">{children}</div>
   </details>;

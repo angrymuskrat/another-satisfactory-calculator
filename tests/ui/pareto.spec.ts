@@ -33,6 +33,18 @@ test('обзор, выбор клавиатурой, лимиты, пересч�
   await page.reload();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('ficsit-plan-v1')!).settings.inputLimits['iron-ore'])).toBe(1);
 });
+test('выбранная точка обзора: переключатель есть, «Стройка» показывает строку состояния с названием решения', async ({ page }) => {
+  await page.addInitScript(plan => { if (!localStorage.getItem('ficsit-plan-v1')) localStorage.setItem('ficsit-plan-v1', JSON.stringify(plan)); }, fixture());
+  await page.goto('/'); await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+  const choose = page.getByRole('region', { name: 'Компромиссы по ресурсам и энергии' }).getByRole('button', { name: /^Использовать:/ }).first();
+  await expect(choose).toBeEnabled({ timeout: 65000 });
+  const label = (await choose.getAttribute('aria-label'))!.replace(/^Использовать:\s*/, '');
+  await choose.click();
+  const switcher = page.getByRole('group', { name: 'Вид результата', exact: true });
+  await expect(switcher).toBeVisible();
+  await switcher.getByRole('button', { name: 'Стройка', exact: true }).click();
+  await expect(page.locator('.plan-status > summary')).toContainText(label);
+});
 test('первый обзор заказа по ссылке не сравнивается с вариантом личной фабрики, повторный — сравнивается со своим', async ({ page }) => {
   await page.addInitScript(plan => { if (!localStorage.getItem('ficsit-plan-v1')) localStorage.setItem('ficsit-plan-v1', JSON.stringify(plan)); }, fixture());
   await page.goto('/');

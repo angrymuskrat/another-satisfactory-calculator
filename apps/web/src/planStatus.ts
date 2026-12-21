@@ -1,3 +1,4 @@
+import { batchEstimate } from '../../../packages/domain/batch';
 import type { ConstructionModel } from '../../../packages/domain/construction';
 import type { Plan, ProductResult, ResourceResult, Result } from '../../../packages/domain/types';
 import { usedResources } from './resultResources';
@@ -11,6 +12,7 @@ export interface PlanStatus {
   raw: { over: ResourceResult[]; full: ResourceResult[]; limited: number };
   surplus: ProductResult[];
   exports: ProductResult[];
+  batch?: { minutes: number | null; stalled: string[] };
 }
 
 const tolerance = (value: number) => EPSILON * Math.max(1, value);
@@ -32,9 +34,12 @@ export function planStatus(plan: Plan, result: Result, model: ConstructionModel)
   const settings = plan.settings;
   const averageLimit = settings.powerLimit, peakLimit = settings.peakPowerLimit ?? null;
   const limited = usedResources(plan, result.resources).filter(source => source.limit !== null);
+  const estimate = batchEstimate(plan, result);
+  const pending = estimate?.items.filter(item => item.remaining > 0) ?? [];
+  const finite = pending.filter(item => Number.isFinite(item.minutes));
   const over = (source: ResourceResult) => source.rate > source.limit! + tolerance(source.limit!);
   return {
-    outputs: result.products.map(product => { const wanted = wantedRate(plan, product.itemId); return { itemId: product.itemId, rate: product.rate, wanted, state: outputState(product.rate, wanted) }; }),
+    outputs: result.products.map(product => { const wanted = estimate ? null : wantedRate(plan, product.itemId); return { itemId: product.itemId, rate: product.rate, wanted, state: outputState(product.rate, wanted) }; }),
     power: {
       average: model.averagePower, peak: model.peakPower, averageLimit, peakLimit,
       averageOver: averageLimit !== null && model.averagePower > averageLimit + tolerance(averageLimit),
@@ -48,5 +53,6 @@ export function planStatus(plan: Plan, result: Result, model: ConstructionModel)
     },
     surplus: result.surplus,
     exports: result.exports ?? [],
+    ...(estimate && { batch: { minutes: finite.length ? Math.max(...finite.map(item => item.minutes)) : null, stalled: pending.filter(item => !Number.isFinite(item.minutes)).map(item => item.itemId) } }),
   };
 }
