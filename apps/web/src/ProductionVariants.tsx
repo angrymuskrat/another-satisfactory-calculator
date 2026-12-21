@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { buildComplexity } from '../../../packages/domain/complexity';
-import type { Catalog, Plan, ProductionVariant, Result } from '../../../packages/domain/types';
+import type { Catalog, Plan, ProductionVariant } from '../../../packages/domain/types';
 import { canRefine, hasSolution } from '../../../packages/domain/types';
 import { ModelNotes, Results, StaleNotice, usedResources } from './Results';
 import { ParetoResults } from './ParetoResults';
+import { VariantTable } from './VariantTable';
+import { weightedResources } from './variantComparison';
 import { format, unit } from './controls';
 import { displayNumber } from './displayNumber';
 import type { useSolver } from './useSolver';
@@ -17,7 +19,6 @@ import { gameName } from './i18n/gameNames';
 import { renderMessage } from './i18n/renderMessage';
 
 const metric = (value: number, digits = 2) => value !== 0 && Math.abs(value) < 10 ** -digits ? value.toExponential(3) : format(value, digits);
-const weightedResources = (plan: Plan, result: Result) => result.resources.reduce((sum, r) => sum + r.rate * (plan.settings.resourceWeights[r.itemId] ?? 1), 0);
 type Variant = NonNullable<ReturnType<typeof useSolver>['report']>['variants'][number];
 const title = (v: Variant, t: Messages) => {
   const label = renderMessage(v.label, t);
@@ -72,6 +73,19 @@ export function ProductionVariants({ catalog, plan: currentPlan, setPlan, solver
   const productIds = [...new Set(solved.flatMap(v => v.result.products.map(p => p.itemId)))];
   const sources = new Map(solved.flatMap(v => usedResources(v.plan, v.result.resources).map(r => [r.sourceId, r.itemId] as const)));
   const versus = (variant: Variant, value: number, base: number | undefined) => variant.id !== 'maximum' && base !== undefined && <small>{text.versusMaximum(difference(value, base))}</small>;
+  const tableShown = solved.length > 0;
+  const choose = (variant: Variant) => { const next = solver.choose(variant.id); if (next) { setPlan(next); focusHeading(); } };
+  const tableHead = (variant: Variant) => {
+    const { result } = variant;
+    const valid = hasSolution(result);
+    const unsolved = !valid && pending.includes(variant.id);
+    return <>
+      {unsolved ? <span className="status-badge pending">{running ? text.calculating : text.notCalculated}</span> : <span className={`status-badge ${result.status}`}>{statusText(result, t).title}</span>}
+      <h3>{title(variant, t)}</h3>
+      <p className="hint">{hint(variant, plan, t)}</p>
+      {unsolved ? <p className="hint">{running ? text.stillSolving : error ?? text.calcStopped}</p> : !valid && <div className="alert error" role="alert"><div><strong>{statusText(result, t).title}</strong><p>{statusText(result, t).text}</p><p>{renderMessage(result.message, t)}</p><p>{text.cannotChoose(hasVariants)}</p></div></div>}
+    </>;
+  };
   const baseResult = baseline && hasSolution(baseline.result) ? baseline.result : null;
   const rows: MetricRow[] = [
     ...productIds.map(id => ({ key: `product:${id}`, label: gameName('item', id, item(id)?.name ?? id), value: (v: Variant) => {
@@ -109,7 +123,8 @@ export function ProductionVariants({ catalog, plan: currentPlan, setPlan, solver
       </section>}
       {!running && (pending.length > 0 || resumable) && <button className="secondary-button" disabled={stale} onClick={() => solver.calculate(true)}>{text.continueOptimization}</button>}
       {!!merged.length && <p className="alert">{report?.equivalent ? text.allEqual : merged.join(' ')}</p>}
-      <div className="variant-grid">{variants?.map(variant => {
+      {tableShown && <VariantTable catalog={catalog} variants={variants!} selectedId={selected?.id} stale={stale} scope={constructionScope} head={tableHead} onChoose={choose} />}
+      <div className={'variant-grid' + (tableShown ? ' has-table' : '')}>{variants?.map(variant => {
         const { result } = variant;
         const valid = hasSolution(result);
         const unsolved = !valid && pending.includes(variant.id);
@@ -119,7 +134,7 @@ export function ProductionVariants({ catalog, plan: currentPlan, setPlan, solver
           <p className="hint">{hint(variant, plan, t)}</p>
           {unsolved ? <p className="hint">{running ? text.stillSolving : error ?? text.calcStopped}</p> : valid ? <>
             <dl className="variant-metrics" style={{ gridRow: `span ${rows.length}` }}>{rows.map(row => <div key={row.key}><dt>{row.label}</dt><dd>{row.value(variant)}</dd></div>)}</dl>
-            <button className="secondary-button variant-choose" disabled={stale} onClick={() => { const next = solver.choose(variant.id); if (next) { setPlan(next); focusHeading(); } }}>{text.useVariant}</button>
+            <button className="secondary-button variant-choose" disabled={stale} onClick={() => choose(variant)}>{text.useVariant}</button>
           </> : <div className="alert error" role="alert"><div><strong>{statusText(result, t).title}</strong><p>{statusText(result, t).text}</p><p>{renderMessage(result.message, t)}</p><p>{text.cannotChoose(hasVariants)}</p></div></div>}
         </article>;
       })}</div>

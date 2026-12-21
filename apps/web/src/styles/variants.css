@@ -233,3 +233,95 @@
   display: block;
   font-weight: normal;
 }
+
+.variant-table-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+  margin-bottom: var(--space-5);
+}
+.variant-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.variant-table th,
+.variant-table td {
+  padding: var(--space-3);
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+.variant-table tbody th {
+  font-weight: 400;
+  color: var(--text-2);
+}
+.variant-table small {
+  display: block;
+  font-weight: 400;
+  color: var(--muted);
+}
+.variant-table .variant-head {
+  min-width: 200px;
+  font-weight: 400;
+}
+.variant-table .variant-head h3 {
+  margin: var(--space-2) 0;
+  font-size: var(--text-md);
+}
+.variant-table .variant-head .hint {
+  margin: 0 0 var(--space-3);
+}
+.variant-table .variant-choose {
+  width: 100%;
+  margin-top: var(--space-3);
+}
+.variant-table .variant-base {
+  margin-top: var(--space-1);
+}
+.variant-table .is-best .variant-value {
+  font-weight: 700;
+  color: var(--text);
+}
+.variant-table small.variant-best {
+  font-weight: 700;
+  color: var(--text-2);
+}
+.variant-table .variant-no-data {
+  color: var(--muted);
+}
+.variant-table .variant-child th {
+  padding-left: var(--space-6);
+}
+.variant-table .variant-group th {
+  padding: 0;
+}
+.variant-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.variant-toggle:hover {
+  color: var(--text);
+}
+.variant-table tbody th .variant-toggle {
+  padding: 0;
+}
+.variant-table .variant-group .variant-toggle {
+  width: 100%;
+}
+@media (max-width: 850px) {
+  .variant-table-scroll {
+    display: none;
+  }
+}
+@media (min-width: 851px) {
+  .variant-grid.has-table {
+    display: none;
+  }
+}
