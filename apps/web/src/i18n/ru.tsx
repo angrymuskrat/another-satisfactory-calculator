@@ -1099,6 +1099,7 @@ export const ru = {
     moreProducts: (count: number) => `Ещё ${count} — в разделе «Готовая продукция».`,
     built: 'Построено',
     machines: 'машин',
+    builtGroup: (name: string, built: number, count: number) => `${name}: построено ${built} из ${count}, показать на схеме`,
     nextTitle: 'Дальше строим',
     orderUnverified: 'Порядок постройки не удалось проверить. Инструкция ниже остаётся доступной.',
     factoryBuilt: 'Фабрика собрана',

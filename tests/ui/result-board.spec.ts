@@ -173,6 +173,40 @@ test('«Показать на схеме» открывает схему и вы
   await expect(page.getByRole('region', { name: 'Подробности узла' })).toContainText('Буровая установка');
 });
 
+test('«Построено»: группа ведёт к узлу на схеме, панель проходится одним Tab, стрелки меняют группу', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await solve(page, order());
+  const panel = board(page).getByRole('group', { name: 'Построено', exact: true });
+  const groups = panel.getByRole('button');
+  expect(await groups.count()).toBeGreaterThan(1);
+  await expect(panel.locator('button[tabindex="0"]')).toHaveCount(1);
+  await groups.first().focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(groups.nth(1)).toBeFocused();
+  await expect(panel.locator('button[tabindex="0"]')).toHaveCount(1);
+  await page.keyboard.press('End');
+  await expect(groups.last()).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(groups.first()).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(groups.first()).not.toBeFocused();
+  await expect(panel.locator('button:focus')).toHaveCount(0);
+  await page.keyboard.press('Shift+Tab');
+  await expect(groups.first()).toBeFocused();
+  await groups.first().click();
+  await expect(page.getByRole('tablist', { name: 'Вид строительства' }).getByRole('tab', { name: 'Схема', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.schematic-node.selected')).toBeVisible({ timeout: 30000 });
+});
+
+test('большая фабрика: сегменты «Построено» остаются кнопками не ниже 24 px', async ({ page }) => {
+  test.setTimeout(120000);
+  await openLargeOrder(page);
+  const segments = page.locator('.board-segments button');
+  expect(await segments.count()).toBeGreaterThan(1);
+  for (const box of await segments.evaluateAll(list => list.map(el => el.getBoundingClientRect().height))) expect(box).toBeGreaterThanOrEqual(24);
+  await expect(page.locator('.board-segments button[tabindex="0"]')).toHaveCount(1);
+});
+
 test('масштаб не меняет состав карточки на большой схеме, ручная позиция сохраняется', async ({ page }) => {
   test.setTimeout(150000);
   await page.setViewportSize({ width: 1920, height: 1080 });

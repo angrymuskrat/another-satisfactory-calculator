@@ -125,11 +125,21 @@
   line-height: 1;
 }
 .board-cells {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(12px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.board-cells button,
+.board-segments button {
+  padding: 0;
+}
+.board-cells button {
+  display: flex;
+  flex-wrap: wrap;
   gap: 3px;
 }
 .board-cells i {
+  width: 12px;
   height: 12px;
   background: var(--surface-sunken);
   border: 1px solid var(--border-strong);
@@ -145,14 +155,22 @@
 .board-segments {
   display: flex;
   gap: 2px;
-  height: 12px;
 }
-.board-segments > span {
+.board-segments button {
+  display: flex;
+  align-items: center;
   flex: 1 0 2px;
+  min-height: 24px;
+}
+.board-segments button > span {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 12px;
   background: var(--surface-sunken);
   border: 1px solid var(--border-strong);
 }
-.board-segments > span > span {
+.board-segments button > span > span {
   display: block;
   height: 100%;
   background: var(--green);

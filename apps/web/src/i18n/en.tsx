@@ -1102,6 +1102,7 @@ export const en: Messages = {
     moreProducts: (count: number) => `${count} more in "Finished products".`,
     built: 'Built',
     machines: 'machines',
+    builtGroup: (name: string, built: number, count: number) => `${name}: ${built} of ${count} built, show on the schematic`,
     nextTitle: 'Build next',
     orderUnverified: 'The build order could not be verified. The instructions below stay available.',
     factoryBuilt: 'Factory complete',

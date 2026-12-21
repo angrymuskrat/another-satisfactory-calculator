@@ -17,7 +17,7 @@
     background-color var(--motion-base) var(--motion-ease),
     border-color var(--motion-base) var(--motion-ease);
 }
-.board-segments > span > span {
+.board-segments button > span > span {
   transition: transform var(--motion-base) var(--motion-ease);
 }
 .result-section[open] > .result-section-body {

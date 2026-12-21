@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { Check } from 'lucide-react';
 import type { Catalog, Plan, Result } from '../../../packages/domain/types';
 import type { ConstructionGroup, ConstructionModel } from '../../../packages/domain/construction';
@@ -32,6 +32,30 @@ export const BOARD_CELL_LIMIT = 120;
 const SHOWN_ROWS = 5;
 const EPSILON = 1e-6;
 const NOTICE_MS = 3000;
+
+type BuiltCell = { id: string; name: string; count: number; built: number; ready: number };
+
+function BuiltGroups({ cells, segments, labelledBy, label, onShow }: { cells: BuiltCell[]; segments: boolean; labelledBy: string; label: (cell: BuiltCell) => string; onShow: (id: string) => void }) {
+  const [active, setActive] = useState(0);
+  const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+  const current = Math.min(active, cells.length - 1);
+  const move = (event: KeyboardEvent) => {
+    const target = event.key === 'ArrowRight' ? current + 1 : event.key === 'ArrowLeft' ? current - 1 : event.key === 'Home' ? 0 : event.key === 'End' ? cells.length - 1 : null;
+    if (target === null) return;
+    event.preventDefault();
+    const next = Math.max(0, Math.min(cells.length - 1, target));
+    setActive(next);
+    buttons.current[next]?.focus();
+  };
+  return <div className={segments ? 'board-segments' : 'board-cells'} role="group" aria-labelledby={labelledBy} onKeyDown={move}>
+    {cells.map((c, index) => <button key={c.id} type="button" ref={el => { buttons.current[index] = el; }} tabIndex={index === current ? 0 : -1} aria-label={label(c)}
+      style={segments ? { flexGrow: c.count } : undefined} onFocus={() => setActive(index)} onClick={() => onShow(c.id)}>
+      {segments
+        ? <span><span style={{ '--built-share': c.built / c.count } as CSSProperties} /></span>
+        : Array.from({ length: c.count }, (_, i) => <i key={i} className={i < c.built ? 'is-built' : i < c.built + c.ready ? 'is-ready' : undefined} />)}
+    </button>)}
+  </div>;
+}
 
 function Meter({ value, limit, label }: { value: number; limit: number; label: string }) {
   const share = limit > 0 ? Math.min(1, value / limit) : 0;
@@ -76,7 +100,8 @@ export function ResultBoard({ catalog, plan, result, model, order, built, progre
   const machines = order.filter(e => e.group);
   const total = machines.reduce((sum, e) => sum + e.group!.count, 0);
   const done = machines.reduce((sum, e) => sum + builtCount(built, e.parts), 0);
-  const cells = machines.map(e => ({ id: e.id, count: e.group!.count, built: builtCount(built, e.parts), ready: progress?.(e.parts, built).ready ?? 0 }));
+  const builtHeading = useId();
+  const cells = machines.map(e => ({ id: e.id, name: renderMessage(buildingName(catalog, e.group!.buildingId) ?? e.group!.name, t), count: e.group!.count, built: builtCount(built, e.parts), ready: progress?.(e.parts, built).ready ?? 0 }));
   const resources = usedResources(plan, result.resources);
   const settings = plan.settings;
   const entry = step && step.kind !== 'done' ? order.find(e => e.id === step.id) : undefined;
@@ -93,11 +118,9 @@ export function ResultBoard({ catalog, plan, result, model, order, built, progre
         </div>)}
         {result.products.length > SHOWN_ROWS && <p className="board-more">{text.moreProducts(result.products.length - SHOWN_ROWS)}</p>}
       </div>
-      <div className="board-panel board-built"><h3>{text.built}</h3>
+      <div className="board-panel board-built"><h3 id={builtHeading}>{text.built}</h3>
         <p className="board-built-count"><strong className="board-number">{done}<small>/ {total}</small></strong><span>{text.machines}</span></p>
-        {total <= BOARD_CELL_LIMIT
-          ? <div className="board-cells" aria-hidden="true">{cells.flatMap(c => Array.from({ length: c.count }, (_, i) => <i key={c.id + i} className={i < c.built ? 'is-built' : i < c.built + c.ready ? 'is-ready' : undefined} />))}</div>
-          : <div className="board-segments" aria-hidden="true">{cells.map(c => <span key={c.id} style={{ flexGrow: c.count }}><span style={{ '--built-share': c.built / c.count } as CSSProperties} /></span>)}</div>}
+        <BuiltGroups cells={cells} segments={total > BOARD_CELL_LIMIT} labelledBy={builtHeading} label={c => text.builtGroup(c.name, c.built, c.count)} onShow={onShow} />
       </div>
     </div>
     <div className={'board-panel board-next' + (step?.kind === 'ready' ? ' is-ready' : '')}><h3>{text.nextTitle}</h3>
