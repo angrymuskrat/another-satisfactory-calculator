@@ -574,3 +574,18 @@
   padding: var(--space-4) var(--space-5);
   border-top: 1px solid var(--border);
 }
+
+.board-panel h3 button {
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  text-transform: inherit;
+}
+.board-panel h3 button:hover {
+  color: var(--text);
+}
+.diagnostics-notes h4 {
+  margin: var(--space-4) 0 var(--space-2);
+}

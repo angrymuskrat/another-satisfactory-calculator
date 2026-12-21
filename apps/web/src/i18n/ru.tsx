@@ -1102,6 +1102,7 @@ export const ru = {
     more: (count: number) => `ещё ${count}`,
   },
   resultBoard: {
+    openSection: (title: string) => `${title}: открыть раздел`,
     amountFluid: 'м³',
     amountSolid: 'шт',
     batchGoal: (required: string, stock: string, amount: string, tail: string) => `нужно ${required} ${amount} · в запасе ${stock} ${amount} · ${tail}`,

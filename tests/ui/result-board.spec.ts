@@ -5,6 +5,7 @@ import { createDefaultPlan } from '../../packages/domain/defaults';
 import type { Plan } from '../../packages/domain/types';
 import { largeOrder } from '../largeOrderFixture';
 import { liveInserts, watchLiveInserts } from './liveInserts';
+import { openSection } from './sections';
 
 const order = () => { const plan = createDefaultPlan(catalog); plan.settings.objective = 'smooth-power'; plan.mode = 'target'; plan.targets[0].rate = 7.5; return plan; };
 async function solve(page: Page, plan: Plan) {
@@ -626,5 +627,83 @@ test.describe('виды «Проверка» и «Стройка»', () => {
     await expect(page.locator('.board-energy')).toBeVisible();
     await page.keyboard.press('Space');
     await expect(page.locator('.board-raw')).toBeHidden();
+  });
+});
+
+const sectionNamed = (page: Page, title: string) => page.locator('.result-sections details.result-section').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+const sectionsKey = 'satisfactory:result-sections:v1';
+
+test.describe('разделы результата помнят открытое состояние', () => {
+  test('раскрытая «Энергия» остаётся раскрытой после перезагрузки и закрыта у другой фабрики', async ({ page }) => {
+    await page.addInitScript(([key]) => {
+      if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ entries: [{ scope: JSON.stringify(['guest', 'other-factory']), open: ['build', 'sources'] }] }));
+    }, [sectionsKey]);
+    await solve(page, order());
+    const energy = sectionNamed(page, 'Энергия');
+    await expect(energy).not.toHaveAttribute('open', '');
+    await expect(sectionNamed(page, 'Загрузка источников')).not.toHaveAttribute('open', '');
+    await energy.locator('> summary').click();
+    await expect(energy).toHaveAttribute('open', '');
+    await page.reload();
+    await recalculate(page);
+    await expect(sectionNamed(page, 'Энергия')).toHaveAttribute('open', '');
+    await expect(sectionNamed(page, 'Построить')).toHaveAttribute('open', '');
+    await expect(sectionNamed(page, 'Загрузка источников')).not.toHaveAttribute('open', '');
+  });
+
+  test('свёрнутый «Построить» остаётся свёрнутым после перезагрузки, а «Показать на схеме» открывает его', async ({ page }) => {
+    await solve(page, order());
+    const build = sectionNamed(page, 'Построить');
+    await build.locator('> summary').click();
+    await expect(build).not.toHaveAttribute('open', '');
+    await page.reload();
+    await recalculate(page);
+    await expect(sectionNamed(page, 'Построить')).not.toHaveAttribute('open', '');
+    await board(page).getByRole('button', { name: 'Показать на схеме', exact: true }).click();
+    await expect(sectionNamed(page, 'Построить')).toHaveAttribute('open', '');
+    await expect(page.getByRole('tablist', { name: 'Вид строительства' }).getByRole('tab', { name: 'Схема', exact: true })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('заголовки «Цель», «Энергия» и «Сырьё» остаются заголовками и открывают свои разделы', async ({ page }) => {
+    await solve(page, order());
+    for (const [panel, section] of [['Цель', 'Готовая продукция'], ['Энергия', 'Энергия'], ['Сырьё', 'Загрузка источников']] as const) {
+      const heading = board(page).getByRole('heading', { name: `${panel}: открыть раздел`, exact: true });
+      await expect(heading).toBeVisible();
+      await expect(sectionNamed(page, section)).not.toHaveAttribute('open', '');
+      await heading.getByRole('button').click();
+      await expect(sectionNamed(page, section)).toHaveAttribute('open', '');
+    }
+    await page.reload();
+    await recalculate(page);
+    for (const section of ['Готовая продукция', 'Энергия', 'Загрузка источников']) await expect(sectionNamed(page, section)).toHaveAttribute('open', '');
+  });
+
+  test('заголовок панели открывается с клавиатуры, в «Стройке» — внутри раскрытой строки состояния', async ({ page }) => {
+    await solve(page, order());
+    const raw = board(page).getByRole('heading', { name: 'Сырьё: открыть раздел', exact: true }).getByRole('button');
+    await raw.focus();
+    await page.keyboard.press('Enter');
+    await expect(sectionNamed(page, 'Загрузка источников')).toHaveAttribute('open', '');
+    await viewButton(page, 'Стройка').click();
+    await statusLine(page).locator('> summary').click();
+    await expect(sectionNamed(page, 'Энергия')).not.toHaveAttribute('open', '');
+    await board(page).getByRole('heading', { name: 'Энергия: открыть раздел', exact: true }).getByRole('button').click();
+    await expect(sectionNamed(page, 'Энергия')).toHaveAttribute('open', '');
+  });
+
+  test('«О модели» внутри «Диагностики», пояснения — в справке и доступны с клавиатуры', async ({ page }) => {
+    await solve(page, order());
+    await expect(page.getByText('О модели', { exact: true })).toHaveCount(1);
+    const diagnostics = page.locator('details.diagnostics');
+    await expect(diagnostics.getByText('Стационарная модель средних потоков')).toBeHidden();
+    await diagnostics.locator('> summary').click();
+    await expect(diagnostics.getByRole('heading', { name: 'О модели', exact: true })).toBeVisible();
+    await expect(diagnostics.getByText('Стационарная модель средних потоков')).toBeVisible();
+    const sources = await openSection(page, 'Загрузка источников');
+    const help = sources.locator('details.field-help');
+    await expect(help.getByText('Число линий — для суммарного потока')).toBeHidden();
+    await help.locator('> summary').focus();
+    await page.keyboard.press('Enter');
+    await expect(help.getByText('Число линий — для суммарного потока')).toBeVisible();
   });
 });

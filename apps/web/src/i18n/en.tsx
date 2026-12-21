@@ -1105,6 +1105,7 @@ export const en: Messages = {
     more: (count: number) => `${count} more`,
   },
   resultBoard: {
+    openSection: (title: string) => `${title}: open section`,
     amountFluid: 'm³',
     amountSolid: 'pcs',
     batchGoal: (required: string, stock: string, amount: string, tail: string) => `need ${required} ${amount} · in stock ${stock} ${amount} · ${tail}`,

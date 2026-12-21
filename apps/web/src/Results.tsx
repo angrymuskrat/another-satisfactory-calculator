@@ -18,6 +18,9 @@ import { buildOrder, ResultBoard } from './ResultBoard';
 import { defaultScope, useConstructionMarks } from './useConstructionMarks';
 import { defaultResultView, readResultView, writeResultView, type ResultView } from './resultView';
 import { ConstructionViewContext } from './screenUrl';
+import { Section, ResultSectionsContext } from './ResultSection';
+import { useOpenSections, type ResultSectionId } from './resultSections';
+import { FieldHelp } from './FieldHelp';
 import { usedResources } from './resultResources';
 import { BatchResult } from './Batch';
 import { AlternatesRanking } from './AlternatesRanking';
@@ -31,9 +34,7 @@ import { renderMessage } from './i18n/renderMessage';
 import { errorText } from './i18n/errorText';
 
 export { usedResources };
-function Section({ title, count, className = '', open, children, sectionRef }: { title: string; count?: number; className?: string; open?: boolean; children: ReactNode; sectionRef?: React.Ref<HTMLDetailsElement> }) {
-  return <details className={`result-section ${className}`} open={open} ref={sectionRef}><summary><h3>{title}</h3>{count !== undefined && <span className="count-badge">{count}</span>}</summary><div className="result-section-body">{children}</div></details>;
-}
+const scrollBehavior = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' as const : 'smooth' as const;
 function browserStorage(): Storage | null {
   try { return window.localStorage; } catch { return null; }
 }
@@ -48,7 +49,9 @@ function ResultBody({ catalog, plan, result, model, scope, variantTitle, viewSlo
   const view = shared?.view ?? ownView, setView = shared?.onView ?? setOwnView;
   const [focus, setFocus] = useState<string | null>(null);
   const clearFocus = useCallback(() => setFocus(null), []);
+  const sections = useContext(ResultSectionsContext);
   const build = useRef<HTMLDetailsElement>(null);
+  const sectionList = useRef<HTMLDivElement>(null);
   // A new object on every render would restart the schematic layout worker.
   const destinationsKey = JSON.stringify([result.products, result.exports, plan.exports]);
   const destinations = useMemo(() => ({ products: result.products, exports: result.exports?.map(e => ({ ...e, name: plan.exports?.find(x => x.itemId === e.itemId)?.name })) }), [destinationsKey]);
@@ -60,17 +63,21 @@ function ResultBody({ catalog, plan, result, model, scope, variantTitle, viewSlo
   const progress = useMemo(() => graph && constructionDependencies(graph), [graph]);
   const step = progress && nextBuildStep(order, progress, marks.built);
   const show = (id: string) => {
-    if (build.current) build.current.open = true;
+    sections.setOpen('build', true);
     setView('types'); setFocus(id);
-    build.current?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    build.current?.scrollIntoView({ block: 'start', behavior: scrollBehavior() });
+  };
+  const openSection = (id: ResultSectionId) => {
+    sections.setOpen(id, true);
+    sectionList.current?.querySelector(`[data-section="${id}"]`)?.scrollIntoView({ block: 'start', behavior: scrollBehavior() });
   };
   return <>
     {viewSlot && createPortal(<div className="segmented" role="group" aria-label={text.viewLabel}>
       {([['review', text.viewReview], ['build', text.viewBuild]] as const).map(([value, label]) => <button type="button" key={value} aria-pressed={resultView === value} onClick={() => chooseResultView(value)}>{label}</button>)}
     </div>, viewSlot)}
-    <ResultBoard view={resultView} variantTitle={variantTitle} catalog={catalog} plan={plan} result={result} model={model} order={order} built={marks.built} progress={progress} step={step} onMark={marks.markParts} onShow={show} />
-    <div className="result-sections">
-      <Section title={text.build} open sectionRef={build}>
+    <ResultBoard view={resultView} variantTitle={variantTitle} catalog={catalog} plan={plan} result={result} model={model} order={order} built={marks.built} progress={progress} step={step} onMark={marks.markParts} onShow={show} onOpenSection={openSection} />
+    <div className="result-sections" ref={sectionList}>
+      <Section id="build" title={text.build} sectionRef={build}>
         <Construction clockLimit={plan.settings.clock} residueItemIds={residueItemIds} scope={scope} catalog={catalog} model={model} destinations={destinations} marks={marks} progress={progress} view={view} onView={setView}
           nextId={step?.kind === 'ready' ? step.id : undefined} focus={focus} onFocused={clearFocus} />
       </Section>
@@ -81,6 +88,12 @@ function ResultBody({ catalog, plan, result, model, scope, variantTitle, viewSlo
 export function ModelNotes({ notes }: { notes: string[] }) {
   const text = useT().results;
   return <details className="panel model-notes"><summary>{text.aboutModel}</summary><ul>{notes.map(note => <li key={note}>{note}</li>)}</ul></details>;
+}
+function DiagnosticsBlock({ stale, result, notes }: { stale: boolean; result: Result; notes: string[] | null }) {
+  const t = useT();
+  const text = t.results;
+  const sections = useContext(ResultSectionsContext);
+  return <details className="diagnostics" data-section="diagnostics" open={sections.isOpen('diagnostics')} onToggle={event => sections.setOpen('diagnostics', event.currentTarget.open)}><summary>{text.diagnostics(stale)}</summary><p>{text.solverStatus(statusText(result, t).title)}</p><p>{renderMessage(result.message, t)}</p><p>{text.maxBalanceError(result.maxBalanceError.toExponential(3))}</p>{result.diagnostics.map((d, i) => <p key={i}>{renderMessage(d, t)}</p>)}{notes && <div className="diagnostics-notes"><h4>{text.aboutModel}</h4><ul>{notes.map(note => <li key={note}>{note}</li>)}</ul></div>}</details>;
 }
 const SHOWN_CHANGES = 3;
 /** Без role="status": о пересчёте объявляет постоянно смонтированная область экрана. */
@@ -122,8 +135,9 @@ export function Results({ catalog, plan, result, stale, changes = [], running, e
     return text.lineCount(count, !!fluid);
   };
   const exportName = (id: string) => plan.exports?.find(x => x.itemId === id)?.name?.trim();
+  const openSections = useOpenSections(constructionScope ?? defaultScope);
   const complexity = result && hasSolution(result) ? buildComplexity(plan, result) : null;
-  return <div className="results-column">
+  return <ResultSectionsContext.Provider value={openSections}><div className="results-column">
     <p className="sr-only" role="status">{running || error ? '' : result ? stale ? text.settingsChanged : empty ? text.zeroOutput : statusText(result, t).title : text.notCalculated}</p>
     {result && <div className="results-heading"><span className={'status-badge ' + (stale ? 'stale' : result.status)}><span />{stale ? text.recalcNeeded : empty ? text.zeroOutput : statusText(result, t).title}</span><div className="result-view-slot" ref={setViewSlot} /></div>}
     {result && stale && <StaleNotice solved={hasSolution(result) && !empty} changes={changes} onRecalculate={onRecalculate} />}
@@ -135,14 +149,14 @@ export function Results({ catalog, plan, result, stale, changes = [], running, e
             : empty ? <section className="panel result-problem"><Factory size={32} /><h3>{result.status === 'approximate' ? text.emptyApproxTitle : text.emptyNoPathTitle}</h3><p>{result.status === 'approximate' ? text.emptyApproxBody : text.emptyNoPathBody}</p><p>{text.emptyCheck}</p></section>
               : 'error' in calculated ? <section className="panel" role="alert"><h3>{text.recheckFailed}</h3><p>{errorText(calculated.error, t, text.checkFailed)}</p></section>
 : model && <ResultBody key={JSON.stringify([constructionScope, model.fingerprint])} catalog={catalog} plan={plan} result={result} model={model} scope={constructionScope} variantTitle={variantTitle} viewSlot={viewSlot} residueItemIds={residueItemIds}>
-                  <Section title={text.summary} className="result-summary"><dl><div><dt>{text.productionMachines}</dt><dd>{model.production.reduce((sum, group) => sum + group.count, 0)}<small>{text.buildings}</small></dd></div><div><dt>{text.distinctRecipes}</dt><dd>{complexity?.distinctRecipes ?? 0}</dd></div><div><dt>{text.intermediateItems}</dt><dd>{complexity?.intermediateItems ?? 0}<small>{text.insideFactory}</small></dd></div></dl></Section>
-                  <Section title={text.products} className="output-panel">{result.products.map(product => <div className="output-row" key={product.itemId}><ItemIcon item={item(product.itemId)} size={42} /><div><strong>{itemName(product.itemId)}</strong><small>{lines(product.itemId, product.rate) && text.parallel(lines(product.itemId, product.rate)!) + ' · '}{text.averageFlow}</small></div><CopyNumber value={product.rate} label={text.outputLabel(itemName(product.itemId))} suffix={unit(item(product.itemId))} /></div>)}</Section>
-                  {!!result.exports?.length && <Section title={text.exports} className="output-panel">{result.exports.map(e => <div className="output-row" key={e.itemId}><ItemIcon item={item(e.itemId)} size={42} /><div><strong>{itemName(e.itemId)}</strong><small>{[lines(e.itemId, e.rate) && text.parallel(lines(e.itemId, e.rate)!), exportName(e.itemId)].filter(Boolean).join(' · ')}</small>{residueLink(e.itemId)}</div><CopyNumber value={e.rate} label={text.exportLabel(itemName(e.itemId))} suffix={unit(item(e.itemId))} /></div>)}</Section>}
-                  <Section title={text.sourceLoad} count={shownResources.length}>{shownResources.map(source => {
+                  <Section id="summary" title={text.summary} className="result-summary"><dl><div><dt>{text.productionMachines}</dt><dd>{model.production.reduce((sum, group) => sum + group.count, 0)}<small>{text.buildings}</small></dd></div><div><dt>{text.distinctRecipes}</dt><dd>{complexity?.distinctRecipes ?? 0}</dd></div><div><dt>{text.intermediateItems}</dt><dd>{complexity?.intermediateItems ?? 0}<small>{text.insideFactory}</small></dd></div></dl></Section>
+                  <Section id="products" title={text.products} className="output-panel">{result.products.map(product => <div className="output-row" key={product.itemId}><ItemIcon item={item(product.itemId)} size={42} /><div><strong>{itemName(product.itemId)}</strong><small>{lines(product.itemId, product.rate) && text.parallel(lines(product.itemId, product.rate)!) + ' · '}{text.averageFlow}</small></div><CopyNumber value={product.rate} label={text.outputLabel(itemName(product.itemId))} suffix={unit(item(product.itemId))} /></div>)}</Section>
+                  {!!result.exports?.length && <Section id="exports" title={text.exports} className="output-panel">{result.exports.map(e => <div className="output-row" key={e.itemId}><ItemIcon item={item(e.itemId)} size={42} /><div><strong>{itemName(e.itemId)}</strong><small>{[lines(e.itemId, e.rate) && text.parallel(lines(e.itemId, e.rate)!), exportName(e.itemId)].filter(Boolean).join(' · ')}</small>{residueLink(e.itemId)}</div><CopyNumber value={e.rate} label={text.exportLabel(itemName(e.itemId))} suffix={unit(item(e.itemId))} /></div>)}</Section>}
+                  <Section id="sources" title={text.sourceLoad} count={shownResources.length}>{shownResources.map(source => {
                     const configured = plan.sources.find(s => s.id === source.sourceId);
                     return <div className="utilization" key={source.sourceId}><div><span><ItemIcon item={item(source.itemId)} size={24} />{renderMessage(sourceLabel(catalog, plan, source.sourceId, source.itemId), t)}</span><strong>{displayNumber(source.rate)} <small>/ {source.limit === null ? '∞' : format(source.limit)} {unit(item(source.itemId))}</small></strong></div><small>{configured?.kind === 'node' ? text.nodeSource(gameName('miner', configured.minerId, catalog.miners.find(m => m.id === configured.minerId)?.name ?? configured.minerId), format(configured.clock), configured.count) : configured?.kind === 'well' ? text.wellSource(format(configured.clock), format(source.power)) : configured?.importPower != null ? text.importKnown(format(source.power)) : text.importUnknown}{mapLimits[source.itemId] != null && source.rate > 0 && text.mapReserve(format(source.rate / mapLimits[source.itemId]! * 100, 3))}{source.rate > 0 && lines(source.itemId, source.rate) && text.acrossBorder(lines(source.itemId, source.rate)!)}</small><div className="progress-track"><span className={source.limit !== null && source.limit > 0 && source.rate / source.limit > .98 ? 'full' : ''} style={{ width: source.limit === null ? '20%' : Math.min(100, source.limit > 0 ? source.rate / source.limit * 100 : 0) + '%' }} /></div></div>;
-                  })}{!shownResources.length && <p className="hint">{text.noExternal}</p>}{!!shownResources.length && <p className="hint">{text.linesHint}</p>}{shownResources.length < result.resources.length && <p className="hint">{text.hiddenResources}</p>}</Section>
-                  <Section title={text.energy} className="energy-panel"><dl>
+                  })}{!shownResources.length && <p className="hint">{text.noExternal}</p>}{!!shownResources.length && <FieldHelp label={text.sourceLoad}><p>{text.linesHint}</p></FieldHelp>}{shownResources.length < result.resources.length && <p className="hint">{text.hiddenResources}</p>}</Section>
+                  <Section id="energy" title={text.energy} className="energy-panel"><dl>
                     {result.generation && <><div><dt>{text.generation}</dt><dd>{text.mw(format(result.generation.power))}</dd></div><div><dt>{text.localAveragePeak}</dt><dd>{text.mwPair(format(result.generation.localPower), format(result.generation.localPeak))}</dd></div><div><dt>{text.generationReserve}</dt><dd>{text.mw(format(result.generation.reserve))}</dd></div><div><dt>{text.knownImportPower}</dt><dd>{text.mw(format(result.generation.importPower))}</dd></div></>}<div><dt>{text.productionAverage}</dt><dd>{text.mw(format(model.productionPower))}</dd></div><div><dt>{text.extractionAverage}</dt><dd>{text.mw(format(model.extractionPower))}</dd></div>{model.sinkPower > 0 && <div><dt>{text.sinkAverage}</dt><dd>{text.mw(format(model.sinkPower))}</dd></div>}
                     <div><dt>{text.idlePower}</dt><dd>{text.mw(format(model.productionIdlePower))}</dd></div>
                     {plan.settings.powerLimit !== null && <><div><dt>{text.averageBudget}</dt><dd>{text.mw(format(plan.settings.powerLimit))}</dd></div><div><dt>{text.budgetRemainder}</dt><dd>{text.mw(format(plan.settings.powerLimit - model.averagePower))}</dd></div></>}
@@ -153,12 +167,11 @@ export function Results({ catalog, plan, result, stale, changes = [], running, e
                     {model.externalSources.map(source => <p key={source.sourceId}>{text.externalSource(source.power === null, renderMessage(source.name, t), displayNumber(source.rate), unit(item(source.itemId)), source.power === null ? null : format(source.power))}</p>)}
                     <PowerCoverage catalog={catalog} average={model.averagePower} peak={model.peakPower} reserve={reserve} />
                   </Section>
-                  <AlternatesRanking catalog={catalog} plan={plan} result={result} stale={stale} allowedRecipeIds={allowedRecipeIds} onEnable={onEnableRecipe} />
+                  <div><AlternatesRanking catalog={catalog} plan={plan} result={result} stale={stale} allowedRecipeIds={allowedRecipeIds} onEnable={onEnableRecipe} /></div>
                 </ResultBody>}
         {result.status === 'infeasible' && result.feasibleAlternative && <section className="panel feasible-alternative" aria-labelledby="alternative-title"><div className="section-heading"><div><h3 id="alternative-title">{text.reachableOutput}</h3></div><span className="status-badge stale">{text.orderShare(displayNumber(result.feasibleAlternative.fraction * 100))}</span></div><p className="hint">{text.alternativeHint}</p>{result.feasibleAlternative.products.map(product => <div className="output-row" key={product.itemId}><ItemIcon item={item(product.itemId)} size={36} /><div><strong>{itemName(product.itemId)}</strong></div><strong className="output-rate">{displayNumber(product.rate)}<small>{unit(item(product.itemId))}</small></strong></div>)}<div className="simple-row"><span>{text.alternativePower}</span><strong>{text.mw(format(result.feasibleAlternative.power))}</strong></div>{!!result.feasibleAlternative.bottlenecks.length && <div className="alternative-bottlenecks"><h4>{text.bottlenecks}</h4><ul>{result.feasibleAlternative.bottlenecks.map((bottleneck, index) => <li key={index}>{renderMessage(bottleneck, t)}</li>)}</ul></div>}</section>}
-        {hasSolution(result) && <ModelNotes notes={[...resourceNotes, ...(result.modelNotes ?? []).map(note => renderMessage(note, t))]} />}
-        <details className="diagnostics"><summary>{text.diagnostics(stale)}</summary><p>{text.solverStatus(statusText(result, t).title)}</p><p>{renderMessage(result.message, t)}</p><p>{text.maxBalanceError(result.maxBalanceError.toExponential(3))}</p>{result.diagnostics.map((d, i) => <p key={i}>{renderMessage(d, t)}</p>)}</details>
+        <DiagnosticsBlock stale={stale} result={result} notes={hasSolution(result) ? [...resourceNotes, ...(result.modelNotes ?? []).map(note => renderMessage(note, t))] : null} />
       </div>}
     {hasSolution(result) && <><BatchResult catalog={catalog} plan={plan} result={result} />{!!(plan.somersloopBudget || result.somersloops) && <section className="panel"><p>{text.somersloops(result.somersloops ?? 0, plan.somersloopBudget ?? 0)}</p></section>}</>}<CatalogStatus catalog={catalog} />
-  </div>;
+  </div></ResultSectionsContext.Provider>;
 }

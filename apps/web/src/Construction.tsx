@@ -15,6 +15,7 @@ import { BeltGroups } from './BeltGroups';
 import type { SchematicDestinations, SchematicMode } from '../../../packages/domain/schematic';
 import { builtCount, type constructionDependencies } from '../../../packages/domain/constructionProgress';
 import { matchesBuildFilter, type BuildFilter } from '../../../packages/domain/buildFilter';
+import { FieldHelp } from './FieldHelp';
 import { BuildFilterEmpty, BuildFilterSwitch } from './BuildFilter';
 import { defaultScope, type ConstructionMarks } from './useConstructionMarks';
 
@@ -79,17 +80,17 @@ export const Construction = memo(function Construction({ catalog, model, destina
     <div role="tabpanel" id={panelId} aria-labelledby={tabId(view)}>
     {view !== 'instruction' && saved.error && <p role="alert">{saved.error}</p>}
     {view !== 'instruction' ? <Schematic key={view} catalog={catalog} model={model} destinations={destinations} mode={view} scope={scope} built={saved.ranges} mark={mark} filter={filter} onFilter={setFilter} residueItemIds={residueItemIds} nextId={nextId} focus={focus} onFocused={onFocused} /> : <>
-    <section className="panel"><h3>{t.construction.instructionTitle}</h3><p>{t.construction.instructionIntro}</p><p className="hint">{t.construction.activeRatesHint}</p><p className="hint">{t.construction.marksHint}</p>{saved.error && <p role="alert">{saved.error}</p>}</section>
+    <section className="panel"><h3>{t.construction.instructionTitle}</h3><p>{t.construction.instructionIntro}</p><FieldHelp label={t.construction.instructionTitle}><p>{t.construction.activeRatesHint}</p><p>{t.construction.marksHint}</p></FieldHelp>{saved.error && <p role="alert">{saved.error}</p>}</section>
     {filter !== 'all' && !shownCount && <section className="panel"><BuildFilterEmpty filter={filter} onFilter={setFilter} /></section>}
     <section className="panel production-panel"><div className="section-heading"><h3>{t.construction.stagesTitle}</h3><span className="count-badge">{model.production.length}</span></div>
-      <p className="hint">{t.construction.suppliersHint}</p>
+      <FieldHelp label={t.construction.stagesTitle}><p>{t.construction.suppliersHint}</p></FieldHelp>
       <div className="production-table"><div className="production-header"><span>{t.construction.recipeBuilding}</span><span>{t.construction.machines}</span><span>{t.construction.averageMegawatts}</span></div>{groups.map((group, index) => !group.recipeIds.some(id => shows(model.production.find(g => g.id === id)!)) ? null : <div key={group.recipeIds.join('|')}>
         {group.cyclic && <div className="alert warning"><div><h4>{t.construction.cycleTitle(index + 1)}</h4><p>{t.construction.cycleBody}</p>{group.internalFlows.map(flow => <p key={flow.itemId}>{t.construction.internalFlow(name(flow.itemId), displayNumber(flow.produced), displayNumber(flow.consumed), unit(item(flow.itemId)))}</p>)}<p>{t.construction.cycleNote}</p></div></div>}
         {group.recipeIds.map((id, member) => renderGroup(model.production.find(g => g.id === id)!, group.cyclic ? `${index + 1}.${member + 1}` : String(index + 1)))}
       </div>)}</div>{!groups.length && <p className="hint">{t.construction.noBuildings}</p>}
     </section>
     {model.extraction.some(shows) && <section className="panel production-panel"><h3>{t.construction.extractorsTitle}</h3><div className="production-table"><div className="production-header"><span>{t.construction.extractorHeader}</span><span>{t.construction.machines}</span><span>{t.construction.averageMegawatts}</span></div>{model.extraction.map((g, i) => renderGroup(g, String(i + 1)))}</div></section>}
-    {model.sinks.some(shows) && <section className="panel production-panel"><h3>{t.construction.sinksTitle}</h3><div className="production-table"><div className="production-header"><span>{t.construction.sinkHeader}</span><span>{t.construction.machines}</span><span>{t.construction.averageMegawatts}</span></div>{model.sinks.map((g, i) => renderGroup(g, String(i + 1)))}</div><p className="hint">{t.construction.sinksHint}</p></section>}
+    {model.sinks.some(shows) && <section className="panel production-panel"><h3>{t.construction.sinksTitle}</h3><div className="production-table"><div className="production-header"><span>{t.construction.sinkHeader}</span><span>{t.construction.machines}</span><span>{t.construction.averageMegawatts}</span></div>{model.sinks.map((g, i) => renderGroup(g, String(i + 1)))}</div><FieldHelp label={t.construction.sinksTitle}><p>{t.construction.sinksHint}</p></FieldHelp></section>}
     <section className="panel"><h3>{t.construction.materialsTitle}</h3><p>{t.construction.materialsSummary(model.addedMaterials.totalMachines, model.materials.totalMachines, model.materials.knownMachines)}</p>
       <div className="table-scroll"><table><caption className="sr-only">{t.construction.materialsTitle}</caption><thead><tr><th scope="col">{t.construction.colMaterial}</th><th scope="col">{t.construction.colNew}</th><th scope="col">{t.construction.colTotal}</th></tr></thead><tbody>{model.materials.items.map(i => {
         const itemName = name(i.itemId), suffix = item(i.itemId)?.fluid ? t.construction.fluidUnit : t.construction.solidUnit;

@@ -177,3 +177,29 @@ describe('план изменён после расчёта', () => {
     expect(html).toContain('Табло результата');
   }, 60000);
 });
+
+describe('разделы результата', () => {
+  const ironPlates = () => {
+    const plan = createDefaultPlan(catalog);
+    plan.mode = 'target';
+    plan.targets = [{ itemId: 'iron-plate', rate: 20, weight: 1, scale: 1 }];
+    plan.sources = [{ id: 'ore', itemId: 'iron-ore', kind: 'flow', limit: 240, count: 1, purity: 1, minerId: 'miner-mk2', clock: 100 }];
+    return plan;
+  };
+  const block = (html: string, open: string) => html.match(new RegExp('<details class="' + open + '"[\\s\\S]*?</details>'))?.[0] ?? '';
+
+  it('«О модели» стоит внутри «Диагностики», отдельного раскрытия на экране нет', () => {
+    const { html } = render(ironPlates());
+    const note = 'Стационарная модель средних потоков установившегося режима';
+    expect(block(html, 'diagnostics')).toContain(note);
+    expect(html.split(note)).toHaveLength(2);
+  }, 60000);
+
+  it('постоянное пояснение о линиях лежит в справке, а не в тексте раздела', () => {
+    const { html } = render(ironPlates());
+    const hint = 'Число линий — для суммарного потока через границу фабрики';
+    expect(html.split(hint)).toHaveLength(2);
+    const help = html.match(/<div class="field-help-body">[\s\S]*?<\/div>/g)?.find(part => part.includes(hint));
+    expect(help).toBeDefined();
+  }, 60000);
+});

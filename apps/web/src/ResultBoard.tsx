@@ -13,6 +13,7 @@ import { BuildingSummary } from './BuildingSummary';
 import { PlanStatusLine } from './PlanStatusLine';
 import { outputState, planStatus } from './planStatus';
 import type { ResultView } from './resultView';
+import type { ResultSectionId } from './resultSections';
 import { CopyNumber, ManualCopyField, type CopyNotice } from './CopyNumber';
 import { usedResources } from './resultResources';
 import { useT } from './i18n';
@@ -65,10 +66,10 @@ function Meter({ value, limit, label }: { value: number; limit: number; label: s
   return <div className={'board-meter' + (share > .98 ? ' is-full' : '')} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={limit} aria-valuenow={Math.min(value, limit)}><span style={{ width: share * 100 + '%' }} /></div>;
 }
 
-export function ResultBoard({ catalog, plan, result, model, order, built, progress, step, view, variantTitle, onMark, onShow }: {
+export function ResultBoard({ catalog, plan, result, model, order, built, progress, step, view, variantTitle, onMark, onShow, onOpenSection }: {
   view: ResultView; variantTitle?: string; catalog: Catalog; plan: Plan; result: Result; model: ConstructionModel; order: BuildEntry[]; built: BuiltRanges;
   progress: ReturnType<typeof constructionDependencies> | null; step: NextBuildStep | null;
-  onMark: (parts: MachineSpan[]) => void; onShow: (id: string) => void;
+  onMark: (parts: MachineSpan[]) => void; onShow: (id: string) => void; onOpenSection: (id: ResultSectionId) => void;
 }) {
   const t = useT();
   const text = t.resultBoard;
@@ -112,7 +113,8 @@ export function ResultBoard({ catalog, plan, result, model, order, built, progre
   const current = entry?.group, node = entry?.node, supply = node?.kind === 'source';
   const stepName = node ? renderMessage(node.label, t) : current ? groupName(current) : '';
   const flows = (title: string, list: ConstructionGroup['averageInputs']) => <div><h4>{title}</h4>{list.length ? <ul>{list.map(f => <li key={f.itemId}><span><ItemIcon item={item(f.itemId)} size={18} />{name(f.itemId)}</span><span className="board-number"><CopyNumber value={f.rate} label={text.flowLabel(stepName, title, name(f.itemId))} suffix={unit(item(f.itemId))} onNotice={showNotice} /></span></li>)}</ul> : <p>{text.none}</p>}</div>;
-  const goalPanel = <div className="board-panel board-goal"><h3>{text.goal}</h3>
+  const sectionHeading = (id: ResultSectionId, title: string) => <h3><button type="button" aria-label={text.openSection(title)} onClick={() => onOpenSection(id)}>{title}</button></h3>;
+  const goalPanel = <div className="board-panel board-goal">{sectionHeading('products', text.goal)}
         {result.products.slice(0, SHOWN_ROWS).map(product => <div className={'board-goal-row' + (result.products.length > 2 ? ' is-compact' : '')} key={product.itemId}>
           <span className="board-goal-name"><ItemIcon item={item(product.itemId)} size={22} />{name(product.itemId)}</span>
           <strong className="board-number">{displayNumber(product.rate)}<small>{unit(item(product.itemId))}</small></strong>
@@ -153,7 +155,7 @@ export function ResultBoard({ catalog, plan, result, model, order, built, progre
           </>}
     </div>;
   const summary = <BuildingSummary catalog={catalog} model={model} built={built} clockLimit={plan.settings.clock} />;
-  const energyPanel = <div className="board-panel board-energy"><h3>{text.energy}</h3>
+  const energyPanel = <div className="board-panel board-energy">{sectionHeading('energy', text.energy)}
         <div className="board-energy-values">
           <p><strong className="board-number">{format(model.averagePower)}<small>{text.mwUnit}</small></strong><span>{text.average}</span></p>
           <p><strong className="board-number">{format(model.peakPower)}<small>{text.mwUnit}</small></strong><span>{text.peak}</span></p>
@@ -162,7 +164,7 @@ export function ResultBoard({ catalog, plan, result, model, order, built, progre
         {settings.peakPowerLimit != null && <p className="board-versus">{text.peakLimit(format(settings.peakPowerLimit))}</p>}
         <p className="board-more">{text.energyBoundary(model.externalSources.some(s => s.power === null))}</p>
       </div>;
-  const rawPanel = <div className="board-panel board-raw"><h3>{text.raw}</h3>
+  const rawPanel = <div className="board-panel board-raw">{sectionHeading('sources', text.raw)}
         {resources.slice(0, SHOWN_ROWS).map(source => <div className="board-raw-row" key={source.sourceId}>
           <div><span><ItemIcon item={item(source.itemId)} size={18} />{renderMessage(sourceLabel(catalog, plan, source.sourceId, source.itemId), t)}</span>
             <span className="board-number">{displayNumber(source.rate)}{source.limit !== null && ` / ${format(source.limit)}`} {unit(item(source.itemId))}</span></div>

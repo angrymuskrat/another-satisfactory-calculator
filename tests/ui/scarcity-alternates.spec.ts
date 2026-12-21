@@ -2,6 +2,7 @@ import { catalog } from './catalog';
 import { expect, test } from '@playwright/test';
 import { createDefaultPlan } from '../../packages/domain/defaults';
 import { chooseMaximum } from './chooseVariant';
+import { openSection } from './sections';
 
 const plan = createDefaultPlan(catalog);
 plan.mode = 'target';
@@ -32,7 +33,7 @@ test('третья карточка и рейтинг альтернатив с 
   const resources = page.getByRole('article', { name: 'Экономия редкого сырья', exact: true });
   await expect(resources.or(page.getByText('Все режимы дали одинаковый план', { exact: false })).or(page.getByText('«Экономия редкого сырья» совпадает', { exact: false })).first()).toBeVisible({ timeout: 30000 });
   await chooseMaximum(page);
-  const ranking = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Что дадут альтернативы', exact: true }) });
+  const ranking = await openSection(page, 'Что дадут альтернативы');
   await ranking.getByRole('button', { name: /Проверить альтернативы/ }).click();
   const screw = ranking.getByRole('row').filter({ hasText: 'Альт.: литой винт' });
   await expect(screw).toContainText('Дешевле по порядку целей', { timeout: 60000 });
