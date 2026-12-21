@@ -3,13 +3,14 @@ import { Factory, GitFork, Minus, Plus } from 'lucide-react';
 import type { Catalog } from '../../../packages/domain/types';
 import type { MachineSpan, SchematicNode } from '../../../packages/domain/schematic';
 import { builtCount, type BuiltRanges, type constructionDependencies, type MissingSupply } from '../../../packages/domain/constructionProgress';
-import { format, ItemIcon, unit } from './controls';
+import { ItemIcon, unit } from './controls';
+import { displayClock, displayNumber } from './displayNumber';
 import { useT } from './i18n';
 import { gameName } from './i18n/gameNames';
 import { renderMessage } from './i18n/renderMessage';
 import type { Rect } from './schematicLayout';
 
-export const number = (n: number) => n !== 0 && Math.abs(n) < .001 ? n.toExponential(3) : format(n, 3);
+export const number = displayNumber;
 export type Destination = Pick<MissingSupply, 'id' | 'index'>;
 export type NodeProgress = ReturnType<ReturnType<typeof constructionDependencies>>;
 type Item = Catalog['items'][number];
@@ -69,8 +70,8 @@ function useJustBuilt(readiness: ReturnType<typeof nodeReadiness>) {
   return [justBuilt, () => setJustBuilt(false)] as const;
 }
 
-export function SchematicNodeCard({ node, level, rect, items, progress, built, mark, selected, next = false, muted, detailId, buttonRef, onSelect, onGoTo, children }: {
-  node: SchematicNode; level: 'medium' | 'close'; rect: Rect; items: Map<string, Item>;
+export function SchematicNodeCard({ node, level, rect, items, progress, built, mark, selected, next = false, muted, detailId, buttonRef, onSelect, onGoTo, clockLimit, children }: {
+  node: SchematicNode; level: 'medium' | 'close'; rect: Rect; items: Map<string, Item>; clockLimit: number;
   progress?: NodeProgress; built: BuiltRanges; mark: Mark;
   selected: boolean; next?: boolean; muted: boolean; detailId: string; buttonRef: (element: HTMLButtonElement | null) => void;
   onSelect: () => void; onGoTo: (destination: Destination) => void; children?: ReactNode;
@@ -103,7 +104,7 @@ export function SchematicNodeCard({ node, level, rect, items, progress, built, m
     {total > 0 && <span className="schematic-built-bar" aria-hidden="true" style={{ '--built-share': done / total } as CSSProperties} />}
     {level === 'close' && <>
       <div className="schematic-settings">
-        {node.clock !== null && <span>{differentClocks ? t.schematicNodeCard.averageClock : t.schematicNodeCard.clock} <strong>{number(node.clock)}%</strong></span>}
+        {node.clock !== null && <span>{differentClocks ? t.schematicNodeCard.averageClock : t.schematicNodeCard.clock} <strong>{differentClocks ? number(node.clock) : displayClock(node.clock, clockLimit)}%</strong></span>}
         {(node.configurations.length > 0 || source) && <span className="schematic-power">⚡ {node.averagePower === null ? t.schematicNodeCard.supplyEnergyUnknown : <strong>{t.schematicNodeCard.power(number(node.averagePower))}</strong>}</span>}
       </div>
       <ul className="schematic-flows">{flow('inputs')}{flow('outputs')}</ul>

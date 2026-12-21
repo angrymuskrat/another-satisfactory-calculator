@@ -8,7 +8,7 @@ import { ParetoResults } from './ParetoResults';
 import { VariantTable } from './VariantTable';
 import { weightedResources } from './variantComparison';
 import { format, unit } from './controls';
-import { displayNumber } from './displayNumber';
+import { displayMetric, displayNumber } from './displayNumber';
 import type { useSolver } from './useSolver';
 import { sourceLabel } from '../../../packages/domain/sourceLabel';
 import { useT, type Messages } from './i18n';
@@ -17,8 +17,11 @@ import { isParetoView } from './SolveProgress';
 import { planChanges } from './planChanges';
 import { gameName } from './i18n/gameNames';
 import { renderMessage } from './i18n/renderMessage';
+import { useMediaQuery } from './useMediaQuery';
 
-const metric = (value: number, digits = 2) => value !== 0 && Math.abs(value) < 10 ** -digits ? value.toExponential(3) : format(value, digits);
+/** Matches the stylesheet: below this width the table is hidden and the cards compare the variants. */
+const TABLE_QUERY = '(min-width: 851px)';
+
 type Variant = NonNullable<ReturnType<typeof useSolver>['report']>['variants'][number];
 const title = (v: Variant, t: Messages) => {
   const label = renderMessage(v.label, t);
@@ -43,6 +46,7 @@ export function ProductionVariants({ catalog, plan: currentPlan, setPlan, solver
   const t = useT();
   const text = t.productionVariants;
   const heading = useRef<HTMLHeadingElement>(null);
+  const wide = useMediaQuery(TABLE_QUERY);
   const { report, pending, selected, choosing, stale, solvedPlan, running, error } = solver;
   const plan = stale && solvedPlan ? solvedPlan : currentPlan;
   const changes = useMemo(() => stale && solvedPlan ? planChanges(catalog, solvedPlan, currentPlan, t) : [], [catalog, solvedPlan, currentPlan, stale, t]);
@@ -92,8 +96,8 @@ export function ProductionVariants({ catalog, plan: currentPlan, setPlan, solver
       const product = v.result.products.find(p => p.itemId === id);
       return product ? <>{displayNumber(product.rate)} {unit(item(id))}{versus(v, product.rate, baseline?.result.products.find(p => p.itemId === id)?.rate ?? 0)}</> : '—';
     } })),
-    { key: 'power', label: text.rows.power, value: v => <><span data-metric="power">{metric(v.result.power)}</span>{text.mwSuffix}{versus(v, v.result.power, baseline?.result.power ?? 0)}</> },
-    { key: 'peak', label: text.rows.peak, value: v => text.mwValue(metric(v.result.installedPower)) },
+    { key: 'power', label: text.rows.power, value: v => <><span data-metric="power">{displayMetric(v.result.power)}</span>{text.mwSuffix}{versus(v, v.result.power, baseline?.result.power ?? 0)}</> },
+    { key: 'peak', label: text.rows.peak, value: v => text.mwValue(displayMetric(v.result.installedPower)) },
     { key: 'machines', label: text.rows.machines, value: v => <>{v.result.steps.reduce((total, step) => total + step.installedMachines, 0)}{text.piecesSuffix}</> },
     ...(solved.some(v => v.result.searchProgress?.machineMinimum !== undefined) ? [{ key: 'minimum', label: text.rows.minimum, value: (v: Variant) => v.result.searchProgress?.machineMinimum !== undefined ? <>{v.result.searchProgress.machineMinimum}{text.piecesSuffix}</> : '—' }] : []),
     { key: 'recipes', label: text.rows.recipes, value: v => {
@@ -101,11 +105,11 @@ export function ProductionVariants({ catalog, plan: currentPlan, setPlan, solver
       const base = baseResult && baseline ? buildComplexity(baseline.plan, baseResult).distinctRecipes : undefined;
       return <>{recipes}{text.piecesSuffix}{v.id !== 'maximum' && base !== undefined && <small>{text.versusMaximum(`${recipes - base >= 0 ? '+' : '−'}${Math.abs(recipes - base)}`)}</small>}</>;
     } },
-    { key: 'weighted', label: text.rows.weighted, value: v => <>{metric(weightedResources(v.plan, v.result))}{text.weightedSuffix}{baseResult && baseline && versus(v, weightedResources(v.plan, v.result), weightedResources(baseline.plan, baseResult))}</> },
+    { key: 'weighted', label: text.rows.weighted, value: v => <>{displayMetric(weightedResources(v.plan, v.result))}{text.weightedSuffix}{baseResult && baseline && versus(v, weightedResources(v.plan, v.result), weightedResources(baseline.plan, baseResult))}</> },
     ...(solved.some(v => v.result.machineBudget) ? [{ key: 'budget', label: text.rows.budget, value: (v: Variant) => v.result.machineBudget ? <>{v.result.machineBudget.used} / {v.result.machineBudget.limit}{text.piecesSuffix}<small>{text.budgetNote(v.result.machineBudget.minimum)}</small></> : '—' }] : []),
     ...[...sources].map(([id, itemId]) => ({ key: `source:${id}`, label: renderMessage(sourceLabel(catalog, plan, id, itemId), t), value: (v: Variant) => {
       const source = v.result.resources.find(r => r.sourceId === id);
-      return source ? `${metric(source.rate)} ${unit(item(itemId))}` : '—';
+      return source ? `${displayMetric(source.rate)} ${unit(item(itemId))}` : '—';
     } })),
   ];
   return <>
@@ -118,12 +122,12 @@ export function ProductionVariants({ catalog, plan: currentPlan, setPlan, solver
       {!!report?.workingPlans?.length && <section className="panel" aria-label={text.workingPlansLabel}>
         <h3>{text.workingPlansTitle}</h3>
         <p>{text.workingPlansHint}</p>
-        {report.workingPlans.map(v => <p key={v.id}><strong>{renderMessage(v.label, t)}</strong>{text.workingPlanLine(v.result.steps.reduce((n, s) => n + s.installedMachines, 0), metric(v.result.power))}{' '}
+        {report.workingPlans.map(v => <p key={v.id}><strong>{renderMessage(v.label, t)}</strong>{text.workingPlanLine(v.result.steps.reduce((n, s) => n + s.installedMachines, 0), displayMetric(v.result.power))}{' '}
           <button className="secondary-button" disabled={stale} onClick={() => { const next = solver.choose(v.id); if (next) { setPlan(next); focusHeading(); } }}>{text.openWorkingPlan}</button></p>)}
       </section>}
       {!running && (pending.length > 0 || resumable) && <button className="secondary-button" disabled={stale} onClick={() => solver.calculate(true)}>{text.continueOptimization}</button>}
       {!!merged.length && <p className="alert">{report?.equivalent ? text.allEqual : merged.join(' ')}</p>}
-      {tableShown && <VariantTable catalog={catalog} variants={variants!} selectedId={selected?.id} stale={stale} scope={constructionScope} head={tableHead} onChoose={choose} />}
+      {tableShown && wide && <VariantTable catalog={catalog} variants={variants!} selectedId={selected?.id} stale={stale} scope={constructionScope} head={tableHead} onChoose={choose} />}
       <div className={'variant-grid' + (tableShown ? ' has-table' : '')}>{variants?.map(variant => {
         const { result } = variant;
         const valid = hasSolution(result);

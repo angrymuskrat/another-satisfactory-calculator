@@ -76,6 +76,23 @@ describe('сравнение вариантов производства', () =>
     const rows = compareVariants(f.catalog, [variant(f, 'a', { power: 50 }), variant(f, 'b', { power: 50 + 1e-12 })], 'a').rows;
     expect(row(rows, 'power').cells.map(c => c.delta)).toEqual([null, null]);
   });
+  it('значения, показанные одинаково, равны: нет «лучшего» и нет разницы', () => {
+    const f = fixture();
+    const rows = compareVariants(f.catalog, [variant(f, 'a', { plates: 0.0002, power: 1.004 }), variant(f, 'b', { plates: 0.0004, power: 1.001 })], 'a').rows;
+    for (const key of ['output:plate', 'power']) {
+      expect(row(rows, key).equal, key).toBe(true);
+      expect(row(rows, key).cells.map(c => [c.best, c.delta]), key).toEqual([[false, null], [false, null]]);
+    }
+  });
+
+  it('разница — между показанными значениями, а не меньше последнего знака', () => {
+    const f = fixture();
+    const rows = compareVariants(f.catalog, [variant(f, 'a', { plates: 1.0004, power: 1.004 }), variant(f, 'b', { plates: 1.0006, power: 1.006 })], 'a').rows;
+    expect(row(rows, 'output:plate').cells[1].delta).toBeCloseTo(0.001, 12);
+    expect(row(rows, 'output:plate').cells.map(c => c.best)).toEqual([false, true]);
+    expect(row(rows, 'power').cells[1].delta).toBeCloseTo(0.01, 12);
+  });
+
   it('разница считается к выбранному варианту, у него самого — null', () => {
     const f = fixture();
     const rows = compareVariants(f.catalog, [variant(f, 'a', { power: 50 }), variant(f, 'b', { power: 40 }), variant(f, 'c', { power: 65 })], 'b').rows;

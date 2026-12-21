@@ -4,7 +4,7 @@ import { buildConstruction, type ConstructionGroup } from '../../../packages/dom
 import { sourceLabel } from '../../../packages/domain/sourceLabel';
 import { hasSolution, type Catalog, type Plan, type ProductResult, type Result } from '../../../packages/domain/types';
 import { ItemIcon, ItemSelect, format, unit } from './controls';
-import { displayNumber } from './displayNumber';
+import { displayClock, displayNumber } from './displayNumber';
 import { productionBlocks, quickOrderPlan } from './quickOrderPlan';
 import { ShareOrder } from './ShareOrder';
 import { useSolver } from './useSolver';
@@ -123,7 +123,7 @@ function OrderSummary({ catalog, plan, result }: { catalog: Catalog; plan: Plan;
     return `${itemName(row.itemId) ?? row.itemId} · ${displayNumber(row.rate)} ${unit(product)}`;
   }).join(', ');
   const first = 'error' in construction ? null : construction.blocks[0];
-  const machine = { catalog, flows };
+  const machine = { catalog, flows, clockLimit: plan.settings.clock };
   const used = result.resources.filter(source => source.rate > 0);
   return <>
     <div className="quick-order-totals">
@@ -156,13 +156,13 @@ function OrderSummary({ catalog, plan, result }: { catalog: Catalog; plan: Plan;
   </>;
 }
 
-function QuickOrderMachine({ group, catalog, flows }: { group: ConstructionGroup; catalog: Catalog; flows: (rows: ProductResult[]) => string }) {
+export function QuickOrderMachine({ group, catalog, flows, clockLimit }: { group: ConstructionGroup; catalog: Catalog; flows: (rows: ProductResult[]) => string; clockLimit: number }) {
   const t = useT();
   const building = catalog.buildings.find(entry => entry.id === group.buildingId);
   const recipe = catalog.recipes.find(entry => entry.id === group.recipeId);
   return <div className="quick-order-machine">
     <strong>{building ? gameName('building', building.id, building.name) : undefined} × {format(group.count)}</strong>
-    <span>{t.quickOrder.recipeClock(recipe ? gameName('recipe', recipe.id, recipe.name) : renderMessage(group.name, t), format(group.clock))}
+    <span>{t.quickOrder.recipeClock(recipe ? gameName('recipe', recipe.id, recipe.name) : renderMessage(group.name, t), displayClock(group.clock, clockLimit))}
       {group.activeDuty < 1 - 1e-8 && t.quickOrder.dutyShare(displayNumber(group.activeDuty * 100))}
       {!!group.somersloops && t.quickOrder.amplifiersPerMachine(group.somersloops)}
     </span>

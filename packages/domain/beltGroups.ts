@@ -2,7 +2,7 @@ import type { ConstructionGroup, ConstructionModel } from './construction';
 
 export interface BeltGroups {
   sizes: number[];
-  limiting: { itemId: string; direction: 'input' | 'output'; perMachine: number; capacity: number };
+  limiting: { itemId: string; direction: 'input' | 'output'; carrier: 'belt' | 'pipe'; perMachine: number; capacity: number };
 }
 
 export function beltGroups(
@@ -16,9 +16,9 @@ export function beltGroups(
   for (const [direction, flows] of [['input', group.activeInputs], ['output', group.activeOutputs]] as const) {
     for (const { itemId, rate } of flows) {
       if (!(rate > 0)) continue;
-      const capacity = (isFluid(itemId) ? transport.pipe : transport.belt).rate;
+      const carrier = isFluid(itemId) ? 'pipe' : 'belt', capacity = transport[carrier].rate;
       const fits = Math.floor(capacity / rate + 1e-9);
-      if (fits < perGroup) { perGroup = fits; limiting = { itemId, direction, perMachine: rate, capacity }; }
+      if (fits < perGroup) { perGroup = fits; limiting = { itemId, direction, carrier, perMachine: rate, capacity }; }
     }
   }
   if (!limiting || perGroup < 1 || group.count <= perGroup) return null;

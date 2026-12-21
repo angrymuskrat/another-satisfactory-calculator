@@ -8,7 +8,7 @@ import { statusText } from './statusText';
 import type { PlanStatus } from './planStatus';
 
 const SHOWN_ITEMS = 3;
-type Tone = 'met' | 'warn' | 'short';
+type Tone = 'warn' | 'short';
 const SOLVER_TONES = { ok: undefined, steel: undefined, warn: 'warn', bad: 'short' } as const;
 
 export function PlanStatusLine({ catalog, status, result, variantTitle, children }: { catalog: Catalog; status: PlanStatus; result: Result; variantTitle?: string; children: ReactNode }) {

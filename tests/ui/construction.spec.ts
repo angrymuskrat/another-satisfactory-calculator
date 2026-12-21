@@ -135,3 +135,35 @@ test('группы блока по ленте: строка у конструк�
   await expect(group).toContainText('Теснее всего');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
+
+test('фильтр инструкции: группа, ушедшая из списка после отметки, отдаёт фокус соседней, пустой список — переключателю, «Показать все» — кнопке «Все»', async ({ page }) => {
+  await seed(page); await build(page);
+  const filter = page.getByRole('group', { name: 'Показать', exact: true });
+  const focused = page.locator(':focus');
+  const builtBox = /^Построено: /;
+  await filter.getByRole('button', { name: 'Следующие', exact: true }).click();
+  const first = page.locator('.production-step .step-details input[type="checkbox"]').first();
+  const firstName = (await first.getAttribute('aria-label'))!;
+  await first.focus();
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('checkbox', { name: firstName, exact: true })).toHaveCount(0);
+  await expect(focused).toHaveAttribute('aria-label', builtBox);
+  const secondName = (await focused.getAttribute('aria-label'))!;
+  expect(secondName).not.toBe(firstName);
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('checkbox', { name: secondName, exact: true })).toHaveCount(0);
+
+  await filter.getByRole('button', { name: 'Построенные', exact: true }).click();
+  await expect(page.locator('.production-step')).toHaveCount(2);
+  await page.getByRole('checkbox', { name: firstName, exact: true }).focus();
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('checkbox', { name: firstName, exact: true })).toHaveCount(0);
+  await expect(page.getByRole('checkbox', { name: secondName, exact: true })).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(page.locator('.production-step')).toHaveCount(0);
+  await expect(filter.getByRole('button', { name: 'Построенные', exact: true })).toBeFocused();
+
+  await page.getByRole('button', { name: 'Показать все', exact: true }).click();
+  await expect(filter.getByRole('button', { name: 'Все', exact: true })).toBeFocused();
+  await expect(filter.getByRole('button', { name: 'Все', exact: true })).toHaveAttribute('aria-pressed', 'true');
+});

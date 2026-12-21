@@ -1,5 +1,5 @@
 import { catalog } from './catalog';
-import { showVariantCards } from './chooseVariant';
+import { showVariantCards, variantCell } from './chooseVariant';
 import { liveInserts, watchLiveInserts } from './liveInserts';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { createDefaultPlan } from '../../packages/domain/defaults';
@@ -32,10 +32,10 @@ test('выбор экономичного варианта из таблицы �
   await expect(page.getByRole('heading', { name: 'Варианты производства', exact: true })).toBeVisible();
   await showVariantCards(page);
   const table = page.getByRole('region', { name: comparisonName });
-  await table.getByRole('button', { name: 'Выпуск продуктов', exact: true }).click();
+  await expect(table.getByRole('button', { name: 'Выпуск продуктов', exact: true })).toHaveAttribute('aria-expanded', 'true');
   await expect(table).toContainText('8,889');
   await expect(columnChoose(table, 'Экономия энергии')).toBeEnabled();
-  const power = Number((await tableCell(table, 'Средняя мощность', 1).innerText()).split('\n')[0].replace(/\s*МВт$/, '').replace(/\s/g, '').replace(',', '.')).toFixed(2).replace('.', ',');
+  const power = (await tableCell(table, 'Средняя мощность', 1).innerText()).split('\n')[0].replace(/\s*МВт$/, '');
   await page.screenshot({ path: 'output/playwright/production-variants-desktop.png', fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -55,6 +55,26 @@ test('выбор экономичного варианта из таблицы �
   await expect(page.locator('.board-goal')).toContainText('8,889');
   await page.reload();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('ficsit-plan-v1')!).settings.outputSlack)).toBe(0);
+});
+
+test('«Переставить»: отметки выбранного варианта дают число у варианта с другими зданиями', async ({ page }) => {
+  await page.addInitScript(value => { if (!localStorage.getItem('seeded')) { localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)); localStorage.setItem('seeded', '1'); } }, plan);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+  await showVariantCards(page);
+  const table = page.getByRole('region', { name: comparisonName });
+  await expect(columnChoose(table, 'Экономия энергии')).toBeEnabled({ timeout: 30000 });
+  await expect(table.getByRole('button', { name: 'Переставить', exact: true })).toHaveCount(0);
+  await columnChoose(table, 'Максимальный выпуск').click();
+  const boxes = page.getByRole('checkbox', { name: /^Построено: / });
+  await expect(boxes.first()).toBeVisible();
+  for (const box of await boxes.all()) await box.check();
+  await page.getByRole('button', { name: 'Вернуться к вариантам', exact: true }).click();
+  await table.getByRole('button', { name: 'Переставить', exact: true }).click();
+  const row = table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'Построенных машин не на месте', exact: true }) });
+  const count = async (title: string) => Number((await (await variantCell(page, title, row)).innerText()).split('\n')[0].replace(/\D/g, ''));
+  expect(await count('Максимальный выпуск')).toBe(0);
+  expect(await count('Экономия энергии')).toBeGreaterThan(0);
 });
 
 test('1440 px: видна таблица сравнения; 390 px: карточки; одинаковые строки раскрываются с клавиатуры', async ({ page }) => {
@@ -97,8 +117,7 @@ test('ошибки всех вариантов остаются видимыми
   await expect(page.getByRole('button', { name: 'Использовать вариант' })).toHaveCount(0);
 });
 
-test('малые потоки в разных карточках не округляются в одинаковый выпуск', async ({ page }) => {
-  await page.setViewportSize(cardsViewport);
+test('разные малые выпуски показаны как «< 0,001», не как ноль, и ни один не назван лучшим', async ({ page }) => {
   const small = createDefaultPlan(catalog);
   small.targets = [{ itemId: 'iron-ingot', rate: 1, weight: 1, scale: 1 }];
   small.settings.enabledRecipeIds = ['iron-ingot'];
@@ -107,7 +126,17 @@ test('малые потоки в разных карточках не округ
   await page.goto('/');
   await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
   await showVariantCards(page);
-  await expect(page.getByRole('article', { name: 'Экономия энергии', exact: true })).toContainText(/e-7/, { timeout: 10000 });
+  const table = page.getByRole('region', { name: comparisonName });
+  await expect(table.getByRole('button', { name: 'Выпуск продуктов', exact: true })).toHaveCount(0, { timeout: 10000 });
+  await table.getByRole('button', { name: /^Одинаково у всех · \d+$/ }).click();
+  const output = table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'Железный слиток', exact: true }) });
+  const cells = output.getByRole('cell');
+  expect(await cells.count()).toBeGreaterThan(1);
+  for (const cell of await cells.all()) await expect(cell).toContainText('< 0,001');
+  await expect(output).not.toContainText('лучшее');
+  await expect(output).not.toContainText('к выбранному');
+  await page.setViewportSize(cardsViewport);
+  await expect(page.getByRole('article', { name: 'Экономия энергии', exact: true })).toContainText('< 0,001');
 });
 
 test('изменение плана во время расчёта отменяет запрос и исключает поздний ответ', async ({ page }) => {

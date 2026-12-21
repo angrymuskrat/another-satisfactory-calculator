@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { Point } from './schematicLayout';
+import { browserStorage } from './scopedStorage';
 
 export const SCHEMATIC_MOTION_KEY = 'satisfactory:schematic-motion:v1';
 export const MOTION_EDGE_LIMIT = 60;
@@ -26,9 +27,6 @@ export function flowDots(points: Point[], speed: number): { x: number; y: number
   return dots;
 }
 
-function browserStorage(): Storage | null {
-  try { return window.localStorage; } catch { return null; }
-}
 let chosen: boolean | undefined;
 const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => {
@@ -42,7 +40,7 @@ export function chooseMotion(on: boolean): void {
   for (const listener of listeners) listener();
 }
 
-export const useSchematicMotion = () => useSyncExternalStore(subscribe, () => chosen ??= readMotion(browserStorage()));
+export const useSchematicMotion = () => useSyncExternalStore(subscribe, () => chosen ??= readMotion(browserStorage()), () => true);
 
 const REDUCED = '(prefers-reduced-motion: reduce)';
 const reducedQuery = () => typeof window === 'undefined' || !window.matchMedia ? null : window.matchMedia(REDUCED);

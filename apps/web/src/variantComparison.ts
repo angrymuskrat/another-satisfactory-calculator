@@ -4,6 +4,7 @@ import { buildingSummary } from '../../../packages/domain/buildingSummary';
 import type { Catalog, Plan, ProductionVariant, Result } from '../../../packages/domain/types';
 import { hasSolution } from '../../../packages/domain/types';
 import { usedResources } from './resultResources';
+import { displayMetric, displayNumber, METRIC_DIGITS, roundDisplay } from './displayNumber';
 
 export type ComparisonGroup = 'key' | 'outputs' | 'cost' | 'logistics' | 'rebuild';
 export interface ComparisonCell { value: number | null; best: boolean; delta: number | null; partial?: boolean }
@@ -29,7 +30,14 @@ interface Facts {
 
 const attempt = <T>(compute: () => T): T | null => { try { return compute(); } catch { return null; } };
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
-const same = (a: number, b: number) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
+/** How the table shows a row: cells with the same text are equal, and the difference is taken between shown values. */
+export type Precision = 'number' | 'metric';
+export const rowPrecision = (key: string): Precision => key === 'power' || key === 'peak' ? 'metric' : 'number';
+const METRIC_SCALE = 10 ** METRIC_DIGITS;
+const SHOWN: Record<Precision, { text: (value: number) => string; round: (value: number) => number }> = {
+  number: { text: displayNumber, round: roundDisplay },
+  metric: { text: displayMetric, round: value => Math.round(value * METRIC_SCALE) / METRIC_SCALE },
+};
 const machineKey = (buildingId: string, recipeId?: string) => `${buildingId}\u0000${recipeId ?? ''}`;
 
 function facts(catalog: Catalog, variant: ProductionVariant): Facts {
@@ -46,14 +54,16 @@ function facts(catalog: Catalog, variant: ProductionVariant): Facts {
   };
 }
 
-function mark(values: (number | null)[], baseIndex: number, higherIsBetter = false): Pick<ComparisonRow, 'cells' | 'equal'> {
+function mark(values: (number | null)[], baseIndex: number, higherIsBetter: boolean, precision: Precision): Pick<ComparisonRow, 'cells' | 'equal'> {
+  const { text, round } = SHOWN[precision];
+  const same = (a: number, b: number) => text(a) === text(b);
   const known = values.filter((value): value is number => value !== null);
   const equal = known.length > 1 && known.every(value => same(value, known[0]));
   const target = known.length > 1 && !equal ? (higherIsBetter ? Math.max(...known) : Math.min(...known)) : null;
   const base = values[baseIndex];
   return { equal, cells: values.map((value, index) => ({
     value, best: target !== null && value !== null && same(value, target),
-    delta: index === baseIndex || value === null || base === null || same(value, base) ? null : value - base,
+    delta: index === baseIndex || value === null || base === null || same(value, base) ? null : round(value) - round(base),
   })) };
 }
 
@@ -64,7 +74,7 @@ export function compareVariants(catalog: Catalog, variants: ProductionVariant[],
   const data = variants.map(variant => facts(catalog, variant));
   const baseIndex = Math.max(0, variants.findIndex(variant => variant.id === baseId));
   const row = (key: string, group: ComparisonGroup, values: (number | null)[], higherIsBetter = false, extra: Partial<ComparisonRow> = {}): ComparisonRow =>
-    ({ key, group, ...mark(values, baseIndex, higherIsBetter), ...extra });
+    ({ key, group, ...mark(values, baseIndex, higherIsBetter, rowPrecision(key)), ...extra });
   const modelValue = (read: (model: ConstructionModel) => number) => data.map(d => d.model ? read(d.model) : null);
 
   const buildingRows = (() => {

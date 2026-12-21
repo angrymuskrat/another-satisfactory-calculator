@@ -4,6 +4,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { CopyNumber, ManualCopyField } from '../apps/web/src/CopyNumber';
 import { copyText, displayClock, displayNumber, roundClockUp, roundDisplay, shownText } from '../apps/web/src/displayNumber';
 import { setActiveLocale } from '../apps/web/src/i18n/active';
+import { SchematicNodeCard } from '../apps/web/src/SchematicNodeCard';
+import { QuickOrderMachine } from '../apps/web/src/QuickOrder';
+import { plainText } from '../packages/domain/messages';
+import type { ConstructionGroup } from '../packages/domain/construction';
+import type { SchematicNode } from '../packages/domain/schematic';
+import type { Catalog } from '../packages/domain/types';
+import gameCatalog from '../packages/game-data/catalog.json';
 
 afterEach(() => setActiveLocale({ id: 'ru', tag: 'ru-RU' }));
 
@@ -66,5 +73,33 @@ describe('что показано и что скопировано', () => {
     expect(renderToStaticMarkup(createElement(CopyNumber, { value: 0.0004, label: 'x' }))).toContain('&lt; 0,001');
     expect(renderToStaticMarkup(createElement(ManualCopyField, { value: 33.33331, label: 'x', clockLimit: 100 }))).toContain('value="33.334"');
     expect(renderToStaticMarkup(createElement(ManualCopyField, { value: 133.33325, label: 'x', clockLimit: 133.3333 }))).toContain('value="133.3333"');
+  });
+});
+
+describe('частота групп в схеме и быстром заказе', () => {
+  const catalog = gameCatalog as unknown as Catalog;
+  const items = new Map(catalog.items.map(i => [i.id, i]));
+  const group = (clock: number) => ({ id: `g${clock}`, kind: 'production', buildingId: 'smelter', recipeId: 'iron-ingot', name: plainText('Слитки'), count: 1, clock, activeDuty: 1,
+    activeInputs: [], activeOutputs: [], averageInputs: [], averageOutputs: [], activePower: 1, averagePower: 1, peakPower: 1 }) as unknown as ConstructionGroup;
+  const node = (clocks: number[], clock: number): SchematicNode => ({ id: 'n', kind: 'building', label: plainText('Плавильня'), buildingId: 'smelter', count: clocks.length, existing: 0, clock,
+    averagePower: 1, peakPower: 1, inputs: [], outputs: [{ itemId: 'iron-ingot', rate: 0.0004 }], configurations: clocks.map(group), stage: 0 });
+  const card = (n: SchematicNode) => renderToStaticMarkup(createElement(SchematicNodeCard, { node: n, level: 'close', rect: { x: 0, y: 0, width: 250, height: 200 }, items, built: {}, mark: () => {},
+    selected: false, muted: false, detailId: 'd', buttonRef: () => {}, onSelect: () => {}, onGoTo: () => {}, clockLimit: 100 })).replace(/<[^>]+>/g, '').replaceAll('&lt;', '<');
+
+  it('частота одной настройки в карточке схемы не ниже точной, как в инструкции', () => {
+    expect(card(node([33.33331], 33.33331))).toContain('Частота 33,334%');
+  });
+
+  it('средняя частота разных настроек округляется до ближайшего', () => {
+    expect(card(node([33.33331, 49.99951], 41.66641))).toContain('Средняя частота 41,666%');
+  });
+
+  it('малый поток в карточке показан как «< 0,001», а не в экспоненте', () => {
+    expect(card(node([33.33331], 33.33331))).toContain('< 0,001');
+  });
+
+  it('частота машины в быстром заказе не ниже точной', () => {
+    const html = renderToStaticMarkup(createElement(QuickOrderMachine, { group: group(33.33331), catalog, flows: () => '', clockLimit: 100 }));
+    expect(html).toContain('частота 33,334%');
   });
 });

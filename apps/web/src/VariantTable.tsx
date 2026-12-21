@@ -6,13 +6,13 @@ import { buildingName } from '../../../packages/domain/schematic';
 import type { Catalog, ProductionVariant } from '../../../packages/domain/types';
 import { hasSolution } from '../../../packages/domain/types';
 import { unit } from './controls';
-import { displayNumber } from './displayNumber';
+import { displayMetric, displayNumber } from './displayNumber';
 import { FieldHelp } from './FieldHelp';
 import { gameName } from './i18n/gameNames';
 import { useT } from './i18n';
 import { renderMessage } from './i18n/renderMessage';
 import { useConstructionMarks } from './useConstructionMarks';
-import { compareVariants, type BuiltMachines, type ComparisonCell, type ComparisonGroup, type ComparisonRow } from './variantComparison';
+import { compareVariants, rowPrecision, type BuiltMachines, type ComparisonCell, type ComparisonGroup, type ComparisonRow } from './variantComparison';
 
 interface Props {
   catalog: Catalog;
@@ -26,6 +26,7 @@ interface Props {
 
 const COLLAPSIBLE: ComparisonGroup[] = ['outputs', 'cost', 'logistics', 'rebuild'];
 const EQUAL_GROUP = 'equal';
+const OPEN_BY_DEFAULT: readonly string[] = ['outputs'];
 
 function selectedModel(catalog: Catalog, variant: ProductionVariant | undefined) {
   if (!variant || !hasSolution(variant.result)) return null;
@@ -53,7 +54,7 @@ export function VariantTable(props: Props) {
   const { catalog, variants, selectedId, scope } = props;
   const baseId = (variants.find(v => v.id === selectedId && hasSolution(v.result)) ?? variants.find(v => hasSolution(v.result)))?.id;
   const model = useMemo(() => selectedModel(catalog, variants.find(v => v.id === baseId)), [catalog, variants, baseId]);
-  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(OPEN_BY_DEFAULT));
   const toggle = (key: string) => setOpen(current => { const next = new Set(current); if (!next.delete(key)) next.add(key); return next; });
   if (!baseId) return null;
   return model
@@ -77,8 +78,8 @@ function Table({ catalog, variants, stale, head, onChoose, baseId, built, open, 
     return labels[row.key] ?? row.key;
   };
   const formatted = (row: ComparisonRow, value: number) => {
+    if (rowPrecision(row.key) === 'metric') return text.mwValue(displayMetric(value));
     const number = displayNumber(value);
-    if (row.key === 'power' || row.key === 'peak') return text.mwValue(number);
     if (row.key === 'weighted') return `${number}${text.weightedSuffix}`;
     if (row.key.startsWith('raw:') || row.key.startsWith('output:')) return `${number} ${unit(itemOf(row.itemId))}`;
     if (row.group === 'cost') return number;

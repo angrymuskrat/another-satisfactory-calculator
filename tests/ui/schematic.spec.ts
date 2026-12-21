@@ -86,9 +86,9 @@ test('малый положительный выпуск не превращае
   await page.getByRole('tab', { name: 'Схема', exact: true }).click();
   const graph = page.getByRole('region', { name: 'Схема строительства', exact: true });
   await chooseDetail(graph, 'Подробно');
-  await expect(graph.locator('.schematic-node[data-kind="product"] .schematic-flows strong')).toContainText('2.000e-4');
+  await expect(graph.locator('.schematic-node[data-kind="product"] .schematic-flows strong')).toContainText('< 0,001');
   await graph.locator('.schematic-node[data-kind="product"] .schematic-node-button').click();
-  await expect(graph.locator('.schematic-connections')).toContainText('2.000e-4 шт/мин');
+  await expect(graph.locator('.schematic-connections')).toContainText('< 0,001 шт/мин');
 });
 
 test('разная доля работы одного типа явно подписана как средняя при одинаковой частоте', async ({ page }) => {
@@ -102,6 +102,34 @@ test('разная доля работы одного типа явно подп
   await expect(page.locator('.schematic-details')).toContainText('Настройки различаются');
   await expect(page.locator('.schematic-configurations')).toContainText('работа 20% времени');
   await expect(page.locator('.schematic-configurations')).toContainText('работа 80% времени');
+});
+
+test('частота группы в карточке и панели схемы не ниже точной, как в инструкции', async ({ page }) => {
+  await calculate(page, 'target', smelters([3], [30]));
+  await expect(page.getByRole('button', { name: /: частота$/ }).first()).toHaveText('33,334 %');
+  await page.getByRole('tab', { name: 'Схема', exact: true }).click();
+  const graph = page.getByRole('region', { name: 'Схема строительства', exact: true });
+  await chooseDetail(graph, 'Подробно');
+  const smelter = graph.locator('.schematic-node[data-building-id="smelter"]');
+  await expect(smelter).toContainText('Частота 33,334%');
+  await smelter.locator('.schematic-node-button').click();
+  await expect(graph.locator('.schematic-details')).toContainText('Частота 33,334% · Работа 100% времени');
+  await expect(graph.locator('.schematic-configurations')).toContainText('Частота 33,334% · работа 100% времени');
+});
+
+test('«Следующие» в инструкции: ждём поставок, пока есть непостроенное, и «все отмечены», когда построено всё; пустой список блоков на схеме не выводится', async ({ page }) => {
+  await calculate(page, 'target', smelters([4], [120]));
+  const filter = page.getByRole('group', { name: 'Показать', exact: true });
+  await filter.getByRole('button', { name: 'Следующие', exact: true }).click();
+  await expect(page.getByText('Сейчас нечего строить: ждём поставок', { exact: false })).toBeVisible();
+  await page.getByRole('tab', { name: 'Схема', exact: true }).click();
+  await expect(page.locator('.schematic-ready-list')).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Инструкция', exact: true }).click();
+  await filter.getByRole('button', { name: 'Все', exact: true }).click();
+  await page.getByRole('checkbox', { name: /^Построено: Плавильная линия/ }).check();
+  await filter.getByRole('button', { name: 'Следующие', exact: true }).click();
+  await expect(page.getByText('Все здания отмечены построенными', { exact: false })).toBeVisible();
+  await expect(page.getByText('ждём поставок', { exact: false })).toHaveCount(0);
 });
 
 test('стройка связывает поставку, группу зданий и инструкцию', async ({ page }) => {
@@ -1077,7 +1105,7 @@ test('«Показать цепочку» оставляет непрозрач�
   await expect(status).toHaveText('');
   await expect(reset).toHaveCount(0);
   expect(await stageTop()).toBe(top);
-  await expect(graph.locator('.schematic-viewport')).toBeFocused();
+  await expect(graph.locator('.schematic-details').getByRole('button', { name: 'Показать цепочку: Железный прут', exact: true })).toBeFocused();
   expect(await dimmedEdges(graph)).toEqual(bySelection);
   await graph.locator('.schematic-details').getByRole('button', { name: 'Показать цепочку: Железный прут', exact: true }).click();
   await reset.click();

@@ -1450,6 +1450,8 @@ export const en: Messages = {
     filterNext: 'Next',
     filterEmptyBuilt: 'No buildings built yet',
     filterEmptyNext: 'Nothing to build right now: waiting for supplies',
+    filterAllBuilt: 'All buildings are marked as built',
+    filterNextUnavailable: 'Build order is unavailable',
     filterShowAll: 'Show all',
     instructionTitle: 'Build instructions',
     instructionIntro: 'Place the given physical number of machines and set each to the shown clock speed. The average output is reached by the duty share at this clock speed.',

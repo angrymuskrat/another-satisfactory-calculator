@@ -1,6 +1,7 @@
 import { formatNumber } from './i18n/format';
 
 export const DISPLAY_DIGITS = 3;
+export const METRIC_DIGITS = 2;
 const SCALE = 10 ** DISPLAY_DIGITS;
 const NOISE = 1e-9;
 const TINY = 0.5 / SCALE;
@@ -27,6 +28,9 @@ export function displayNumber(value: number): string {
 export function displayClock(clock: number, limit: number): string {
   return formatNumber(roundClockUp(clock, limit), LIMIT_DIGITS);
 }
+
+/** Variant metrics (MW, weighted raw use): two decimals; a non-zero value below the last digit keeps its magnitude in exponent form. */
+export const displayMetric = (value: number) => value !== 0 && Math.abs(value) < 10 ** -METRIC_DIGITS ? value.toExponential(3) : formatNumber(value, METRIC_DIGITS);
 
 export const shownText = (value: number, clockLimit?: number) => clockLimit === undefined ? displayNumber(value) : displayClock(value, clockLimit);
 

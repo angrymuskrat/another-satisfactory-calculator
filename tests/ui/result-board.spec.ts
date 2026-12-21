@@ -47,7 +47,7 @@ test('1920×1080: цель, «Дальше строим», «Построено�
 test('блоки прежнего обзора доступны в разделах под табло, «Построить» открыт первым', async ({ page }) => {
   await solve(page, order());
   const sections = page.locator('.result-sections > details');
-  await expect(sections.locator('> summary h3')).toHaveText(['Построить', 'Сводка фабрики', 'Готовая продукция', 'Загрузка источников', 'Энергия']);
+  await expect(sections.locator('> summary h3')).toHaveText(['Построить', 'Сводка фабрики', 'Готовая продукция', 'Загрузка источников', 'Энергия', 'Что дадут альтернативы']);
   await expect(sections.first()).toHaveAttribute('open', '');
   for (const heading of ['Инструкция для строительства', 'Этапы производства', 'Добытчики', 'Материалы зданий']) await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
   const energy = sections.filter({ has: page.getByRole('heading', { name: 'Энергия', exact: true }) });
@@ -583,6 +583,17 @@ test.describe('виды «Проверка» и «Стройка»', () => {
     expect(await page.locator('.results-heading').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   });
 
+  test('390×844: переключатель вида — своей строкой под плашкой статуса, кнопки рядом', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await solve(page, order());
+    const [review, build] = await Promise.all((['Проверка', 'Стройка'] as const).map(async name => (await viewButton(page, name).boundingBox())!));
+    expect(build.y).toBe(review.y);
+    expect(build.x).toBeGreaterThan(review.x);
+    const badge = (await page.locator('.results-heading .status-badge').boundingBox())!, group = (await viewSwitch(page).boundingBox())!;
+    const overlap = badge.x < group.x + group.width && group.x < badge.x + badge.width && badge.y < group.y + group.height && group.y < badge.y + badge.height;
+    expect(overlap).toBe(false);
+  });
+
   test('«Стройка» для партии показывает время партии, а не сравнение с целями', async ({ page }) => {
     const plan = order();
     plan.batch = { minutes: 30, items: [{ itemId: plan.targets[0].itemId, required: 100, stock: 40 }] };
@@ -706,4 +717,14 @@ test.describe('разделы результата помнят открытое
     await page.keyboard.press('Enter');
     await expect(help.getByText('Число линий — для суммарного потока')).toBeVisible();
   });
+});
+
+test('«Построено» на плане из ~80 машин: каждая кнопка группы не меньше 24×24 px', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await solve(page, mediumOrder());
+  const buttons = page.locator('.board-cells button');
+  expect(await buttons.count()).toBeGreaterThan(1);
+  const sizes = await buttons.evaluateAll(list => list.map(b => { const r = b.getBoundingClientRect(); return [r.width, r.height]; }));
+  for (const [width, height] of sizes) { expect(width).toBeGreaterThanOrEqual(24); expect(height).toBeGreaterThanOrEqual(24); }
 });

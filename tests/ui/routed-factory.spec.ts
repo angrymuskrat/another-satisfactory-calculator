@@ -18,7 +18,7 @@ test('стандартная фабрика с глубиной 4 даёт дв�
   await expect(maximum.getByRole('button', { name: 'Использовать вариант', exact: true })).toBeEnabled({ timeout: 35_000 });
   await expect(economy.getByRole('button', { name: 'Использовать вариант', exact: true })).toBeEnabled({ timeout: 35_000 });
   const table = page.getByRole('region', { name: 'Сравнение вариантов, горизонтальная прокрутка' });
-  await table.getByRole('button', { name: 'Выпуск продуктов', exact: true }).click();
+  await expect(table.getByRole('button', { name: 'Выпуск продуктов', exact: true })).toHaveAttribute('aria-expanded', 'true');
   const output = table.locator('tr.variant-group:has(button:text("Выпуск продуктов")) + tr');
   await expect(await variantCell(page, 'Максимальный выпуск', output)).toContainText('10 шт/мин');
   await expect(await variantCell(page, 'Экономия энергии', output)).toContainText('9 шт/мин');

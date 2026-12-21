@@ -1,4 +1,4 @@
-/* Keyframes hold only the starting frame: with animations off (reduced motion, no support) every element rests in its final, visible state. */
+/* Keyframes hold only the starting frame: with animations off (reduced motion, no support) every element rests in its final, visible state. The looping flow-run is the exception: its dots are not rendered without motion. */
 :root {
   --motion-fast: 120ms;
   --motion-base: 180ms;

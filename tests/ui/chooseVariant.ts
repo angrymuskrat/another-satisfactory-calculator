@@ -24,7 +24,6 @@ export function variantContainer(page: Page, title: string) {
     : page.getByRole('article', { name: title, exact: true });
 }
 
-/** Ячейка варианта в строке таблицы: номер столбца берётся из шапки с названием варианта, а не из позиции. */
 export async function variantCell(page: Page, title: string, row: Locator) {
   const headers = page.getByRole('columnheader');
   const names = await headers.evaluateAll((nodes, wanted) => nodes.map(node => !!node.querySelector('h3') && [...node.querySelectorAll('h3')].some(h => h.textContent === wanted)), title);

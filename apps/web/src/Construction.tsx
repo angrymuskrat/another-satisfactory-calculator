@@ -1,4 +1,5 @@
 import { memo, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { flushSync } from 'react-dom';
 import type { Catalog } from '../../../packages/domain/types';
 import type { ConstructionGroup, ConstructionModel } from '../../../packages/domain/construction';
 import { orderDependencies } from '../../../packages/domain/dependencies';
@@ -16,7 +17,7 @@ import type { SchematicDestinations, SchematicMode } from '../../../packages/dom
 import { builtCount, type constructionDependencies } from '../../../packages/domain/constructionProgress';
 import { matchesBuildFilter, type BuildFilter } from '../../../packages/domain/buildFilter';
 import { FieldHelp } from './FieldHelp';
-import { BuildFilterEmpty, BuildFilterSwitch } from './BuildFilter';
+import { BuildFilterEmpty, BuildFilterSwitch, filterScope, focusBuildFilter } from './BuildFilter';
 import { defaultScope, type ConstructionMarks } from './useConstructionMarks';
 
 export type ConstructionView = 'instruction' | SchematicMode;
@@ -52,7 +53,21 @@ export const Construction = memo(function Construction({ catalog, model, destina
     const parts = [{ id: group.id, first: 0, count: group.count }];
     return matchesBuildFilter(filter, { built: builtCount(saved.ranges, parts), ready: progress?.(parts, saved.ranges).ready ?? 0 });
   };
-  const shownCount = [...model.production, ...model.extraction, ...model.sinks].filter(shows).length;
+  const allGroups = [...model.production, ...model.extraction, ...model.sinks];
+  const shownCount = allGroups.filter(shows).length;
+  const allBuilt = allGroups.every(g => builtCount(saved.ranges, [{ id: g.id, first: 0, count: g.count }]) === g.count);
+  const panel = useRef<HTMLDivElement>(null);
+  // Under a filter the changed group leaves the list and takes the focus with it.
+  const markKeepingFocus = (box: HTMLInputElement, parts: { id: string; first: number; count: number }[], count: number) => {
+    if (filter === 'all') return mark(parts, count);
+    const boxes = () => [...panel.current?.querySelectorAll<HTMLInputElement>('.production-step .step-details input[type="checkbox"]') ?? []];
+    const index = boxes().indexOf(box), scope = filterScope(box);
+    flushSync(() => mark(parts, count));
+    if (box.isConnected) return;
+    const rest = boxes();
+    const target = rest[Math.min(index, rest.length - 1)];
+    if (target) target.focus(); else focusBuildFilter(scope);
+  };
   const renderGroup = (group: ConstructionGroup, index: string) => {
     if (!shows(group)) return null;
     const parts = [{ id: group.id, first: 0, count: group.count }];
@@ -66,7 +81,7 @@ export const Construction = memo(function Construction({ catalog, model, destina
         <div className="full-width"><p>{t.construction.machinesAndClock(<CopyNumber value={group.count} label={t.construction.machineCountLabel(groupName)} />, <CopyNumber value={group.clock} label={t.construction.clockLabel(groupName)} suffix="%" clockLimit={clockLimit} />)}</p>
           <p>{t.construction.existingLine(group.existing ?? 0, group.count - (group.existing ?? 0), group.somersloops ?? 0)}</p><p>{t.construction.dutyLine(<CopyNumber value={group.activeDuty * 100} label={t.construction.dutyLabel(groupName)} suffix="%" />)}</p>
           {group.kind === 'sink' && <p className="hint">{t.construction.sinkHint}</p>}
-          <label><input type="checkbox" aria-label={t.construction.builtLabel(groupName)} aria-describedby={progressId} checked={done === group.count} ref={el => { if (el) el.indeterminate = done > 0 && done < group.count; }} onChange={e => mark(parts, e.target.checked ? group.count : 0)} /> {t.construction.builtLabel(groupName)} · <span id={progressId}>{t.construction.builtProgress(done, group.count)}</span></label>
+          <label><input type="checkbox" aria-label={t.construction.builtLabel(groupName)} aria-describedby={progressId} checked={done === group.count} ref={el => { if (el) el.indeterminate = done > 0 && done < group.count; }} onChange={e => markKeepingFocus(e.currentTarget, parts, e.target.checked ? group.count : 0)} /> {t.construction.builtLabel(groupName)} · <span id={progressId}>{t.construction.builtProgress(done, group.count)}</span></label>
         </div>
         {([['inputs', group.activeInputs, group.averageInputs], ['outputs', group.activeOutputs, group.averageOutputs]] as const).map(([direction, active, average]) => { const title = direction === 'inputs' ? t.construction.input : t.construction.output; return <div key={direction}><h4>{title}</h4>{!active.length && <p className="hint">{group.kind === 'sink' && direction === 'outputs' ? t.construction.sinkNoOutputs : t.construction.noFlows}</p>}{active.map((flow, index) => <div key={flow.itemId}><strong>{name(flow.itemId)}</strong><p>{t.construction.oneMachine(<CopyNumber value={flow.rate} label={t.construction.oneMachineLabel(groupName, title, name(flow.itemId))} suffix={unit(item(flow.itemId))} />)}</p><p>{t.construction.groupAverage(<CopyNumber value={average[index].rate} label={t.construction.groupAverageLabel(groupName, title, name(flow.itemId))} suffix={unit(item(flow.itemId))} />)}</p></div>)}</div>; })}
         {!model.beltRouting && <BeltGroups catalog={catalog} group={group} transport={model.transport} />}
@@ -74,14 +89,14 @@ export const Construction = memo(function Construction({ catalog, model, destina
       </div>
     </details>;
   };
-  return <div className="construction-panel">
+  return <div className="construction-panel" ref={panel}>
     <BuildFilterSwitch filter={filter} onFilter={setFilter} />
     <div className="construction-views segmented" role="tablist" aria-label={t.construction.viewLabel} onKeyDown={moveTab}>{views.map(([value, label]) => <button type="button" role="tab" key={value} id={tabId(value)} ref={el => { tabs.current[value] = el; }} aria-selected={view === value} aria-controls={panelId} tabIndex={view === value ? 0 : -1} onClick={() => onView(value)}>{label}</button>)}</div>
     <div role="tabpanel" id={panelId} aria-labelledby={tabId(view)}>
     {view !== 'instruction' && saved.error && <p role="alert">{saved.error}</p>}
-    {view !== 'instruction' ? <Schematic key={view} catalog={catalog} model={model} destinations={destinations} mode={view} scope={scope} built={saved.ranges} mark={mark} filter={filter} onFilter={setFilter} residueItemIds={residueItemIds} nextId={nextId} focus={focus} onFocused={onFocused} /> : <>
+    {view !== 'instruction' ? <Schematic key={view} catalog={catalog} model={model} destinations={destinations} mode={view} scope={scope} built={saved.ranges} mark={mark} filter={filter} onFilter={setFilter} residueItemIds={residueItemIds} nextId={nextId} focus={focus} onFocused={onFocused} clockLimit={clockLimit} /> : <>
     <section className="panel"><h3>{t.construction.instructionTitle}</h3><p>{t.construction.instructionIntro}</p><FieldHelp label={t.construction.instructionTitle}><p>{t.construction.activeRatesHint}</p><p>{t.construction.marksHint}</p></FieldHelp>{saved.error && <p role="alert">{saved.error}</p>}</section>
-    {filter !== 'all' && !shownCount && <section className="panel"><BuildFilterEmpty filter={filter} onFilter={setFilter} /></section>}
+    {filter !== 'all' && !shownCount && <section className="panel"><BuildFilterEmpty filter={filter} onFilter={setFilter} allBuilt={allBuilt} unavailable={!progress} /></section>}
     <section className="panel production-panel"><div className="section-heading"><h3>{t.construction.stagesTitle}</h3><span className="count-badge">{model.production.length}</span></div>
       <FieldHelp label={t.construction.stagesTitle}><p>{t.construction.suppliersHint}</p></FieldHelp>
       <div className="production-table"><div className="production-header"><span>{t.construction.recipeBuilding}</span><span>{t.construction.machines}</span><span>{t.construction.averageMegawatts}</span></div>{groups.map((group, index) => !group.recipeIds.some(id => shows(model.production.find(g => g.id === id)!)) ? null : <div key={group.recipeIds.join('|')}>

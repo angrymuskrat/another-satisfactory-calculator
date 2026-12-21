@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beltGroups } from '../packages/domain/beltGroups';
-import { buildConstruction, type ConstructionModel } from '../packages/domain/construction';
+import { buildConstruction, type ConstructionGroup, type ConstructionModel } from '../packages/domain/construction';
+import { BeltGroups } from '../apps/web/src/BeltGroups';
 import { createDefaultPlan } from '../packages/domain/defaults';
 import { plainText } from '../packages/domain/messages';
 import type { Catalog, Plan, Result } from '../packages/domain/types';
@@ -14,14 +15,14 @@ import { setActiveLocale } from '../apps/web/src/i18n/active';
 const catalog = gameCatalog as unknown as Catalog;
 afterEach(() => setActiveLocale({ id: 'ru', tag: 'ru-RU' }));
 
-const transport = { belt: { id: 'belt5', name: '', rate: 780 }, pipe: { id: 'pipe2', name: '', rate: 600 } };
+const transport = { belt: { id: 'belt5', name: 'Конвейерная лента ур. 5', rate: 780 }, pipe: { id: 'pipe2', name: 'Трубопровод ур. 2', rate: 600 } };
 const plates = { count: 77, activeInputs: [{ itemId: 'iron-ingot', rate: 30 }], activeOutputs: [{ itemId: 'iron-plate', rate: 20 }] };
 const solid = () => false;
 
 describe('группы блока по ленте', () => {
   it('делит 77 машин на три почти равные группы по входу в 30/мин', () => {
     expect(beltGroups(plates, solid, transport)).toEqual({ sizes: [26, 26, 25],
-      limiting: { itemId: 'iron-ingot', direction: 'input', perMachine: 30, capacity: 780 } });
+      limiting: { itemId: 'iron-ingot', direction: 'input', carrier: 'belt', perMachine: 30, capacity: 780 } });
   });
 
   it('не делит блок, который входит в одну ленту, и делит с первой лишней машины', () => {
@@ -35,12 +36,13 @@ describe('группы блока по ленте', () => {
     expect(result?.sizes).toEqual([3, 3, 3, 3]);
     expect(result?.limiting.itemId).toBe('water');
     expect(result?.limiting.capacity).toBe(600);
+    expect(result?.limiting.carrier).toBe('pipe');
   });
 
   it('выход тоже ограничивает группу', () => {
     const result = beltGroups({ count: 10, activeInputs: [{ itemId: 'a', rate: 10 }], activeOutputs: [{ itemId: 'b', rate: 200 }] }, solid, transport);
     expect(result?.sizes).toEqual([3, 3, 2, 2]);
-    expect(result?.limiting).toEqual({ itemId: 'b', direction: 'output', perMachine: 200, capacity: 780 });
+    expect(result?.limiting).toEqual({ itemId: 'b', direction: 'output', carrier: 'belt', perMachine: 200, capacity: 780 });
   });
 
   it('одна машина с потоком больше ленты, пустая группа и нулевой расход не дают разбиения', () => {
@@ -75,6 +77,21 @@ describe('группы блока в инструкции', () => {
     expect(shown).toMatch(/26 машин Вход: Железный слиток 780 /);
     expect(shown).toMatch(/25 машин Вход: Железный слиток 750 /);
     expect(shown).toContain('Теснее всего: Железный слиток, 30 на машину при 780 (Конвейерная лента ур. 5)');
+  });
+
+  it('по-английски лента названа по-английски', () => {
+    setActiveLocale({ id: 'en', tag: 'en-US' });
+    const shown = text(html(factory(77, false)));
+    expect(shown).toContain('(Conveyor Belt Mk.5)');
+    expect(shown).not.toContain('Конвейерная');
+  });
+
+  it('теснее всего по жидкости — называется труба', () => {
+    const refinery = { count: 12, activeInputs: [{ itemId: 'water', rate: 180 }], activeOutputs: [] } as unknown as ConstructionGroup;
+    const shown = text(renderToStaticMarkup(createElement(BeltGroups, { catalog, group: refinery, transport })));
+    expect(shown).toContain('(Трубопровод ур. 2)');
+    setActiveLocale({ id: 'en', tag: 'en-US' });
+    expect(text(renderToStaticMarkup(createElement(BeltGroups, { catalog, group: refinery, transport })))).toContain('(Pipeline Mk.2)');
   });
 
   it('блок, помещающийся в одну ленту, строки не получает', () => {

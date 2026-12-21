@@ -15,7 +15,7 @@ export function BeltGroups({ catalog, group, transport }: { catalog: Catalog; gr
   const flows = (size: number, flows: ConstructionGroup['activeInputs']) => flows.filter(f => f.rate > 0)
     .map(f => `${name(f.itemId)} ${displayNumber(size * f.rate)} ${unit(item(f.itemId))}`).join(', ');
   const { limiting } = split;
-  const carrier = (item(limiting.itemId)?.fluid ? transport.pipe : transport.belt).name;
+  const line = transport[limiting.carrier], carrier = gameName(limiting.carrier, line.id, line.name);
   return <details className="belt-groups">
     <summary>{t.beltGroups.summary(split.sizes.length)}</summary>
     <ol>{split.sizes.map((size, i) => <li key={i}>
