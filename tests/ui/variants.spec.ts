@@ -5,7 +5,6 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { createDefaultPlan } from '../../packages/domain/defaults';
 import { largeOrder } from '../largeOrderFixture';
 
-/** Карточки вариантов видны до 850 px включительно; шире их заменяет таблица. */
 const cardsViewport = { width: 850, height: 900 };
 const plan = createDefaultPlan(catalog);
 plan.targets = [{ itemId: 'modular-frame', rate: 1, weight: 1, scale: 1 }];
