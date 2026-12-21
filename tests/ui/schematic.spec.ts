@@ -116,10 +116,11 @@ test('стройка связывает поставку, группу здан�
   const source = graph.locator('[data-kind="source"]');
   await expect(source.locator('.schematic-node-button')).toBeFocused();
   await source.getByRole('checkbox').check();
-  await graph.getByLabel('Подсветить: можно строить', { exact: true }).check();
+  await page.getByRole('group', { name: 'Показать', exact: true }).getByRole('button', { name: 'Следующие', exact: true }).click();
   await expect(graph.locator('[data-building-id="smelter"][data-progress="ready"]')).toHaveCount(1);
   await smelter.getByRole('checkbox').check();
   await expect(smelter).toContainText('Построено 4 из 4');
+  await page.getByRole('group', { name: 'Показать', exact: true }).getByRole('button', { name: 'Все', exact: true }).click();
   await page.getByRole('tab', { name: 'Инструкция', exact: true }).click();
   const group = page.getByRole('checkbox', { name: /^Построено: Плавильная линия/ });
   await expect(group).toBeChecked();
@@ -127,6 +128,34 @@ test('стройка связывает поставку, группу здан�
   await page.getByRole('tab', { name: 'Схема', exact: true }).click();
   await chooseDetail(graph, 'Подробно');
   await expect(graph.locator('[data-building-id="smelter"] .schematic-progress')).toHaveText(/^\s*0 из 4/);
+});
+
+test('фильтр «Построенные» оставляет в инструкции отмеченную группу, а кнопка «−» на схеме снимает по одной машине', async ({ page }) => {
+  await calculate(page, 'target', smelters([2, 2], [60, 60]));
+  const filter = page.getByRole('group', { name: 'Показать', exact: true });
+  const groups = page.locator('.production-step');
+  await expect(groups).toHaveCount(2);
+  await filter.getByRole('button', { name: 'Построенные', exact: true }).click();
+  await expect(page.getByText('Построенных зданий пока нет')).toBeVisible();
+  await expect(groups).toHaveCount(0);
+  await page.getByRole('button', { name: 'Показать все', exact: true }).click();
+  await expect(groups).toHaveCount(2);
+  await page.getByRole('checkbox', { name: 'Построено: Плавильная линия 1', exact: true }).check();
+  await filter.getByRole('button', { name: 'Построенные', exact: true }).click();
+  await expect(filter.getByRole('button', { name: 'Построенные', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(groups).toHaveCount(1);
+  await expect(groups).toContainText('Плавильная линия 1');
+  await page.getByRole('tab', { name: 'Схема', exact: true }).click();
+  const graph = page.getByRole('region', { name: 'Схема строительства' });
+  const smelter = graph.locator('[data-building-id="smelter"]');
+  await expect(smelter).not.toHaveClass(/muted-node/);
+  await smelter.locator('.schematic-node-button').click();
+  const details = graph.locator('.schematic-details');
+  await expect(details.getByRole('spinbutton')).toHaveValue('2');
+  await details.getByRole('button', { name: /^Убрать одно здание/ }).click();
+  await expect(details.getByRole('spinbutton')).toHaveValue('1');
+  await page.getByRole('tab', { name: 'Инструкция', exact: true }).click();
+  await expect(groups.getByText('1 из 2', { exact: true })).toBeVisible();
 });
 
 test('состав карточки выбирает переключатель, а не масштаб; флажок подробной карточки меняет счётчик инструкции', async ({ page }) => {

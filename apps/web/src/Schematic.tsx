@@ -3,7 +3,7 @@ import { Maximize2, Minus, Plus, Search, X } from 'lucide-react';
 import type { Catalog } from '../../../packages/domain/types';
 import type { ConstructionModel } from '../../../packages/domain/construction';
 import { buildSchematic, filterSchematicFlows, SCHEMATIC_MIN_FLOW_SHARE, type MachineSpan, type SchematicDestinations, type SchematicEdge, type SchematicMode, type SchematicModel, type SchematicNode } from '../../../packages/domain/schematic';
-import { constructionDependencies, type BuiltRanges } from '../../../packages/domain/constructionProgress';
+import { builtCount, constructionDependencies, type BuiltRanges } from '../../../packages/domain/constructionProgress';
 import { unit } from './controls';
 import { useT } from './i18n';
 import { errorText } from './i18n/errorText';
@@ -20,6 +20,8 @@ import { MoveNode, useSchematicPositions } from './SchematicPosition';
 import { BeltGroups } from './BeltGroups';
 import { SchematicMinimap } from './SchematicMinimap';
 import { findNodes } from './schematicSearch';
+import { BuildFilterEmpty, BuildFilterSwitch } from './BuildFilter';
+import { matchesBuildFilter, type BuildFilter } from '../../../packages/domain/buildFilter';
 import './schematic.css';
 
 type Tracking = { built: BuiltRanges; mark: (parts: MachineSpan[], count: number) => void };
@@ -28,6 +30,7 @@ type CanvasProps = Tracking & {
   catalog: Catalog; graph: SchematicModel; dependencies: ReturnType<typeof constructionDependencies>;
   manual: ReturnType<typeof useSchematicPositions>; transport: ConstructionModel['transport']; beltGroups: boolean;
   residueItemIds?: readonly string[]; closeForResidue: (id: string) => void;
+  filter: BuildFilter; onFilter: (filter: BuildFilter) => void;
   nextId?: string; focus?: string | null; onFocused?: () => void;
 };
 const LEVELS: Record<SchematicDetail, Level> = { full: 'close', brief: 'medium' };
@@ -45,12 +48,12 @@ function SchematicCanvas(props: CanvasProps) {
   return <SchematicView {...props} layouts={state.layout} />;
 }
 
-function SchematicView({ catalog, graph, built, mark, dependencies, manual, transport, beltGroups, residueItemIds, closeForResidue, layouts, nextId, focus, onFocused }: CanvasProps & {
+function SchematicView({ catalog, graph, built, mark, dependencies, manual, transport, beltGroups, residueItemIds, closeForResidue, layouts, filter, onFilter, nextId, focus, onFocused }: CanvasProps & {
   layouts: { medium: MediumLayout; close: MediumLayout };
 }) {
   const t = useT();
   const [selected, setSelected] = useState<string | null>(null);
-  const [selectedEdge, setSelectedEdge] = useState<string | null>(null), [readyOnly, setReadyOnly] = useState(false);
+  const [selectedEdge, setSelectedEdge] = useState<string | null>(null);
   // Manual positions, including the drag preview, are kept in medium coordinates.
   const [preview, setPreview] = useState<{ id: string; point: Point } | null>(null);
   const viewport = useRef<HTMLDivElement>(null);
@@ -114,6 +117,10 @@ function SchematicView({ catalog, graph, built, mark, dependencies, manual, tran
   const byId = useMemo(() => new Map(graph.nodes.map(n => [n.id, n])), [graph]);
   const nodeLabel = (id: string) => renderMessage(byId.get(id)!.label, t);
   const progress = useMemo(() => new Map(graph.nodes.filter(n => n.parts?.length).map(n => [n.id, dependencies(n.parts!, built)])), [graph, built, dependencies]);
+  const matchesFilter = (node: SchematicNode) => {
+    const status = progress.get(node.id);
+    return !status || matchesBuildFilter(filter, { built: builtCount(built, node.parts!), ready: status.ready });
+  };
   const incident = graph.edges.filter(e => e.from === selected || e.to === selected);
   const neighbors = new Set(incident.flatMap(e => [e.from, e.to]));
   const select = (id: string, focus = false) => {
@@ -197,10 +204,10 @@ function SchematicView({ catalog, graph, built, mark, dependencies, manual, tran
         } else if (e.key === 'Escape' && query) { e.preventDefault(); e.stopPropagation(); clearSearch(); }
       }} />
       {query.trim() && <span className="schematic-search-count" role="status">{t.schematic.searchCount(hit + 1, matches.length)}</span>}</div>
-    <label><input type="checkbox" checked={readyOnly} onChange={e => setReadyOnly(e.target.checked)} /> {t.schematic.readyOnly}</label>
     <button type="button" className="secondary-button" disabled={!Object.keys(manual.positions).length} onClick={() => manual.save()}>{t.schematic.resetLayout}</button></div>
     {manual.error && <p className="hint" role="alert">{manual.error}</p>}
-    {readyOnly && <div className="schematic-ready-list" aria-label={t.schematic.readyBlocks}>{[...progress].filter(([, p]) => p.ready).map(([id, p]) => <button type="button" className="text-button" key={id} onClick={() => goTo(p.firstReady!)}>{nodeLabel(id)} · {p.ready}</button>)}{![...progress.values()].some(p => p.ready) && t.schematic.allBuilt}</div>}
+    {filter !== 'all' && !graph.nodes.some(n => progress.has(n.id) && matchesFilter(n)) && <BuildFilterEmpty filter={filter} onFilter={onFilter} />}
+    {filter === 'next' && <div className="schematic-ready-list" aria-label={t.schematic.readyBlocks}>{[...progress].filter(([, p]) => p.ready).map(([id, p]) => <button type="button" className="text-button" key={id} onClick={() => goTo(p.firstReady!)}>{nodeLabel(id)} · {p.ready}</button>)}</div>}
     <div className="schematic-stage"><div className="schematic-frame"><div className={`schematic-viewport${dragging ? ' is-dragging' : ''}`} ref={viewport} {...bindings} tabIndex={0} role="group" aria-label={t.schematic.canvasLabel} aria-description={t.schematic.canvasDescription}>
       <div className="schematic-scaled" style={{ width: layout.width * zoom, height: layout.height * zoom }}>
         <div className="schematic-canvas" data-layout="elk" data-level={level} style={{ transform: `scale(${zoom})`, width: layout.width, height: layout.height, '--zoom': zoom } as CSSProperties}>
@@ -210,7 +217,7 @@ function SchematicView({ catalog, graph, built, mark, dependencies, manual, tran
             if (!rect) return null;
             const status = progress.get(node.id);
             return <SchematicNodeCard key={node.id} node={node} level={level} rect={rect} items={items} progress={status} built={built} mark={mark}
-              selected={selected === node.id} next={holds(node, nextId)} muted={!!selected && !neighbors.has(node.id) || readyOnly && !status?.ready} detailId={detailId}
+              selected={selected === node.id} next={holds(node, nextId)} muted={!!selected && !neighbors.has(node.id) || !matchesFilter(node)} detailId={detailId}
               buttonRef={el => { if (el) buttons.current.set(node.id, el); else buttons.current.delete(node.id); }}
               onSelect={() => select(node.id)} onGoTo={goTo}>
               <MoveNode name={renderMessage(node.label, t)} position={rect} zoom={zoom}
@@ -246,7 +253,7 @@ function SchematicView({ catalog, graph, built, mark, dependencies, manual, tran
   </>;
 }
 
-export function Schematic({ catalog, model, destinations, mode, scope, built, mark, residueItemIds, nextId, focus, onFocused }: Tracking & { catalog: Catalog; model: ConstructionModel; destinations: SchematicDestinations; mode: SchematicMode; scope: string; residueItemIds?: readonly string[]; nextId?: string; focus?: string | null; onFocused?: () => void }) {
+export function Schematic({ catalog, model, destinations, mode, scope, built, mark, filter, onFilter, residueItemIds, nextId, focus, onFocused }: Tracking & { filter: BuildFilter; onFilter: (filter: BuildFilter) => void; catalog: Catalog; model: ConstructionModel; destinations: SchematicDestinations; mode: SchematicMode; scope: string; residueItemIds?: readonly string[]; nextId?: string; focus?: string | null; onFocused?: () => void }) {
   const t = useT();
   const [expanded, setExpanded] = useState(false);
   const manual = useSchematicPositions(scope, mode, model.fingerprint);
@@ -272,12 +279,13 @@ export function Schematic({ catalog, model, destinations, mode, scope, built, ma
   const content = (full: boolean) => <>
     <div className="schematic-heading"><div><h3>{t.schematic.title}</h3><p>{t.schematic.heading(graph.machineCount, graph.physicalRouting ? graph.nodes.filter(node => node.routingDepth !== undefined).length : undefined)}</p></div>
       <div className="schematic-actions">
+        {full && <BuildFilterSwitch filter={filter} onFilter={onFilter} />}
         {full ? <button type="button" className="secondary-button schematic-screen" onClick={() => dialog.current?.close()}><X size={17} />{t.schematic.closeSchematic}</button>
           : <button type="button" className="secondary-button schematic-screen" ref={expandButton} onClick={() => setExpanded(true)}><Maximize2 size={17} />{t.schematic.fullscreen}</button>}
         <details className="schematic-help"><summary aria-label={t.schematic.helpLabel} title={t.schematic.helpLabel}>?</summary><p className="hint">{t.schematic.help(!!graph.physicalRouting, number(SCHEMATIC_MIN_FLOW_SHARE * 100))}</p></details>
       </div></div>
     <SchematicCanvas key={mode} catalog={catalog} graph={graph}
-      manual={manual} built={built} mark={mark} dependencies={dependencies} transport={model.transport} beltGroups={!model.beltRouting} residueItemIds={residueItemIds} nextId={nextId} focus={full ? null : focus} onFocused={onFocused}
+      manual={manual} built={built} mark={mark} filter={filter} onFilter={onFilter} dependencies={dependencies} transport={model.transport} beltGroups={!model.beltRouting} residueItemIds={residueItemIds} nextId={nextId} focus={full ? null : focus} onFocused={onFocused}
       closeForResidue={id => { if (full) { residueTarget.current = id; dialog.current?.close(); } }} />
     <div className="schematic-notes-row">
       <details className="schematic-notes"><summary>{t.schematic.howToRead(graph.cycles.length)}</summary><p>{t.schematic.readClock}</p><p>{t.schematic.readRouting(!!graph.physicalRouting)}</p><p>{t.schematic.readPower}</p>{graph.cycles.map(c => <div className="alert warning" key={c.recipeIds.join('|')}><div><strong>{t.schematic.cycleTitle(c.names.map(name => renderMessage(name, t)).join(' → '))}</strong><p>{t.schematic.cycleBody}</p>{c.internalFlows.map(f => <p key={f.itemId}>{t.schematic.cycleFlow(gameName('item', f.itemId, catalog.items.find(i => i.id === f.itemId)?.name ?? f.itemId), number(f.produced), number(f.consumed), unit(catalog.items.find(i => i.id === f.itemId)))}</p>)}</div></div>)}<p>{t.schematic.separateNodes}</p></details>

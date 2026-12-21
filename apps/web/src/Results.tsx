@@ -60,7 +60,7 @@ function ResultBody({ catalog, plan, result, model, scope, residueItemIds, child
     <ResultBoard catalog={catalog} plan={plan} result={result} model={model} order={order} built={marks.built} progress={progress} step={step} onMark={marks.markParts} onShow={show} />
     <div className="result-sections">
       <Section title={text.build} open sectionRef={build}>
-        <Construction clockLimit={plan.settings.clock} residueItemIds={residueItemIds} scope={scope} catalog={catalog} model={model} destinations={destinations} marks={marks} view={view} onView={setView}
+        <Construction clockLimit={plan.settings.clock} residueItemIds={residueItemIds} scope={scope} catalog={catalog} model={model} destinations={destinations} marks={marks} progress={progress} view={view} onView={setView}
           nextId={step?.kind === 'ready' ? step.id : undefined} focus={focus} onFocused={clearFocus} />
       </Section>
       {children}

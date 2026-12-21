@@ -63,7 +63,7 @@ function factory(machines: number, beltRouting: boolean): ConstructionModel {
   return beltRouting ? { ...model, beltRouting: {} as NonNullable<ConstructionModel['beltRouting']> } : model;
 }
 const marks = { built: {}, ranges: {}, error: null, mark: () => {} } as unknown as ConstructionMarks;
-const html = (model: ConstructionModel) => renderToStaticMarkup(createElement(Construction, { catalog, model, destinations: { products: [] }, marks, view: 'instruction', onView: () => {}, clockLimit: 100 }));
+const html = (model: ConstructionModel) => renderToStaticMarkup(createElement(Construction, { catalog, model, destinations: { products: [] }, marks, progress: null, view: 'instruction', onView: () => {}, clockLimit: 100 }));
 const text = (markup: string) => markup.replace(/<[^>]+>/g, ' ').replace(/[\s ]+/g, ' ');
 
 describe('группы блока в инструкции', () => {
