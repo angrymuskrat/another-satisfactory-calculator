@@ -14,7 +14,7 @@ export function roundDisplay(value: number): number {
 }
 
 export function roundClockUp(clock: number, limit: number): number {
-  const up = Math.ceil((clock - NOISE) * SCALE) / SCALE;
+  const up = Math.ceil((clock - NOISE) * SCALE) / SCALE || 0;
   return up > limit && clock <= limit ? limit : up;
 }
 

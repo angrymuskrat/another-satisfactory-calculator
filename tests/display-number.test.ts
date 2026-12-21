@@ -23,6 +23,7 @@ describe('roundClockUp', () => {
     expect(roundClockUp(133.33325, 133.3333)).toBe(133.3333);
     expect(roundClockUp(133.33331, 133.3333)).toBe(133.334);
     expect(roundClockUp(180, 100)).toBe(180);
+    expect(Object.is(roundClockUp(0, 100), 0)).toBe(true);
   });
 });
 
@@ -56,6 +57,7 @@ describe('что показано и что скопировано', () => {
   it('частота на экране не меньше точной', () => {
     for (const clock of [33.33331, 12.0004, 99.9996, 133.33325, 75.2]) expect(Number(copyText(clock, 133.3333))).toBeGreaterThanOrEqual(clock - 1e-9);
     expect(displayClock(0.0001, 100)).toBe('0,001');
+    expect(displayClock(0, 100)).toBe('0');
   });
 
   it('CopyNumber и ManualCopyField выводят эти значения', () => {
