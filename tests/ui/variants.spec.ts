@@ -27,7 +27,7 @@ test('выбор экономичного варианта сохраняет е
   const maximum = page.getByRole('article', { name: 'Максимальный выпуск', exact: true });
   const economy = page.getByRole('article', { name: 'Экономия энергии', exact: true });
   await showVariantCards(page);
-  await expect(maximum).toContainText('8,888');
+  await expect(maximum).toContainText('8,889');
   await expect(economy.getByRole('button', { name: 'Использовать вариант', exact: true })).toBeEnabled();
   const power = await economy.locator('[data-metric="power"]').innerText();
   await page.screenshot({ path: 'output/playwright/production-variants-desktop.png', fullPage: true });
@@ -46,7 +46,7 @@ test('выбор экономичного варианта сохраняет е
   expect(saved.settings.smoothPowerExtraMachines).toBe(0);
   await page.getByRole('button', { name: 'Вернуться к вариантам', exact: true }).click();
   await maximum.getByRole('button', { name: 'Использовать вариант', exact: true }).click();
-  await expect(page.locator('.board-goal')).toContainText('8,888');
+  await expect(page.locator('.board-goal')).toContainText('8,889');
   await page.reload();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('ficsit-plan-v1')!).settings.outputSlack)).toBe(0);
 });
@@ -176,7 +176,7 @@ test('основной вариант выбирается до конца ра�
   await expect(page.getByRole('heading', { name: 'Максимальный выпуск', exact: true })).toBeVisible();
   await expect(page.locator('.results-column .solve-progress')).toHaveCount(0);
   await expect(page.locator('.solve-progress')).toBeVisible();
-  await expect(page.locator('.board-goal')).toContainText('8,888');
+  await expect(page.locator('.board-goal')).toContainText('8,889');
   await expect(page.getByRole('button', { name: 'Отменить расчёт', exact: true })).toHaveCount(0, { timeout: 30000 });
   await page.getByRole('button', { name: 'Вернуться к вариантам', exact: true }).click();
   await expect(page.getByText('Считается…')).toHaveCount(0);
@@ -195,7 +195,7 @@ test('нерешённые варианты после отмены помече
   await page.getByRole('button', { name: 'Отменить расчёт', exact: true }).click();
   await expect(page.getByText('Не рассчитан', { exact: true }).first()).toBeVisible();
   await maximum.getByRole('button', { name: 'Использовать вариант', exact: true }).click();
-  await expect(page.locator('.board-goal')).toContainText('8,888');
+  await expect(page.locator('.board-goal')).toContainText('8,889');
   await expect(page.locator('.results-column [role="alert"]')).toHaveCount(0);
 });
 

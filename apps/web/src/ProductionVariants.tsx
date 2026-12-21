@@ -6,6 +6,7 @@ import { canRefine, hasSolution } from '../../../packages/domain/types';
 import { ModelNotes, Results, StaleNotice, usedResources } from './Results';
 import { ParetoResults } from './ParetoResults';
 import { format, unit } from './controls';
+import { displayNumber } from './displayNumber';
 import type { useSolver } from './useSolver';
 import { sourceLabel } from '../../../packages/domain/sourceLabel';
 import { useT, type Messages } from './i18n';
@@ -75,7 +76,7 @@ export function ProductionVariants({ catalog, plan: currentPlan, setPlan, solver
   const rows: MetricRow[] = [
     ...productIds.map(id => ({ key: `product:${id}`, label: gameName('item', id, item(id)?.name ?? id), value: (v: Variant) => {
       const product = v.result.products.find(p => p.itemId === id);
-      return product ? <>{metric(product.rate, 6)} {unit(item(id))}{versus(v, product.rate, baseline?.result.products.find(p => p.itemId === id)?.rate ?? 0)}</> : '—';
+      return product ? <>{displayNumber(product.rate)} {unit(item(id))}{versus(v, product.rate, baseline?.result.products.find(p => p.itemId === id)?.rate ?? 0)}</> : '—';
     } })),
     { key: 'power', label: text.rows.power, value: v => <><span data-metric="power">{metric(v.result.power)}</span>{text.mwSuffix}{versus(v, v.result.power, baseline?.result.power ?? 0)}</> },
     { key: 'peak', label: text.rows.peak, value: v => text.mwValue(metric(v.result.installedPower)) },

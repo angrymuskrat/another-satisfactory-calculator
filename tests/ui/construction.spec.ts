@@ -28,7 +28,7 @@ test('7,5 пластин: две машины на 75%, работа 100%, не�
   // Два сборщика по 15 МВт на 75%: 30 × 0.75^log2(2.5).
   for (const label of ['средняя мощность', 'пиковая мощность']) {
     const power = Number((await copy(page, label).innerText()).replace(' МВт', '').replace(',', '.'));
-    expect(power).toBeCloseTo(30 * .75 ** Math.log2(2.5), 5);
+    expect(power).toBeCloseTo(30 * .75 ** Math.log2(2.5), 2);
   }
   const product = catalog.items.find(i => i.id === 'reinforced-iron-plate')!.name;
   await expect(copy(page, `Выход, ${product}, одна активная машина`)).toHaveText('3,75 шт/мин');

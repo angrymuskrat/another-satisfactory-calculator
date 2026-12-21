@@ -4,6 +4,7 @@ import { buildConstruction, type ConstructionGroup } from '../../../packages/dom
 import { sourceLabel } from '../../../packages/domain/sourceLabel';
 import { hasSolution, type Catalog, type Plan, type ProductResult, type Result } from '../../../packages/domain/types';
 import { ItemIcon, ItemSelect, format, unit } from './controls';
+import { displayNumber } from './displayNumber';
 import { productionBlocks, quickOrderPlan } from './quickOrderPlan';
 import { ShareOrder } from './ShareOrder';
 import { useSolver } from './useSolver';
@@ -105,9 +106,6 @@ function SnapshotCalculation({ catalog, plan }: { catalog: Catalog; plan: Plan }
   </section>;
 }
 
-function flowRate(value: number) {
-  return value > 0 && value < 1e-6 ? value.toExponential(2) : format(value, 6);
-}
 
 function OrderSummary({ catalog, plan, result }: { catalog: Catalog; plan: Plan; result: Result }) {
   const t = useT();
@@ -123,7 +121,7 @@ function OrderSummary({ catalog, plan, result }: { catalog: Catalog; plan: Plan;
   const itemName = (id: string) => { const entry = item(id); return entry ? gameName('item', entry.id, entry.name) : undefined; };
   const flows = (rows: ProductResult[]) => rows.map(row => {
     const product = item(row.itemId);
-    return `${itemName(row.itemId) ?? row.itemId} · ${flowRate(row.rate)} ${unit(product)}`;
+    return `${itemName(row.itemId) ?? row.itemId} · ${displayNumber(row.rate)} ${unit(product)}`;
   }).join(', ');
   const first = 'error' in construction ? null : construction.blocks[0];
   const machine = { catalog, flows };
@@ -132,11 +130,11 @@ function OrderSummary({ catalog, plan, result }: { catalog: Catalog; plan: Plan;
     <div className="quick-order-totals">
       <section><h3>{t.quickOrder.output}</h3><ul>{result.products.map(row => <li key={row.itemId}>
         <ItemIcon item={item(row.itemId)} size={25} /><span>{itemName(row.itemId)}</span>
-        <strong>{flowRate(row.rate)} {unit(item(row.itemId))}</strong>
+        <strong>{displayNumber(row.rate)} {unit(item(row.itemId))}</strong>
       </li>)}</ul></section>
       <section><h3>{t.quickOrder.rawUse}</h3>{used.length ? <ul>{used.map(source => <li key={source.sourceId}>
         <ItemIcon item={item(source.itemId)} size={25} /><span>{renderMessage(sourceLabel(catalog, plan, source.sourceId, source.itemId), t)}</span>
-        <strong>{flowRate(source.rate)} {unit(item(source.itemId))}</strong>
+        <strong>{displayNumber(source.rate)} {unit(item(source.itemId))}</strong>
       </li>)}</ul> : <p>{t.quickOrder.noRawNeeded}</p>}</section>
     </div>
     <section className="quick-order-block"><h3>{t.quickOrder.firstBlock}</h3>
@@ -166,7 +164,7 @@ function QuickOrderMachine({ group, catalog, flows }: { group: ConstructionGroup
   return <div className="quick-order-machine">
     <strong>{building ? gameName('building', building.id, building.name) : undefined} × {format(group.count)}</strong>
     <span>{t.quickOrder.recipeClock(recipe ? gameName('recipe', recipe.id, recipe.name) : renderMessage(group.name, t), format(group.clock))}
-      {group.activeDuty < 1 - 1e-8 && t.quickOrder.dutyShare(format(group.activeDuty * 100, 4))}
+      {group.activeDuty < 1 - 1e-8 && t.quickOrder.dutyShare(displayNumber(group.activeDuty * 100))}
       {!!group.somersloops && t.quickOrder.amplifiersPerMachine(group.somersloops)}
     </span>
     {group.averageInputs.length > 0 && <p>{t.quickOrder.inputs(flows(group.averageInputs))}</p>}

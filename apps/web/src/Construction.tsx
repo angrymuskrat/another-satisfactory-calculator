@@ -3,6 +3,7 @@ import type { Catalog } from '../../../packages/domain/types';
 import type { ConstructionGroup, ConstructionModel } from '../../../packages/domain/construction';
 import { orderDependencies } from '../../../packages/domain/dependencies';
 import { format, ItemIcon, unit } from './controls';
+import { displayNumber } from './displayNumber';
 import { useLocale, useT } from './i18n';
 import { NOTES_LANGUAGE } from './i18n/localized';
 import { gameName } from './i18n/gameNames';
@@ -17,8 +18,8 @@ import { defaultScope, type ConstructionMarks } from './useConstructionMarks';
 export type ConstructionView = 'instruction' | SchematicMode;
 
 // Пропсы должны быть стабильны между рендерами: иначе большая инструкция перерисовывается на каждое нажатие клавиши в плане.
-export const Construction = memo(function Construction({ catalog, model, destinations, scope = defaultScope, residueItemIds, marks, view, onView, nextId, focus, onFocused }: {
-  catalog: Catalog; model: ConstructionModel; destinations: SchematicDestinations; scope?: string; residueItemIds?: readonly string[];
+export const Construction = memo(function Construction({ catalog, model, destinations, scope = defaultScope, residueItemIds, marks, view, onView, nextId, focus, onFocused, clockLimit }: {
+  clockLimit: number; catalog: Catalog; model: ConstructionModel; destinations: SchematicDestinations; scope?: string; residueItemIds?: readonly string[];
   marks: ConstructionMarks; view: ConstructionView; onView: (view: ConstructionView) => void;
   nextId?: string; focus?: string | null; onFocused?: () => void;
 }) {
@@ -50,7 +51,7 @@ export const Construction = memo(function Construction({ catalog, model, destina
     return <details className="production-step" key={group.id} open>
       <summary><span className="step-title"><span className="step-number">{index}</span><ItemIcon item={item(group.averageOutputs[0]?.itemId ?? group.averageInputs[0]?.itemId ?? '')} size={32} /><span><strong>{groupName}</strong><small>{machine ? gameName(group.kind === 'extraction' ? 'miner' : 'building', machine.id, machine.name) : undefined}</small></span></span><span>{group.count}</span><span>{format(group.averagePower)}</span></summary>
       <div className="step-details">{group.generatedPower !== undefined && <p>{t.construction.generatedPower(format(group.generatedPower))}</p>}
-        <div className="full-width"><p>{t.construction.machinesAndClock(<CopyNumber value={group.count} label={t.construction.machineCountLabel(groupName)} />, <CopyNumber value={group.clock} label={t.construction.clockLabel(groupName)} suffix="%" />)}</p>
+        <div className="full-width"><p>{t.construction.machinesAndClock(<CopyNumber value={group.count} label={t.construction.machineCountLabel(groupName)} />, <CopyNumber value={group.clock} label={t.construction.clockLabel(groupName)} suffix="%" clockLimit={clockLimit} />)}</p>
           <p>{t.construction.existingLine(group.existing ?? 0, group.count - (group.existing ?? 0), group.somersloops ?? 0)}</p><p>{t.construction.dutyLine(<CopyNumber value={group.activeDuty * 100} label={t.construction.dutyLabel(groupName)} suffix="%" />)}</p>
           {group.kind === 'sink' && <p className="hint">{t.construction.sinkHint}</p>}
           <label><input type="checkbox" aria-label={t.construction.builtLabel(groupName)} aria-describedby={progressId} checked={done === group.count} ref={el => { if (el) el.indeterminate = done > 0 && done < group.count; }} onChange={e => mark(parts, e.target.checked ? group.count : 0)} /> {t.construction.builtLabel(groupName)} · <span id={progressId}>{t.construction.builtProgress(done, group.count)}</span></label>
@@ -69,7 +70,7 @@ export const Construction = memo(function Construction({ catalog, model, destina
     <section className="panel production-panel"><div className="section-heading"><h3>{t.construction.stagesTitle}</h3><span className="count-badge">{model.production.length}</span></div>
       <p className="hint">{t.construction.suppliersHint}</p>
       <div className="production-table"><div className="production-header"><span>{t.construction.recipeBuilding}</span><span>{t.construction.machines}</span><span>{t.construction.averageMegawatts}</span></div>{groups.map((group, index) => <div key={group.recipeIds.join('|')}>
-        {group.cyclic && <div className="alert warning"><div><h4>{t.construction.cycleTitle(index + 1)}</h4><p>{t.construction.cycleBody}</p>{group.internalFlows.map(flow => <p key={flow.itemId}>{t.construction.internalFlow(name(flow.itemId), format(flow.produced, 6), format(flow.consumed, 6), unit(item(flow.itemId)))}</p>)}<p>{t.construction.cycleNote}</p></div></div>}
+        {group.cyclic && <div className="alert warning"><div><h4>{t.construction.cycleTitle(index + 1)}</h4><p>{t.construction.cycleBody}</p>{group.internalFlows.map(flow => <p key={flow.itemId}>{t.construction.internalFlow(name(flow.itemId), displayNumber(flow.produced), displayNumber(flow.consumed), unit(item(flow.itemId)))}</p>)}<p>{t.construction.cycleNote}</p></div></div>}
         {group.recipeIds.map((id, member) => renderGroup(model.production.find(g => g.id === id)!, group.cyclic ? `${index + 1}.${member + 1}` : String(index + 1)))}
       </div>)}</div>{!groups.length && <p className="hint">{t.construction.noBuildings}</p>}
     </section>

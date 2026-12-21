@@ -8,6 +8,7 @@ import { sourceLabel } from '../../../packages/domain/sourceLabel';
 import { buildingName, type MachineSpan, type SchematicModel, type SchematicNode } from '../../../packages/domain/schematic';
 import { builtCount, type BuiltRanges, type constructionDependencies, type NextBuildStep } from '../../../packages/domain/constructionProgress';
 import { format, ItemIcon, unit } from './controls';
+import { displayNumber } from './displayNumber';
 import { BuildingSummary } from './BuildingSummary';
 import { CopyNumber, ManualCopyField, type CopyNotice } from './CopyNumber';
 import { usedResources } from './resultResources';
@@ -31,7 +32,6 @@ export const BOARD_CELL_LIMIT = 120;
 const SHOWN_ROWS = 5;
 const EPSILON = 1e-6;
 const NOTICE_MS = 3000;
-const rate = (value: number) => value !== 0 && Math.abs(value) < 1e-6 ? value.toExponential(3) : format(value, 6);
 
 function Meter({ value, limit, label }: { value: number; limit: number; label: string }) {
   const share = limit > 0 ? Math.min(1, value / limit) : 0;
@@ -65,9 +65,9 @@ export function ResultBoard({ catalog, plan, result, model, order, built, progre
     if (row) return <>{text.batchGoal(format(row.required, 6), format(row.stock, 6), amount, row.remaining === 0 ? text.nothingToProduce : Number.isFinite(row.minutes) ? text.minutes(format(row.minutes, 2)) : text.noFlow)}</>;
     const index = plan.targets.findIndex(t => t.itemId === itemId), target = plan.targets[index];
     if (!target) return null;
-    const against = (wanted: number, label: string) => <>{label} {rate(wanted)} · {value < wanted - EPSILON * Math.max(1, wanted)
-      ? <span className="is-short">{text.shortage(rate(wanted - value))}</span>
-      : value > wanted + EPSILON * Math.max(1, wanted) ? <span className="is-met">{text.surplus(rate(value - wanted))}</span> : <span className="is-met">{text.met}</span>}</>;
+    const against = (wanted: number, label: string) => <>{label} {displayNumber(wanted)} · {value < wanted - EPSILON * Math.max(1, wanted)
+      ? <span className="is-short">{text.shortage(displayNumber(wanted - value))}</span>
+      : value > wanted + EPSILON * Math.max(1, wanted) ? <span className="is-met">{text.surplus(displayNumber(value - wanted))}</span> : <span className="is-met">{text.met}</span>}</>;
     if (plan.mode === 'target') return against(target.rate, text.orderLabel);
     if (target.minRate) return against(target.minRate, text.atLeast);
     if (plan.targets.length < 2) return <>{text.maximumFromRaw}</>;
@@ -88,7 +88,7 @@ export function ResultBoard({ catalog, plan, result, model, order, built, progre
       <div className="board-panel board-goal"><h3>{text.goal}</h3>
         {result.products.slice(0, SHOWN_ROWS).map(product => <div className={'board-goal-row' + (result.products.length > 2 ? ' is-compact' : '')} key={product.itemId}>
           <span className="board-goal-name"><ItemIcon item={item(product.itemId)} size={22} />{name(product.itemId)}</span>
-          <strong className="board-number">{rate(product.rate)}<small>{unit(item(product.itemId))}</small></strong>
+          <strong className="board-number">{displayNumber(product.rate)}<small>{unit(item(product.itemId))}</small></strong>
           <span className="board-versus">{goal(product.itemId, product.rate)}</span>
         </div>)}
         {result.products.length > SHOWN_ROWS && <p className="board-more">{text.moreProducts(result.products.length - SHOWN_ROWS)}</p>}
@@ -102,7 +102,7 @@ export function ResultBoard({ catalog, plan, result, model, order, built, progre
     </div>
     <div className={'board-panel board-next' + (step?.kind === 'ready' ? ' is-ready' : '')}><h3>{text.nextTitle}</h3>
       <small className="board-notice" role="status">{notice && !notice.error && <span key={noticeCount.current}>{notice.text.render(t)}</span>}</small>
-      {notice?.error && <small className="board-notice is-error" role="alert">{notice.text.render(t)}<ManualCopyField value={notice.value} label={notice.label} onClose={reason => { setNotice(null); if (reason === 'escape') notice.button.focus(); }} /></small>}
+      {notice?.error && <small className="board-notice is-error" role="alert">{notice.text.render(t)}<ManualCopyField value={notice.value} label={notice.label} clockLimit={notice.clockLimit} onClose={reason => { setNotice(null); if (reason === 'escape') notice.button.focus(); }} /></small>}
       {!step ? <p className="board-next-note">{text.orderUnverified}</p>
         : step.kind === 'done' ? <><p className="board-next-name">{text.factoryBuilt}</p><p className="board-next-note">{text.allMarked}</p></>
           : !entry ? null : <>
@@ -114,7 +114,7 @@ export function ResultBoard({ catalog, plan, result, model, order, built, progre
                 : <>
                   {current ? <><dl className="board-specs">
                     <div><dt>{text.readyToBuild}</dt><dd className="board-number"><CopyNumber value={step.ready} label={text.readyLabel(stepName)} onNotice={showNotice} /><small>{text.ofRemaining(step.remaining)}</small></dd></div>
-                    <div><dt>{text.clock}</dt><dd className="board-number"><CopyNumber value={current.clock} label={text.clockLabel(stepName)} suffix="%" tight onNotice={showNotice} /></dd></div>
+                    <div><dt>{text.clock}</dt><dd className="board-number"><CopyNumber value={current.clock} label={text.clockLabel(stepName)} suffix="%" clockLimit={plan.settings.clock} tight onNotice={showNotice} /></dd></div>
                     <div><dt>{text.mwAverage}</dt><dd className="board-number">{format(current.averagePower)}</dd></div>
                   </dl>
                   <div className="board-flows">{flows(text.input, current.averageInputs)}{flows(text.output, current.averageOutputs)}</div></>
@@ -128,7 +128,7 @@ export function ResultBoard({ catalog, plan, result, model, order, built, progre
             </div>}
           </>}
     </div>
-    <BuildingSummary catalog={catalog} model={model} built={built} />
+    <BuildingSummary catalog={catalog} model={model} built={built} clockLimit={plan.settings.clock} />
     <div className="board-stack">
       <div className="board-panel board-energy"><h3>{text.energy}</h3>
         <div className="board-energy-values">
@@ -142,7 +142,7 @@ export function ResultBoard({ catalog, plan, result, model, order, built, progre
       <div className="board-panel board-raw"><h3>{text.raw}</h3>
         {resources.slice(0, SHOWN_ROWS).map(source => <div className="board-raw-row" key={source.sourceId}>
           <div><span><ItemIcon item={item(source.itemId)} size={18} />{renderMessage(sourceLabel(catalog, plan, source.sourceId, source.itemId), t)}</span>
-            <span className="board-number">{rate(source.rate)}{source.limit !== null && ` / ${format(source.limit)}`} {unit(item(source.itemId))}</span></div>
+            <span className="board-number">{displayNumber(source.rate)}{source.limit !== null && ` / ${format(source.limit)}`} {unit(item(source.itemId))}</span></div>
           {source.limit === null ? <p className="board-versus">{text.noLimit}</p> : <Meter value={source.rate} limit={source.limit} label={text.rateMeter(renderMessage(sourceLabel(catalog, plan, source.sourceId, source.itemId), t))} />}
         </div>)}
         {!resources.length && <p className="board-more">{text.noExternal}</p>}

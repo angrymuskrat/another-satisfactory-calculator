@@ -31,7 +31,7 @@ function factory(steps: [string, number][], sources: Source[], surplus: Result['
 const node = (itemId: string, minerId: string): Source => ({ id: itemId, itemId, kind: 'node', limit: null, count: 5, purity: 1, minerId, clock: 100 });
 const wholeFactory = (of = catalog) => factory([['iron-plate', 3], ['iron-ingot', 5], ['screw', 4], ['generate-coal', 2]],
   [node('iron-ore', 'miner-mk1'), node('coal', 'miner-mk1'), node('water', 'water-extractor')], [{ itemId: 'screw', rate: 10 }], of);
-const html = (model: ReturnType<typeof factory>, built: BuiltRanges = {}, of = catalog) => renderToStaticMarkup(createElement(BuildingSummary, { catalog: of, model, built }));
+const html = (model: ReturnType<typeof factory>, built: BuiltRanges = {}, of = catalog) => renderToStaticMarkup(createElement(BuildingSummary, { catalog: of, model, built, clockLimit: 100 }));
 const text = (markup: string) => markup.replace(/<[^>]+>/g, ' ').replace(/[\s ]+/g, ' ');
 
 describe('сводка по типам зданий', () => {
@@ -144,5 +144,14 @@ describe('панель «Завод по типам»', () => {
     const summary = text(markup.match(/<summary[^>]*>(?:(?!<\/summary>).)*Стоимость постройки(?:(?!<\/summary>).)*<\/summary>/)![0]);
     expect(summary).toContain('без 5 машин: их стоимость неизвестна');
     expect(text(markup)).toContain('Стоимость неизвестна: Плавильня × 5.');
+  });
+});
+
+describe('частота в сводке по типам зданий', () => {
+  it('показывается округлённой вверх до трёх знаков, но не выше предела плана', () => {
+    const model = factory([['iron-plate', 3]], []), [plain] = model.production;
+    const withClock = (clock: number) => ({ ...model, production: [{ ...plain, clock }] });
+    expect(text(html(withClock(33.33331)))).toContain('(33,334%)');
+    expect(text(html(withClock(99.9996)))).toContain('(100%)');
   });
 });

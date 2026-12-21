@@ -399,7 +399,7 @@ test('дробная частота не накрывает соседние ч�
   const plan = order(); plan.targets[0].rate = 7.3;
   await solve(page, plan);
   await markReady(page).click();
-  await expect(page.locator('.board-next').getByRole('button', { name: /: частота$/ })).toHaveText(/^\d+,\d{4,}%$/);
+  await expect(page.locator('.board-next').getByRole('button', { name: /: частота$/ })).toHaveText(/^\d+,\d{1,3}%$/);
   for (const width of [390, 800, 1024, 1200, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await textCollisions(page), `${width} px`).toEqual([]);
