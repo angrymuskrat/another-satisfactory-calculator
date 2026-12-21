@@ -24,6 +24,13 @@
   animation: section-reveal var(--motion-base) var(--motion-ease);
 }
 
+.schematic-built-bar {
+  transition: transform var(--motion-base) var(--motion-ease);
+}
+.schematic-node.just-built {
+  animation: schematic-built var(--motion-slow) var(--motion-ease);
+}
+
 .solve-progress-fill {
   transition: transform var(--motion-base) var(--motion-ease);
 }
@@ -56,6 +63,12 @@
 @keyframes section-reveal {
   from {
     opacity: 0;
+  }
+}
+@keyframes schematic-built {
+  from {
+    opacity: 0.6;
+    transform: scale(0.97);
   }
 }
 @keyframes solve-progress-run {

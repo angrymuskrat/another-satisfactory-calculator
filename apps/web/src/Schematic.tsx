@@ -19,6 +19,7 @@ import { BuildMark, number, SchematicNodeCard, type Destination } from './Schema
 import { MoveNode, useSchematicPositions } from './SchematicPosition';
 import { BeltGroups } from './BeltGroups';
 import { SchematicMinimap } from './SchematicMinimap';
+import { itemChain } from '../../../packages/domain/schematicChain';
 import { findNodes } from './schematicSearch';
 import { BuildFilterEmpty, BuildFilterSwitch } from './BuildFilter';
 import { matchesBuildFilter, type BuildFilter } from '../../../packages/domain/buildFilter';
@@ -54,6 +55,7 @@ function SchematicView({ catalog, graph, built, mark, dependencies, manual, tran
   const t = useT();
   const [selected, setSelected] = useState<string | null>(null);
   const [selectedEdge, setSelectedEdge] = useState<string | null>(null);
+  const [chainItem, setChainItem] = useState<string | null>(null);
   // Manual positions, including the drag preview, are kept in medium coordinates.
   const [preview, setPreview] = useState<{ id: string; point: Point } | null>(null);
   const viewport = useRef<HTMLDivElement>(null);
@@ -121,6 +123,7 @@ function SchematicView({ catalog, graph, built, mark, dependencies, manual, tran
     const status = progress.get(node.id);
     return !status || matchesBuildFilter(filter, { built: builtCount(built, node.parts!), ready: status.ready });
   };
+  const chain = useMemo(() => chainItem === null ? null : itemChain(graph, chainItem), [graph, chainItem]);
   const incident = graph.edges.filter(e => e.from === selected || e.to === selected);
   const neighbors = new Set(incident.flatMap(e => [e.from, e.to]));
   const select = (id: string, focus = false) => {
@@ -140,13 +143,13 @@ function SchematicView({ catalog, graph, built, mark, dependencies, manual, tran
     ? selectedLink.itemId === id : active?.outputs.some(f => f.itemId === id && f.rate > 0)));
   const isReturn = (e: SchematicEdge) => e.kind === 'flow' && byId.get(e.to)!.stage <= byId.get(e.from)!.stage
     && graph.cycles.some(c => c.internalFlows.some(f => f.itemId === e.itemId) && byId.get(e.to)!.configurations.some(g => c.recipeIds.includes(g.id)));
-  const highlight = (e: SchematicEdge) => selectedEdge ? e.id === selectedEdge : !selected || e.from === selected || e.to === selected;
+  const highlight = (e: SchematicEdge) => chain ? chain.edges.has(e.id) : selectedEdge ? e.id === selectedEdge : !selected || e.from === selected || e.to === selected;
   const labelText = (e: SchematicEdge) => `${number(e.rate)}${e.parallel > 1 ? ` ×${e.parallel}` : ''}`;
   const labels = useMemo(() => placeFlowLabels(layout, graph.edges.filter(e => e.kind === 'flow' && highlight(e) && lines.has(e.id)).map(e => {
     const end = lines.get(e.id)!.at(-1)!, width = (item(e.itemId)?.icon ? 20 : 4) + labelText(e).length * 7 + 4;
     // 40 px in front of the consumer's port; wider labels move left so they stay off the card.
     return { id: e.id, at: { x: end.x - Math.max(40, width / 2 + 4), y: end.y }, width, height: 20 };
-  })), [graph, layout, lines, items, selected, selectedEdge]);
+  })), [graph, layout, lines, items, selected, selectedEdge, chain]);
   const visibleEdge = (edge: SchematicEdge) => {
     const points = lines.get(edge.id);
     if (!points) return null;
@@ -179,6 +182,17 @@ function SchematicView({ catalog, graph, built, mark, dependencies, manual, tran
     if (!node) return;
     select(node.id, true); centre(node.id); onFocused?.();
   }, [focus]);
+  useEffect(() => {
+    if (chainItem === null) return;
+    const listener = (e: KeyboardEvent) => {
+      const own = viewport.current?.closest('.schematic-panel, .schematic-dialog');
+      if (e.key !== 'Escape' || e.defaultPrevented || !(e.target instanceof Node && own?.contains(e.target))) return;
+      e.preventDefault(); setChainItem(null);
+    };
+    window.addEventListener('keydown', listener);
+    return () => window.removeEventListener('keydown', listener);
+  }, [chainItem]);
+  const chainButton = (id: string) => <button type="button" className="text-button" onClick={() => setChainItem(id)}>{t.schematic.chainShow(itemName(id))}</button>;
   const sink = !!active?.configurations.some(g => g.kind === 'sink');
   const differentClocks = !!active && new Set(active.configurations.map(g => g.clock)).size > 1;
   const differentDuties = !!active && new Set(active.configurations.map(g => g.activeDuty)).size > 1;
@@ -208,6 +222,7 @@ function SchematicView({ catalog, graph, built, mark, dependencies, manual, tran
     {manual.error && <p className="hint" role="alert">{manual.error}</p>}
     {filter !== 'all' && !graph.nodes.some(n => progress.has(n.id) && matchesFilter(n)) && <BuildFilterEmpty filter={filter} onFilter={onFilter} />}
     {filter === 'next' && <div className="schematic-ready-list" aria-label={t.schematic.readyBlocks}>{[...progress].filter(([, p]) => p.ready).map(([id, p]) => <button type="button" className="text-button" key={id} onClick={() => goTo(p.firstReady!)}>{nodeLabel(id)} · {p.ready}</button>)}</div>}
+    {chainItem !== null && <p className="schematic-chain"><span role="status">{t.schematic.chainActive(itemName(chainItem))}</span> <button type="button" className="text-button" onClick={() => setChainItem(null)}>{t.schematic.chainReset}</button></p>}
     <div className="schematic-stage"><div className="schematic-frame"><div className={`schematic-viewport${dragging ? ' is-dragging' : ''}`} ref={viewport} {...bindings} tabIndex={0} role="group" aria-label={t.schematic.canvasLabel} aria-description={t.schematic.canvasDescription}>
       <div className="schematic-scaled" style={{ width: layout.width * zoom, height: layout.height * zoom }}>
         <div className="schematic-canvas" data-layout="elk" data-level={level} style={{ transform: `scale(${zoom})`, width: layout.width, height: layout.height, '--zoom': zoom } as CSSProperties}>
@@ -216,8 +231,9 @@ function SchematicView({ catalog, graph, built, mark, dependencies, manual, tran
             const rect = layout.rects[node.id];
             if (!rect) return null;
             const status = progress.get(node.id);
+            const outsideChain = !!chain && !chain.nodes.has(node.id), outsideSelection = !!selected && !neighbors.has(node.id), filteredOut = !matchesFilter(node);
             return <SchematicNodeCard key={node.id} node={node} level={level} rect={rect} items={items} progress={status} built={built} mark={mark}
-              selected={selected === node.id} next={holds(node, nextId)} muted={!!selected && !neighbors.has(node.id) || !matchesFilter(node)} detailId={detailId}
+              selected={selected === node.id} next={holds(node, nextId)} muted={(chain ? outsideChain : outsideSelection) || filteredOut} detailId={detailId}
               buttonRef={el => { if (el) buttons.current.set(node.id, el); else buttons.current.delete(node.id); }}
               onSelect={() => select(node.id)} onGoTo={goTo}>
               <MoveNode name={renderMessage(node.label, t)} position={rect} zoom={zoom}
@@ -239,11 +255,13 @@ function SchematicView({ catalog, graph, built, mark, dependencies, manual, tran
         {!!progress.get(active.id)?.missing.length && <div className="schematic-blockers"><h4>{t.schematic.suppliersNeeded}</h4>{progress.get(active.id)!.missing.map(m =>
           <button type="button" className="text-button" key={JSON.stringify([m.id, m.index, m.itemId])} onClick={() => goTo(m)}>{(m.itemId !== undefined && item(m.itemId)) ? itemName(m.itemId) : t.schematic.wellLink} ← {renderMessage(m.label, t)}</button>)}</div>}
         {active.configurations.length > 0 && <div className="schematic-configurations">{active.configurations.map(g => <div key={g.id}><strong>{t.schematic.configuration(renderMessage(g.name, t), g.count)}</strong>{g.recipeId && <span>{t.schematic.recipe(gameName('recipe', g.recipeId, catalog.recipes.find(r => r.id === g.recipeId)?.name ?? g.recipeId))}</span>}<span>{t.schematic.configurationSettings(number(g.clock), number(g.activeDuty * 100), g.somersloops ?? 0)}</span><span>{t.schematic.configurationPower(number(g.activePower), number(g.averagePower), number(g.peakPower))}</span>{g.powerEstimated && <span>{t.schematic.powerEstimated}</span>}{beltGroups && <BeltGroups catalog={catalog} group={g} transport={transport} />}</div>)}</div>}
+        {active.outputs.filter(f => f.rate > 0).map(f => <p key={f.itemId}>{chainButton(f.itemId)}</p>)}
         <h4>{t.schematic.connectionsTitle}</h4>
         {!!incident.length && <label>{t.schematic.selectEdge} <select value={selectedEdge ?? ''} onChange={e => setSelectedEdge(e.target.value || null)}><option value="">{t.schematic.allConnections}</option>{incident.map(e =>
           <option key={e.id} value={e.id}>{nodeLabel(e.from)} → {nodeLabel(e.to)} · {edgeText(e)}</option>)}</select></label>}
         {selectedLink && <p role="status">{nodeLabel(selectedLink.from)} → {nodeLabel(selectedLink.to)} · {isReturn(selectedLink) && t.schematic.returnFlow}{edgeText(selectedLink)}
           {selectedLink.kind === 'flow' && ` · ${capacityName(selectedLink)}, ${selectedLink.parallel} × ${number(capacity(selectedLink).rate)} ${unit(item(selectedLink.itemId))}`}</p>}
+        {selectedLink?.kind === 'flow' && selectedLink.itemId && <p>{chainButton(selectedLink.itemId)}</p>}
         <ul className="schematic-connections">{incident.map(e => {
           const other = graph.nodes.find(n => n.id === (e.from === active.id ? e.to : e.from))!;
           return <li key={e.id}><button type="button" onClick={() => select(other.id, true)}><span>{e.from === active.id ? t.schematic.connectionTo : t.schematic.connectionFrom}{renderMessage(other.label, t)}</span><strong>{edgeText(e)}</strong>{e.kind === 'flow' && <small>{e.physicalRouting ? t.schematic.physicalBelt : t.schematic.parallelLines(e.parallel, !!item(e.itemId)?.fluid)}</small>}</button></li>;

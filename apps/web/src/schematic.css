@@ -564,6 +564,15 @@
   border-color: var(--green);
   background: var(--success-bg);
 }
+.schematic-built-bar {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--space-1);
+  background: var(--green);
+  transform: scaleX(var(--built-share, 0));
+  transform-origin: left;
+  pointer-events: none;
+}
 .schematic-node.built .schematic-progress {
   color: var(--success-text);
 }

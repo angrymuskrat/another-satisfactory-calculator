@@ -96,3 +96,37 @@ test('reducedMotion: ход расчёта без номера варианта 
     expect(await fill.evaluate(e => getComputedStyle(e).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
   });
 });
+
+async function markSmelterOnSchematic(page: Page) {
+  await solve(page);
+  await page.getByRole('tab', { name: 'Схема', exact: true }).click();
+  const graph = page.getByRole('region', { name: 'Схема строительства', exact: true });
+  await graph.getByRole('group', { name: 'Уровень карточек', exact: true }).getByRole('button', { name: 'Подробно', exact: true }).click();
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    (window as unknown as { seenAnimations: string[] }).seenAnimations = seen;
+    document.addEventListener('animationstart', e => seen.push(e.animationName), true);
+  });
+  const id = (await graph.locator('.schematic-node[data-progress="ready"]').first().getAttribute('data-node-id'))!;
+  const node = graph.locator('.schematic-node').and(page.locator(`[data-node-id=${JSON.stringify(id)}]`));
+  await expect(graph.locator('.schematic-node.built')).toHaveCount(0);
+  await node.getByRole('checkbox').check();
+  await expect(node).toHaveAttribute('data-progress', 'built');
+  return node;
+}
+
+test('схема: при отметке узел проявляется анимацией и повторяет её после снятия и новой отметки', async ({ page }) => {
+  const node = await markSmelterOnSchematic(page);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { seenAnimations: string[] }).seenAnimations)).toContain('schematic-built');
+  await expect(node).not.toHaveClass(/just-built/);
+  await node.getByRole('checkbox').uncheck();
+  await node.getByRole('checkbox').check();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { seenAnimations: string[] }).seenAnimations.filter(n => n === 'schematic-built').length)).toBe(2);
+});
+
+test('reducedMotion: отметка узла на схеме не создаёт анимаций', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await markSmelterOnSchematic(page);
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+  expect(await page.evaluate(() => (window as unknown as { seenAnimations: string[] }).seenAnimations)).toEqual([]);
+});
