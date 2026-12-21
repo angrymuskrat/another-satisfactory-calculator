@@ -1436,6 +1436,14 @@ export const ru = {
     statusCosts: (buildings: number, buildingTypes: number, miners: number, minerTypes: number) => `Материалы зданий: стоимость задана у ${buildings} из ${buildingTypes} типов зданий и у ${miners} из ${minerTypes} типов добытчиков. Наличие стоимости само по себе не подтверждает её сверку.`,
     statusCompensator: 'Стоимость компенсатора скважины и каждого спутника импортирована из строительных рецептов закреплённой сборки и включается в ведомость.',
   },
+  beltGroups: {
+    summary: (count: number) => `Разделить на ${count} ${plural('ru', count, { one: 'группу', few: 'группы', many: 'групп', other: 'группы' })}`,
+    machines: (count: number) => `${count} ${plural('ru', count, { one: 'машина', few: 'машины', many: 'машин', other: 'машины' })}`,
+    input: 'Вход',
+    output: 'Выход',
+    none: 'нет',
+    tightest: (item: string, perMachine: string, capacity: string, carrier: string) => `Теснее всего: ${item}, ${perMachine} на машину при ${capacity} (${carrier})`,
+  },
   schematic: {
     layoutPending: 'Раскладываем схему. Машины пока не двигайте.',
     layoutFailed: 'Не удалось разложить схему. Откройте её заново.',

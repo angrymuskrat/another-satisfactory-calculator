@@ -1439,6 +1439,14 @@ export const en: Messages = {
     statusCosts: (buildings: number, buildingTypes: number, miners: number, minerTypes: number) => `Building materials: cost is set for ${buildings} of ${countOf(buildingTypes, 'building type', 'building types')} and ${miners} of ${countOf(minerTypes, 'extractor type', 'extractor types')}. Having a cost does not by itself confirm it was verified.`,
     statusCompensator: 'The cost of the well pressurizer and each satellite is imported from the build recipes of the pinned game build and included in the list.',
   },
+  beltGroups: {
+    summary: (count: number) => `Split into ${count} groups`,
+    machines: (count: number) => countOf(count, 'machine', 'machines'),
+    input: 'Input',
+    output: 'Output',
+    none: 'none',
+    tightest: (item: string, perMachine: string, capacity: string, carrier: string) => `Tightest: ${item}, ${perMachine} per machine at ${capacity} (${carrier})`,
+  },
   schematic: {
     layoutPending: 'Laying out the schematic. Please do not move the machines yet.',
     layoutFailed: 'Could not lay out the schematic. Open it again.',

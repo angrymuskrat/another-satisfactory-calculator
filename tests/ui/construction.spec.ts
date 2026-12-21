@@ -115,3 +115,23 @@ test('вкладки вида переключаются стрелками, Hom
   await expect(instruction).toHaveAttribute('aria-selected', 'true');
   await expect(instruction).toBeFocused();
 });
+
+test('группы блока по ленте: строка у конструкторов раскрывается клавишей Enter, на 390 px нет горизонтальной прокрутки', async ({ page }) => {
+  const plan = createDefaultPlan(catalog); plan.mode = 'target'; plan.targets[0].itemId = 'iron-plate'; plan.targets[0].rate = 1540;
+  plan.settings.objective = 'smooth-power'; plan.settings.peakPowerLimit = 1000000; plan.settings.powerReserve = 0; plan.settings.beltId = 'belt5'; plan.settings.resourcePolicy = 'unlimited-unlisted';
+  await page.addInitScript(value => { if (!localStorage.getItem('ficsit-plan-v1')) localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)); }, plan);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+  await chooseMaximum(page);
+  await expect(page.getByRole('heading', { name: 'Инструкция для строительства', exact: true })).toBeVisible({ timeout: 30000 });
+  const summary = page.locator('.belt-groups > summary').filter({ hasText: /^Разделить на \d+ групп/ }).first();
+  await expect(summary).toBeVisible();
+  const group = summary.locator('..');
+  await expect(group).not.toHaveAttribute('open', '');
+  await summary.focus();
+  await page.keyboard.press('Enter');
+  await expect(group).toHaveAttribute('open', '');
+  await expect(group).toContainText('Теснее всего');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});

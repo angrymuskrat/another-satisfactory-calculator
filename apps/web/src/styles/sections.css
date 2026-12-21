@@ -741,3 +741,21 @@ details.field-help[open] > summary.field-help-toggle {
 .field-help-body > p:last-child {
   margin-bottom: 0;
 }
+.belt-groups {
+  margin: 8px 0;
+  min-width: 0;
+}
+.belt-groups > summary {
+  cursor: pointer;
+  color: var(--text-2);
+}
+.belt-groups ol {
+  margin: 8px 0;
+  padding-left: 20px;
+}
+.belt-groups li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  overflow-wrap: anywhere;
+}

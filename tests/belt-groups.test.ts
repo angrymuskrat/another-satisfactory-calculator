@@ -1,0 +1,84 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { beltGroups } from '../packages/domain/beltGroups';
+import { buildConstruction, type ConstructionModel } from '../packages/domain/construction';
+import { createDefaultPlan } from '../packages/domain/defaults';
+import { plainText } from '../packages/domain/messages';
+import type { Catalog, Plan, Result } from '../packages/domain/types';
+import gameCatalog from '../packages/game-data/catalog.json';
+import { Construction } from '../apps/web/src/Construction';
+import type { ConstructionMarks } from '../apps/web/src/useConstructionMarks';
+import { setActiveLocale } from '../apps/web/src/i18n/active';
+
+const catalog = gameCatalog as unknown as Catalog;
+afterEach(() => setActiveLocale({ id: 'ru', tag: 'ru-RU' }));
+
+const transport = { belt: { id: 'belt5', name: '', rate: 780 }, pipe: { id: 'pipe2', name: '', rate: 600 } };
+const plates = { count: 77, activeInputs: [{ itemId: 'iron-ingot', rate: 30 }], activeOutputs: [{ itemId: 'iron-plate', rate: 20 }] };
+const solid = () => false;
+
+describe('группы блока по ленте', () => {
+  it('делит 77 машин на три почти равные группы по входу в 30/мин', () => {
+    expect(beltGroups(plates, solid, transport)).toEqual({ sizes: [26, 26, 25],
+      limiting: { itemId: 'iron-ingot', direction: 'input', perMachine: 30, capacity: 780 } });
+  });
+
+  it('не делит блок, который входит в одну ленту, и делит с первой лишней машины', () => {
+    expect(beltGroups({ ...plates, count: 26 }, solid, transport)).toBeNull();
+    expect(beltGroups({ ...plates, count: 27 }, solid, transport)?.sizes).toEqual([14, 13]);
+  });
+
+  it('жидкость считает по трубе, самый тесный предмет называет в limiting', () => {
+    const refinery = { count: 12, activeInputs: [{ itemId: 'water', rate: 180 }, { itemId: 'bauxite', rate: 120 }], activeOutputs: [] };
+    const result = beltGroups(refinery, id => id === 'water', transport);
+    expect(result?.sizes).toEqual([3, 3, 3, 3]);
+    expect(result?.limiting.itemId).toBe('water');
+    expect(result?.limiting.capacity).toBe(600);
+  });
+
+  it('выход тоже ограничивает группу', () => {
+    const result = beltGroups({ count: 10, activeInputs: [{ itemId: 'a', rate: 10 }], activeOutputs: [{ itemId: 'b', rate: 200 }] }, solid, transport);
+    expect(result?.sizes).toEqual([3, 3, 2, 2]);
+    expect(result?.limiting).toEqual({ itemId: 'b', direction: 'output', perMachine: 200, capacity: 780 });
+  });
+
+  it('одна машина с потоком больше ленты, пустая группа и нулевой расход не дают разбиения', () => {
+    expect(beltGroups({ count: 5, activeInputs: [], activeOutputs: [{ itemId: 'x', rate: 1200 }] }, solid, transport)).toBeNull();
+    expect(beltGroups({ ...plates, count: 0 }, solid, transport)).toBeNull();
+    expect(beltGroups({ count: 100, activeInputs: [{ itemId: 'x', rate: 0 }], activeOutputs: [] }, solid, transport)).toBeNull();
+  });
+});
+
+function factory(machines: number, beltRouting: boolean): ConstructionModel {
+  const plan: Plan = createDefaultPlan(catalog);
+  plan.settings.objective = 'power'; plan.settings.beltId = 'belt5';
+  plan.settings.enabledRecipeIds = ['iron-plate'];
+  plan.settings.enabledBuildingIds = catalog.buildings.map(b => b.id);
+  const seconds = catalog.recipes.find(r => r.id === 'iron-plate')!.seconds;
+  const result: Result = { status: 'optimal', message: plainText(''), products: [],
+    steps: [{ recipeId: 'iron-plate', cycles: machines * 60 / seconds, machines, installedMachines: machines, power: 0, powerMax: 0, inputs: [], outputs: [] }],
+    resources: [], surplus: [], power: 0, productionPower: 0, extractionPower: 0, sinkPower: 0, installedPower: 0, objectiveValue: 0, warnings: [], diagnostics: [], maxBalanceError: 0 };
+  const model = buildConstruction(catalog, plan, result);
+  return beltRouting ? { ...model, beltRouting: {} as NonNullable<ConstructionModel['beltRouting']> } : model;
+}
+const marks = { built: {}, ranges: {}, error: null, mark: () => {} } as unknown as ConstructionMarks;
+const html = (model: ConstructionModel) => renderToStaticMarkup(createElement(Construction, { catalog, model, destinations: { products: [] }, marks, view: 'instruction', onView: () => {}, clockLimit: 100 }));
+const text = (markup: string) => markup.replace(/<[^>]+>/g, ' ').replace(/[\s ]+/g, ' ');
+
+describe('группы блока в инструкции', () => {
+  it('77 конструкторов получают сворачиваемую строку «Разделить на 3 группы» с размерами групп', () => {
+    const markup = html(factory(77, false));
+    expect(markup).toContain('class="belt-groups"');
+    expect(text(markup)).toContain('Разделить на 3 группы');
+    expect(text(markup)).toContain('26');
+  });
+
+  it('блок, помещающийся в одну ленту, строки не получает', () => {
+    expect(html(factory(5, false))).not.toContain('belt-groups');
+  });
+
+  it('при учёте лент в модели строки нет', () => {
+    expect(html(factory(77, true))).not.toContain('belt-groups');
+  });
+});
