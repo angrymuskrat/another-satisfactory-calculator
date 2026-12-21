@@ -1060,19 +1060,30 @@ test('«Показать цепочку» оставляет непрозрач�
   await rod.locator('.schematic-node-button').click();
   const edges = graph.locator('.schematic-edges g');
   const bySelection = await dimmedEdges(graph);
+  const status = graph.locator('.schematic-chain [role="status"]'), reset = graph.getByRole('button', { name: 'Сбросить цепочку', exact: true });
+  const stageTop = () => graph.locator('.schematic-stage').evaluate(n => n.getBoundingClientRect().top + scrollY);
+  const top = await stageTop();
+  await expect(status).toHaveText('');
+  await expect(reset).toHaveCount(0);
   await graph.locator('.schematic-details').getByRole('button', { name: 'Показать цепочку: Железный прут', exact: true }).click();
-  await expect(graph.getByRole('status').filter({ hasText: 'Цепочка: Железный прут' })).toBeVisible();
+  await expect(status).toHaveText('Цепочка: Железный прут');
+  expect(await stageTop()).toBe(top);
   const chained = await edges.evaluateAll(list => list.map(g => ({ item: g.getAttribute('data-item-id'), dim: g.classList.contains('dim') })));
   expect(chained.some(e => e.dim)).toBe(true);
   expect(chained.some(e => !e.dim)).toBe(true);
   expect(chained.filter(e => !e.dim).map(e => e.item)).toContain('iron-rod');
   expect(chained.filter(e => e.dim).map(e => e.item)).not.toContain('iron-rod');
   await page.keyboard.press('Escape');
-  await expect(graph.locator('.schematic-chain')).toHaveCount(0);
+  await expect(status).toHaveText('');
+  await expect(reset).toHaveCount(0);
+  expect(await stageTop()).toBe(top);
+  await expect(graph.locator('.schematic-viewport')).toBeFocused();
   expect(await dimmedEdges(graph)).toEqual(bySelection);
   await graph.locator('.schematic-details').getByRole('button', { name: 'Показать цепочку: Железный прут', exact: true }).click();
-  await graph.getByRole('button', { name: 'Сбросить цепочку', exact: true }).click();
-  await expect(graph.locator('.schematic-chain')).toHaveCount(0);
+  await reset.click();
+  await expect(status).toHaveText('');
+  expect(await stageTop()).toBe(top);
+  await expect(graph.locator('.schematic-viewport')).toBeFocused();
 });
 
 test('Escape в полноэкранной схеме: сначала запрос поиска, затем цепочка, затем окно', async ({ page }) => {
@@ -1086,10 +1097,11 @@ test('Escape в полноэкранной схеме: сначала запро
   await search.fill('прут');
   await search.press('Escape');
   await expect(search).toHaveValue('');
-  await expect(dialog.locator('.schematic-chain')).toHaveCount(1);
+  const reset = dialog.getByRole('button', { name: 'Сбросить цепочку', exact: true });
+  await expect(reset).toHaveCount(1);
   await expect(dialog).toBeVisible();
   await search.press('Escape');
-  await expect(dialog.locator('.schematic-chain')).toHaveCount(0);
+  await expect(reset).toHaveCount(0);
   await expect(dialog).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).not.toBeVisible();
@@ -1101,14 +1113,26 @@ test('полоса прогресса узла показывает долю п�
   const graph = page.getByRole('region', { name: 'Схема строительства', exact: true });
   const smelter = graph.locator('[data-building-id="smelter"]'), bar = smelter.locator('.schematic-built-bar');
   const share = () => bar.evaluate(n => n.style.getPropertyValue('--built-share'));
-  expect(await share()).toBe('0');
+  await expect.poll(share).toBe('0');
   await expect(smelter.locator('.sr-only')).toHaveText('построено 0 из 4');
   await smelter.locator('.schematic-node-button').click();
   await graph.locator('.schematic-details').getByRole('spinbutton', { name: /^Построено зданий/ }).fill('2');
-  expect(await share()).toBe('0.5');
+  await expect.poll(share).toBe('0.5');
   await expect(smelter.locator('.sr-only')).toHaveText('построено 2 из 4');
   await expect(graph.locator('.schematic-node[data-kind="product"] .schematic-built-bar')).toHaveCount(0);
   await chooseDetail(graph, 'Подробно');
-  expect(await share()).toBe('0.5');
+  await expect.poll(share).toBe('0.5');
   await expect(smelter.locator('.sr-only')).toHaveCount(0);
+});
+
+test('Escape в списке связей панели не снимает цепочку', async ({ page }) => {
+  await calculate(page, 'target', wideFactory());
+  await page.getByRole('tab', { name: 'Схема', exact: true }).click();
+  const graph = page.getByRole('region', { name: 'Схема строительства', exact: true });
+  await graph.locator('.schematic-node[data-kind="building"]').filter({ has: page.locator('.schematic-recipe', { hasText: 'Железный прут' }) }).first().locator('.schematic-node-button').click();
+  const details = graph.locator('.schematic-details');
+  await details.getByRole('button', { name: 'Показать цепочку: Железный прут', exact: true }).click();
+  await details.getByRole('combobox').focus();
+  await page.keyboard.press('Escape');
+  await expect(graph.locator('.schematic-chain [role="status"]')).toHaveText('Цепочка: Железный прут');
 });

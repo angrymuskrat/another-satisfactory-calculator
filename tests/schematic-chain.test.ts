@@ -46,4 +46,11 @@ describe('цепочка предмета', () => {
     expect([...chain.edges].sort()).toEqual(['a', 'b', 'c', 'ore']);
     expect([...chain.nodes].sort()).toEqual(['caster', 'miner', 'plater', 'smelter', 'split']);
   });
+
+  it('узел, который и потребляет предмет, и производит его, ведёт цепочку выше', () => {
+    const graph = [edge('ore', 'miner', 'x', 'ore'), edge('first', 'smelter', 'x', 'ingot'), edge('second', 'x', 'y', 'ingot')];
+    const chain = itemChain({ edges: graph }, 'ingot');
+    expect([...chain.edges].sort()).toEqual(['first', 'ore', 'second']);
+    expect([...chain.nodes].sort()).toEqual(['miner', 'smelter', 'x', 'y']);
+  });
 });

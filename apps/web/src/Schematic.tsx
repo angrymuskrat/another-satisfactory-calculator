@@ -182,12 +182,15 @@ function SchematicView({ catalog, graph, built, mark, dependencies, manual, tran
     if (!node) return;
     select(node.id, true); centre(node.id); onFocused?.();
   }, [focus]);
+  const resetChain = () => { setChainItem(null); viewport.current?.focus({ preventScroll: true }); };
   useEffect(() => {
     if (chainItem === null) return;
     const listener = (e: KeyboardEvent) => {
       const own = viewport.current?.closest('.schematic-panel, .schematic-dialog');
       if (e.key !== 'Escape' || e.defaultPrevented || !(e.target instanceof Node && own?.contains(e.target))) return;
-      e.preventDefault(); setChainItem(null);
+      const field = e.target instanceof HTMLElement ? e.target : null;
+      if (field?.matches('select, textarea, input:not([type="search"])')) return;
+      e.preventDefault(); resetChain();
     };
     window.addEventListener('keydown', listener);
     return () => window.removeEventListener('keydown', listener);
@@ -222,7 +225,7 @@ function SchematicView({ catalog, graph, built, mark, dependencies, manual, tran
     {manual.error && <p className="hint" role="alert">{manual.error}</p>}
     {filter !== 'all' && !graph.nodes.some(n => progress.has(n.id) && matchesFilter(n)) && <BuildFilterEmpty filter={filter} onFilter={onFilter} />}
     {filter === 'next' && <div className="schematic-ready-list" aria-label={t.schematic.readyBlocks}>{[...progress].filter(([, p]) => p.ready).map(([id, p]) => <button type="button" className="text-button" key={id} onClick={() => goTo(p.firstReady!)}>{nodeLabel(id)} · {p.ready}</button>)}</div>}
-    {chainItem !== null && <p className="schematic-chain"><span role="status">{t.schematic.chainActive(itemName(chainItem))}</span> <button type="button" className="text-button" onClick={() => setChainItem(null)}>{t.schematic.chainReset}</button></p>}
+    <p className="schematic-chain"><span role="status">{chainItem !== null && t.schematic.chainActive(itemName(chainItem))}</span>{chainItem !== null && <button type="button" className="text-button" onClick={resetChain}>{t.schematic.chainReset}</button>}</p>
     <div className="schematic-stage"><div className="schematic-frame"><div className={`schematic-viewport${dragging ? ' is-dragging' : ''}`} ref={viewport} {...bindings} tabIndex={0} role="group" aria-label={t.schematic.canvasLabel} aria-description={t.schematic.canvasDescription}>
       <div className="schematic-scaled" style={{ width: layout.width * zoom, height: layout.height * zoom }}>
         <div className="schematic-canvas" data-layout="elk" data-level={level} style={{ transform: `scale(${zoom})`, width: layout.width, height: layout.height, '--zoom': zoom } as CSSProperties}>

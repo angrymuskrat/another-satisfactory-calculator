@@ -117,6 +117,13 @@
   box-shadow: var(--shadow-2);
   font-size: var(--text-xs);
 }
+.schematic-chain {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--space-7);
+  margin: 0;
+}
 .schematic-stage {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 280px;

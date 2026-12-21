@@ -14,10 +14,15 @@ export type Destination = Pick<MissingSupply, 'id' | 'index'>;
 export type NodeProgress = ReturnType<ReturnType<typeof constructionDependencies>>;
 type Item = Catalog['items'][number];
 
+export function buildCounts(node: SchematicNode, built: BuiltRanges) {
+  const parts = node.parts ?? [];
+  return { parts, total: parts.reduce((sum, p) => sum + p.count, 0), done: builtCount(built, parts) };
+}
+
 export function nodeReadiness(node: SchematicNode, progress: NodeProgress | undefined, built: BuiltRanges) {
   if (!progress) return undefined;
-  const parts = node.parts ?? [];
-  return builtCount(built, parts) === parts.reduce((sum, p) => sum + p.count, 0) ? 'built' : progress.ready ? 'ready' : 'waiting';
+  const { total, done } = buildCounts(node, built);
+  return done === total ? 'built' : progress.ready ? 'ready' : 'waiting';
 }
 
 type Mark = (parts: MachineSpan[], count: number) => void;
@@ -28,7 +33,7 @@ export function BuildMark({ node, progress, built, mark, items, onGoTo, adjustab
   onGoTo: (destination: Destination) => void; adjustable?: boolean;
 }) {
   const t = useT();
-  const parts = node.parts ?? [], total = parts.reduce((sum, p) => sum + p.count, 0), done = builtCount(built, parts);
+  const { parts, total, done } = buildCounts(node, built);
   const verb = node.kind === 'source' ? t.schematicNodeCard.supplyReady : t.schematicNodeCard.built, counted = adjustable && total > 1;
   const set = (n: number) => mark(parts, Math.min(total, Math.max(0, Math.round(n))));
   const missing = progress.missing[0];
@@ -58,7 +63,7 @@ function useJustBuilt(readiness: ReturnType<typeof nodeReadiness>) {
   const [justBuilt, setJustBuilt] = useState(false);
   useEffect(() => {
     if (readiness !== 'built') setJustBuilt(false);
-    else if (previous.current && previous.current !== 'built') setJustBuilt(true);
+    else if (previous.current && previous.current !== 'built' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) setJustBuilt(true);
     previous.current = readiness;
   }, [readiness]);
   return [justBuilt, () => setJustBuilt(false)] as const;
@@ -75,7 +80,7 @@ export function SchematicNodeCard({ node, level, rect, items, progress, built, m
   const junction = node.kind === 'merge' || node.kind === 'split';
   const readiness = nodeReadiness(node, progress, built);
   const [justBuilt, clearJustBuilt] = useJustBuilt(readiness);
-  const parts = node.parts ?? [], total = parts.reduce((sum, p) => sum + p.count, 0), done = builtCount(built, parts);
+  const { total, done } = buildCounts(node, built);
   const label = renderMessage(node.label, t);
   const subtitle = node.configurations.length === 1 ? renderMessage(node.configurations[0].name, t)
     : node.configurations.length > 1 ? t.schematicNodeCard.configurations(node.configurations.length)
