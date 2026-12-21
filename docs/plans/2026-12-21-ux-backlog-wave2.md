@@ -82,7 +82,7 @@ expect(roundClockUp(96.25, 100)).toBe(96.25);
 expect(roundClockUp(33.33331, 100)).toBe(33.334);
 expect(roundClockUp(75.0000000001, 100)).toBe(75);        // шум плавающей точки не поднимает частоту
 expect(roundClockUp(99.9996, 100)).toBe(100);
-expect(roundClockUp(133.33331, 133.3333)).toBe(133.3333); // Р3
+expect(roundClockUp(133.33325, 133.3333)).toBe(133.3333); // Р3: предел с четырьмя знаками показывается и копируется целиком
 expect(roundClockUp(180, 100)).toBe(180);                 // линия с частотой выше предела плана
 expect(displayNumber(0.0004)).toBe('< 0,001');
 expect(displayNumber(0)).toBe('0');
