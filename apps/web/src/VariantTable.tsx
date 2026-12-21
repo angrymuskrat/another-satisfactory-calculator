@@ -51,20 +51,19 @@ function MarkedTable({ model, scope, children }: { model: ConstructionModel; sco
 
 export function VariantTable(props: Props) {
   const { catalog, variants, selectedId, scope } = props;
-  const solved = variants.filter(v => hasSolution(v.result));
-  const baseId = (solved.find(v => v.id === selectedId) ?? solved[0])?.id;
-  const model = useMemo(() => selectedModel(catalog, solved.find(v => v.id === baseId)), [catalog, solved, baseId]);
-  if (!baseId) return null;
-  return model
-    ? <MarkedTable key={`${model.fingerprint}${scope ?? ''}`} model={model} scope={scope}>{built => <Table {...props} baseId={baseId} built={built} />}</MarkedTable>
-    : <Table {...props} baseId={baseId} built={undefined} />;
-}
-
-function Table({ catalog, variants, stale, head, onChoose, baseId, built }: Props & { baseId: string; built: BuiltMachines[] | undefined }) {
-  const t = useT();
-  const text = t.productionVariants;
+  const baseId = (variants.find(v => v.id === selectedId && hasSolution(v.result)) ?? variants.find(v => hasSolution(v.result)))?.id;
+  const model = useMemo(() => selectedModel(catalog, variants.find(v => v.id === baseId)), [catalog, variants, baseId]);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const toggle = (key: string) => setOpen(current => { const next = new Set(current); if (!next.delete(key)) next.add(key); return next; });
+  if (!baseId) return null;
+  return model
+    ? <MarkedTable key={`${model.fingerprint}${scope ?? ''}`} model={model} scope={scope}>{built => <Table {...props} baseId={baseId} built={built} open={open} toggle={toggle} />}</MarkedTable>
+    : <Table {...props} baseId={baseId} built={undefined} open={open} toggle={toggle} />;
+}
+
+function Table({ catalog, variants, stale, head, onChoose, baseId, built, open, toggle }: Props & { baseId: string; built: BuiltMachines[] | undefined; open: ReadonlySet<string>; toggle: (key: string) => void }) {
+  const t = useT();
+  const text = t.productionVariants;
   const comparison = useMemo(() => compareVariants(catalog, variants, baseId, built), [catalog, variants, baseId, built]);
   const item = (itemId: string) => gameName('item', itemId, catalog.items.find(i => i.id === itemId)?.name ?? itemId);
   const itemOf = (itemId?: string) => catalog.items.find(i => i.id === itemId);

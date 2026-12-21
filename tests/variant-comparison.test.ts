@@ -12,12 +12,13 @@ function fixture() {
     buildings: [{ id: 'constructor', name: 'Конструктор', nameEn: 'Constructor', power: 4 }, { id: 'awesome-sink', name: 'Утилизатор', nameEn: 'Sink', power: 30 }],
     recipes: [
       { id: 'plate', name: 'Пластина', nameEn: 'Plate', buildingId: 'constructor', seconds: 6, inputs: [{ itemId: 'ore', amount: 3 }], outputs: [{ itemId: 'plate', amount: 2 }], alternate: false, category: 'test' },
-      { id: 'alt-plate', name: 'Пластина 2', nameEn: 'Plate 2', buildingId: 'constructor', seconds: 6, inputs: [{ itemId: 'ore', amount: 2 }], outputs: [{ itemId: 'plate', amount: 2 }], alternate: true, category: 'test' },
+      { id: 'alt-plate', name: 'Пластина 2', nameEn: 'Plate 2', buildingId: 'constructor', seconds: 6, inputs: [{ itemId: 'ore', amount: 3 }], outputs: [{ itemId: 'plate', amount: 2 }], alternate: true, category: 'test' },
     ],
     miners: [{ id: 'miner', name: 'Бур', rate: 60, power: 5, resourceIds: ['ore', 'water'] }],
     belts: [{ id: 'belt', name: 'Лента', rate: 60 }], pipes: [{ id: 'pipe', name: 'Труба', rate: 300 }], categories: [],
   };
   const plan = createDefaultPlan(catalog); plan.settings.objective = 'power';
+  plan.settings.enabledRecipeIds = ['plate', 'alt-plate'];
   plan.sources = [
     { id: 'node', itemId: 'ore', kind: 'node', count: 10, purity: 1, clock: 200, minerId: 'miner', limit: 240 },
     { id: 'node2', itemId: 'ore', kind: 'node', count: 10, purity: 1, clock: 100, minerId: 'miner', limit: 60 },
@@ -70,6 +71,11 @@ describe('сравнение вариантов производства', () =>
     expect(row(rows, 'output:plate').group).toBe('outputs');
   });
 
+  it('разница в пределах допуска равенства не показывается', () => {
+    const f = fixture();
+    const rows = compareVariants(f.catalog, [variant(f, 'a', { power: 50 }), variant(f, 'b', { power: 50 + 1e-12 })], 'a').rows;
+    expect(row(rows, 'power').cells.map(c => c.delta)).toEqual([null, null]);
+  });
   it('разница считается к выбранному варианту, у него самого — null', () => {
     const f = fixture();
     const rows = compareVariants(f.catalog, [variant(f, 'a', { power: 50 }), variant(f, 'b', { power: 40 }), variant(f, 'c', { power: 65 })], 'b').rows;
@@ -94,9 +100,11 @@ describe('сравнение вариантов производства', () =>
   it('вариант с ошибкой или с бросившей постройкой даёт null, остальные считаются', () => {
     const f = fixture();
     const bad = variant(f, 'bad'); bad.result.status = 'error';
-    const throwing = variant(f, 'throwing'); throwing.plan.sources = [];
+    const throwing = variant(f, 'throwing', { recipe: 'missing-recipe' });
+    expect(() => buildConstruction(f.catalog, throwing.plan, throwing.result)).toThrow();
     const comparison = compareVariants(f.catalog, [variant(f, 'a'), bad, throwing], 'a');
-    for (const r of comparison.rows.filter(r => r.group !== 'rebuild')) expect(r.cells[1].value, r.key).toBeNull();
+    for (const r of comparison.rows) for (const column of [1, 2]) expect(r.cells[column].value, `${r.key}:${column}`).toBeNull();
+    for (const r of comparison.rows.filter(r => ['buildings', 'recipes', 'power', 'peak', 'weighted', 'raw:ore'].includes(r.key))) expect(r.cells[0].value, r.key).not.toBeNull();
     expect(row(comparison.rows, 'buildings').cells[0].value).not.toBeNull();
     expect(row(comparison.rows, 'power').cells[0].value).toBe(50);
   });

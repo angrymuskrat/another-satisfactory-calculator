@@ -69,6 +69,7 @@ test('1440 px: видна таблица сравнения; 390 px: карто�
   await expect(table.getByRole('columnheader').nth(1)).toContainText('выбран');
   await expect(table.getByText('лучшее').first()).toBeVisible();
   const equal = table.getByRole('button', { name: /^Одинаково у всех · \d+$/ });
+  await expect(equal, 'в заказе с фиксированным выпуском выпуск равен у всех вариантов, группа обязана быть').toBeVisible();
   await equal.focus();
   await expect(equal).toHaveAttribute('aria-expanded', 'false');
   await page.keyboard.press('Enter');

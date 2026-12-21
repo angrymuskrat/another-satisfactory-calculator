@@ -35,9 +35,11 @@ const machineKey = (buildingId: string, recipeId?: string) => `${buildingId}\u00
 function facts(catalog: Catalog, variant: ProductionVariant): Facts {
   if (!hasSolution(variant.result)) return { result: null, model: null, recipeIds: [], weighted: null, distinctRecipes: null };
   const { plan, result } = variant;
+  const model = attempt(() => buildConstruction(catalog, plan, result));
+  if (!model) return { result: null, model: null, recipeIds: [], weighted: null, distinctRecipes: null };
   return {
     result,
-    model: attempt(() => buildConstruction(catalog, plan, result)),
+    model,
     recipeIds: [...new Set(result.steps.filter(step => step.cycles > 0).map(step => step.recipeId))],
     weighted: weightedResources(plan, result),
     distinctRecipes: attempt(() => buildComplexity(plan, result).distinctRecipes),
@@ -51,7 +53,7 @@ function mark(values: (number | null)[], baseIndex: number, higherIsBetter = fal
   const base = values[baseIndex];
   return { equal, cells: values.map((value, index) => ({
     value, best: target !== null && value !== null && same(value, target),
-    delta: index === baseIndex || value === null || base === null ? null : value - base,
+    delta: index === baseIndex || value === null || base === null || same(value, base) ? null : value - base,
   })) };
 }
 

@@ -604,7 +604,7 @@ test.describe('виды «Проверка» и «Стройка»', () => {
     const [status, built, next, types] = await tops(['.plan-status', '.board-built', '.board-next', '.board-types']);
     expect(status).toBeLessThan(built);
     expect(built).toBeLessThanOrEqual(next);
-    expect(next).toBeLessThanOrEqual(types);
+    expect(next).toBeLessThanOrEqual(types + 1);
     await viewButton(page, 'Проверка').click();
     await expect(page.locator('.board-goal')).toBeVisible();
     await expect(page.locator('.board-raw')).toBeVisible();

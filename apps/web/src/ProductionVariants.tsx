@@ -50,7 +50,7 @@ export function ProductionVariants({ catalog, plan: currentPlan, setPlan, solver
   const hasVariants = !!report?.workingPlans?.length || report?.variants.some(v => hasSolution(v.result));
   const showCards = report !== null && choosing;
   const baseline = report?.variants[0];
-  const variants = report?.variants.filter(v => !v.sameAs);
+  const variants = useMemo(() => report?.variants.filter(v => !v.sameAs), [report]);
   const merged = report?.variants.filter(v => v.sameAs).map(v => {
     const other = report.variants.find(o => o.id === v.sameAs);
     return text.merged(renderMessage(v.label, t), other && renderMessage(other.label, t));
