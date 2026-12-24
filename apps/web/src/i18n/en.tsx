@@ -1499,7 +1499,7 @@ export const en: Messages = {
   },
   beltGroups: {
     summary: (count: number) => `Split into ${count} groups`,
-    machines: (count: number) => countOf(count, 'machine', 'machines'),
+    groupsOf: (groups: number, machines: number) => `${countOf(groups, 'group', 'groups')} of ${countOf(machines, 'machine', 'machines')}`,
     input: 'Input',
     output: 'Output',
     none: 'none',

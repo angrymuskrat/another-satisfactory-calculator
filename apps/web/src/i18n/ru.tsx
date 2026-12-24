@@ -1496,7 +1496,7 @@ export const ru = {
   },
   beltGroups: {
     summary: (count: number) => `Разделить на ${count} ${plural('ru', count, { one: 'группу', few: 'группы', many: 'групп', other: 'группы' })}`,
-    machines: (count: number) => `${count} ${plural('ru', count, { one: 'машина', few: 'машины', many: 'машин', other: 'машины' })}`,
+    groupsOf: (groups: number, machines: number) => `${groups} ${plural('ru', groups, { one: 'группа', few: 'группы', many: 'групп', other: 'группы' })} по ${machines} ${plural('ru', machines, { one: 'машине', few: 'машины', many: 'машин', other: 'машины' })}`,
     input: 'Вход',
     output: 'Выход',
     none: 'нет',

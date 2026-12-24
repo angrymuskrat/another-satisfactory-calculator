@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { compareVariants, type ComparisonRow } from '../apps/web/src/variantComparison';
+import { displayMetric } from '../apps/web/src/displayNumber';
 import { buildConstruction } from '../packages/domain/construction';
 import { createDefaultPlan } from '../packages/domain/defaults';
 import { plainText } from '../packages/domain/messages';
@@ -91,6 +92,21 @@ describe('сравнение вариантов производства', () =>
     expect(row(rows, 'output:plate').cells[1].delta).toBeCloseTo(0.001, 12);
     expect(row(rows, 'output:plate').cells.map(c => c.best)).toEqual([false, true]);
     expect(row(rows, 'power').cells[1].delta).toBeCloseTo(0.01, 12);
+  });
+
+  it('мощность: разница берётся между теми же числами, что стоят в ячейках', () => {
+    const f = fixture();
+    const shown = (power: number) => displayMetric(power);
+    const rows = compareVariants(f.catalog, [variant(f, 'a', { power: 1 }), variant(f, 'b', { power: 1.005 })], 'a').rows;
+    expect([shown(1), shown(1.005)]).toEqual(['1', '1,01']);
+    expect(row(rows, 'power').cells[1].delta).toBeCloseTo(0.01, 12);
+  });
+
+  it('мощность меньше 0,01 МВт: разные значения в экспоненте дают их точную разницу', () => {
+    const f = fixture();
+    const rows = compareVariants(f.catalog, [variant(f, 'a', { power: 0.003 }), variant(f, 'b', { power: 0.007 })], 'a').rows;
+    expect(row(rows, 'power').equal).toBe(false);
+    expect(row(rows, 'power').cells[1].delta).toBeCloseTo(0.004, 12);
   });
 
   it('разница считается к выбранному варианту, у него самого — null', () => {

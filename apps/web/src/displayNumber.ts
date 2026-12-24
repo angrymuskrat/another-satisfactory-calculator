@@ -5,7 +5,6 @@ export const METRIC_DIGITS = 2;
 const SCALE = 10 ** DISPLAY_DIGITS;
 const NOISE = 1e-9;
 const TINY = 0.5 / SCALE;
-const LIMIT_DIGITS = 6;
 
 const isTiny = (value: number) => value > 0 && value < TINY;
 
@@ -26,10 +25,17 @@ export function displayNumber(value: number): string {
 
 /** The limit itself may have more than three decimals and is shown whole: rounding it down would show a clock below the exact one. */
 export function displayClock(clock: number, limit: number): string {
-  return formatNumber(roundClockUp(clock, limit), LIMIT_DIGITS);
+  const shown = roundClockUp(clock, limit);
+  return formatNumber(shown, Math.max(DISPLAY_DIGITS, (String(shown).split('.')[1] ?? '').length));
 }
 
-export const displayMetric = (value: number) => value !== 0 && Math.abs(value) < 10 ** -METRIC_DIGITS ? value.toExponential(3) : formatNumber(value, METRIC_DIGITS);
+const isTinyMetric = (value: number) => value !== 0 && Math.abs(value) < 10 ** -METRIC_DIGITS;
+
+export const displayMetric = (value: number) => isTinyMetric(value) ? value.toExponential(3) : formatNumber(value, METRIC_DIGITS);
+
+/** The number displayMetric prints: Intl and Math.round disagree on halves such as 1.005, so the rounding is taken from Intl. */
+export const roundMetric = (value: number) => isTinyMetric(value) ? value
+  : Number(new Intl.NumberFormat('en-US', { maximumFractionDigits: METRIC_DIGITS, useGrouping: false }).format(value));
 
 export const shownText = (value: number, clockLimit?: number) => clockLimit === undefined ? displayNumber(value) : displayClock(value, clockLimit);
 

@@ -11,6 +11,7 @@ import gameCatalog from '../packages/game-data/catalog.json';
 import { Construction } from '../apps/web/src/Construction';
 import type { ConstructionMarks } from '../apps/web/src/useConstructionMarks';
 import { setActiveLocale } from '../apps/web/src/i18n/active';
+import { en } from '../apps/web/src/i18n/en';
 
 const catalog = gameCatalog as unknown as Catalog;
 afterEach(() => setActiveLocale({ id: 'ru', tag: 'ru-RU' }));
@@ -21,19 +22,19 @@ const solid = () => false;
 
 describe('группы блока по ленте', () => {
   it('делит 77 машин на три почти равные группы по входу в 30/мин', () => {
-    expect(beltGroups(plates, solid, transport)).toEqual({ sizes: [26, 26, 25],
+    expect(beltGroups(plates, solid, transport)).toEqual({ sizes: [{ machines: 26, groups: 2 }, { machines: 25, groups: 1 }],
       limiting: { itemId: 'iron-ingot', direction: 'input', carrier: 'belt', perMachine: 30, capacity: 780 } });
   });
 
   it('не делит блок, который входит в одну ленту, и делит с первой лишней машины', () => {
     expect(beltGroups({ ...plates, count: 26 }, solid, transport)).toBeNull();
-    expect(beltGroups({ ...plates, count: 27 }, solid, transport)?.sizes).toEqual([14, 13]);
+    expect(beltGroups({ ...plates, count: 27 }, solid, transport)?.sizes).toEqual([{ machines: 14, groups: 1 }, { machines: 13, groups: 1 }]);
   });
 
   it('жидкость считает по трубе, самый тесный предмет называет в limiting', () => {
     const refinery = { count: 12, activeInputs: [{ itemId: 'water', rate: 180 }, { itemId: 'bauxite', rate: 120 }], activeOutputs: [] };
     const result = beltGroups(refinery, id => id === 'water', transport);
-    expect(result?.sizes).toEqual([3, 3, 3, 3]);
+    expect(result?.sizes).toEqual([{ machines: 3, groups: 4 }]);
     expect(result?.limiting.itemId).toBe('water');
     expect(result?.limiting.capacity).toBe(600);
     expect(result?.limiting.carrier).toBe('pipe');
@@ -41,8 +42,13 @@ describe('группы блока по ленте', () => {
 
   it('выход тоже ограничивает группу', () => {
     const result = beltGroups({ count: 10, activeInputs: [{ itemId: 'a', rate: 10 }], activeOutputs: [{ itemId: 'b', rate: 200 }] }, solid, transport);
-    expect(result?.sizes).toEqual([3, 3, 2, 2]);
+    expect(result?.sizes).toEqual([{ machines: 3, groups: 2 }, { machines: 2, groups: 2 }]);
     expect(result?.limiting).toEqual({ itemId: 'b', direction: 'output', carrier: 'belt', perMachine: 200, capacity: 780 });
+  });
+
+  it('миллион машин даёт не больше двух размеров групп', () => {
+    const result = beltGroups({ ...plates, count: 1_000_001 }, solid, transport);
+    expect(result?.sizes).toEqual([{ machines: 26, groups: 38451 }, { machines: 25, groups: 11 }]);
   });
 
   it('одна машина с потоком больше ленты, пустая группа и нулевой расход не дают разбиения', () => {
@@ -74,9 +80,17 @@ describe('группы блока в инструкции', () => {
     expect(markup).toContain('class="belt-groups"');
     expect(text(markup)).toContain('Разделить на 3 группы');
     const shown = text(markup);
-    expect(shown).toMatch(/26 машин Вход: Железный слиток 780 /);
-    expect(shown).toMatch(/25 машин Вход: Железный слиток 750 /);
+    expect(shown).toMatch(/2 группы по 26 машин Вход: Железный слиток 780 /);
+    expect(shown).toMatch(/1 группа по 25 машин Вход: Железный слиток 750 /);
     expect(shown).toContain('Теснее всего: Железный слиток, 30 на машину при 780 (Конвейерная лента ур. 5)');
+  });
+
+  it('блок из миллиона машин выводит строку на размер группы, а не на группу', () => {
+    const block = { ...plates, count: 1_000_001 } as unknown as ConstructionGroup;
+    const markup = renderToStaticMarkup(createElement(BeltGroups, { catalog, group: block, transport }));
+    expect(markup.match(/<li/g)).toHaveLength(2);
+    expect(text(markup)).toContain('Разделить на 38462 группы');
+    expect(text(markup)).toContain('38451 группа по 26 машин');
   });
 
   it('по-английски лента названа по-английски', () => {
@@ -84,6 +98,11 @@ describe('группы блока в инструкции', () => {
     const shown = text(html(factory(77, false)));
     expect(shown).toContain('(Conveyor Belt Mk.5)');
     expect(shown).not.toContain('Конвейерная');
+  });
+
+  it('английская строка размера группы склоняет оба числа', () => {
+    expect(en.beltGroups.groupsOf(2, 26)).toBe('2 groups of 26 machines');
+    expect(en.beltGroups.groupsOf(1, 1)).toBe('1 group of 1 machine');
   });
 
   it('теснее всего по жидкости — называется труба', () => {

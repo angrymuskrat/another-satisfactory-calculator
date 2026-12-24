@@ -749,7 +749,7 @@ details.field-help[open] > summary.field-help-toggle {
   cursor: pointer;
   color: var(--text-2);
 }
-.belt-groups ol {
+.belt-groups ul {
   margin: var(--space-2) 0;
   padding-left: var(--space-5);
 }

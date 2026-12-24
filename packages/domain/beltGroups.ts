@@ -1,7 +1,7 @@
 import type { ConstructionGroup, ConstructionModel } from './construction';
 
 export interface BeltGroups {
-  sizes: number[];
+  sizes: { machines: number; groups: number }[];
   limiting: { itemId: string; direction: 'input' | 'output'; carrier: 'belt' | 'pipe'; perMachine: number; capacity: number };
 }
 
@@ -24,5 +24,6 @@ export function beltGroups(
   if (!limiting || perGroup < 1 || group.count <= perGroup) return null;
   const groups = Math.ceil(group.count / perGroup);
   const base = Math.floor(group.count / groups), larger = group.count % groups;
-  return { sizes: Array.from({ length: groups }, (_, i) => base + (i < larger ? 1 : 0)), limiting };
+  const sizes = [{ machines: base + 1, groups: larger }, { machines: base, groups: groups - larger }].filter(size => size.groups > 0);
+  return { sizes, limiting };
 }

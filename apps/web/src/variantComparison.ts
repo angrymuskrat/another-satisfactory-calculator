@@ -4,7 +4,7 @@ import { buildingSummary } from '../../../packages/domain/buildingSummary';
 import type { Catalog, Plan, ProductionVariant, Result } from '../../../packages/domain/types';
 import { hasSolution } from '../../../packages/domain/types';
 import { usedResources } from './resultResources';
-import { displayMetric, displayNumber, METRIC_DIGITS, roundDisplay } from './displayNumber';
+import { displayMetric, displayNumber, roundDisplay, roundMetric } from './displayNumber';
 
 export type ComparisonGroup = 'key' | 'outputs' | 'cost' | 'logistics' | 'rebuild';
 export interface ComparisonCell { value: number | null; best: boolean; delta: number | null; partial?: boolean }
@@ -33,10 +33,9 @@ const sum = (values: number[]) => values.reduce((total, value) => total + value,
 /** How the table shows a row: cells with the same text are equal, and the difference is taken between shown values. */
 export type Precision = 'number' | 'metric';
 export const rowPrecision = (key: string): Precision => key === 'power' || key === 'peak' ? 'metric' : 'number';
-const METRIC_SCALE = 10 ** METRIC_DIGITS;
 const SHOWN: Record<Precision, { text: (value: number) => string; round: (value: number) => number }> = {
   number: { text: displayNumber, round: roundDisplay },
-  metric: { text: displayMetric, round: value => Math.round(value * METRIC_SCALE) / METRIC_SCALE },
+  metric: { text: displayMetric, round: roundMetric },
 };
 const machineKey = (buildingId: string, recipeId?: string) => `${buildingId}\u0000${recipeId ?? ''}`;
 

@@ -17,12 +17,12 @@ export function BeltGroups({ catalog, group, transport }: { catalog: Catalog; gr
   const { limiting } = split;
   const line = transport[limiting.carrier], carrier = gameName(limiting.carrier, line.id, line.name);
   return <details className="belt-groups">
-    <summary>{t.beltGroups.summary(split.sizes.length)}</summary>
-    <ol>{split.sizes.map((size, i) => <li key={i}>
-      <strong>{t.beltGroups.machines(size)}</strong>
-      <span>{t.beltGroups.input}: {flows(size, group.activeInputs) || t.beltGroups.none}</span>
-      <span>{t.beltGroups.output}: {flows(size, group.activeOutputs) || t.beltGroups.none}</span>
-    </li>)}</ol>
+    <summary>{t.beltGroups.summary(split.sizes.reduce((total, size) => total + size.groups, 0))}</summary>
+    <ul>{split.sizes.map(({ machines, groups }) => <li key={machines}>
+      <strong>{t.beltGroups.groupsOf(groups, machines)}</strong>
+      <span>{t.beltGroups.input}: {flows(machines, group.activeInputs) || t.beltGroups.none}</span>
+      <span>{t.beltGroups.output}: {flows(machines, group.activeOutputs) || t.beltGroups.none}</span>
+    </li>)}</ul>
     <p className="hint">{t.beltGroups.tightest(name(limiting.itemId), displayNumber(limiting.perMachine), displayNumber(limiting.capacity), carrier)}</p>
   </details>;
 }

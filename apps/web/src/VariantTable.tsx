@@ -85,7 +85,7 @@ function Table({ catalog, variants, stale, head, onChoose, baseId, built, open, 
     if (row.group === 'cost') return number;
     return `${number}${text.piecesSuffix}`;
   };
-  const signed = (delta: number) => `${delta > 0 ? '+' : '−'}${displayNumber(Math.abs(delta))}`;
+  const signed = (row: ComparisonRow, delta: number) => `${delta > 0 ? '+' : '−'}${(rowPrecision(row.key) === 'metric' ? displayMetric : displayNumber)(Math.abs(delta))}`;
   const cell = (row: ComparisonRow, c: ComparisonCell, index: number) => {
     if (c.value === null) return <td key={index} className="variant-no-data">{text.tableNoData}</td>;
     const share = row.limitShare?.[index];
@@ -94,7 +94,7 @@ function Table({ catalog, variants, stale, head, onChoose, baseId, built, open, 
       {c.best && <small className="variant-best">{text.tableBest}</small>}
       {c.partial && <small>{text.tablePartial}</small>}
       {share != null && <small>{text.tableLimitShare(`${displayNumber(share * 100)}%`)}</small>}
-      {!!c.delta && <small>{text.tableVersus(signed(c.delta))}</small>}
+      {!!c.delta && <small>{text.tableVersus(signed(row, c.delta))}</small>}
     </td>;
   };
   const columns = variants.length + 1;
