@@ -287,7 +287,7 @@ describe('фразы реальных расчётов совпадают с п�
       expect(errorsOf(budget.catalog, budget.plan, overBudget)).toEqual(['Нарушен бюджет физических машин.']);
 
       const mined = beltFixture();
-      mined.catalog.miners = [{ id: 'miner', name: 'Miner', rate: 100, power: 5, resourceIds: ['ore'] }];
+      mined.catalog.miners = [{ id: 'miner', name: 'Miner', rate: 60, power: 5, resourceIds: ['ore'] }];
       mined.plan.sources[0] = { ...mined.plan.sources[0], kind: 'node', count: 2, minerId: 'miner' };
       const minedResult = solve(mined.catalog, mined.plan, highs, performance.now() + 4000);
       expect(minedResult.status).toBe('approximate');
