@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Миры и фабрики: макет REC-3</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Sans+Condensed:wght@500;600&family=Golos+Text:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  font-family:var(--font-text);font-size:87.5%;color:var(--text);background:var(--bg);color-scheme:dark;font-synthesis:none;
+  --font-text:"Golos Text",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --font-label:"Fira Sans Condensed","Arial Narrow",sans-serif;
+  --font-number:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  --bg:#121110;--dot:#201e1c;--surface:#191816;--surface-raised:#201f1c;--surface-hover:#292724;--surface-sunken:#141312;
+  --surface-nav:#141312;--surface-nav-veil:#141312f2;
+  --border-subtle:#252320;--border:#302e2a;--border-strong:#3f3c37;--border-hover:#55514b;
+  --text:#ebe8e2;--text-2:#ccc9c2;--text-3:#b2afa9;--muted:#97938c;--placeholder:#8b8781;
+  --accent:#f0912f;--accent-hover:#ffa64d;--accent-soft:#f0912f1a;--accent-line:#f0912f66;--accent-text:#f6b36d;--on-accent:#1b1208;
+  --steel-soft:#93b6cb1a;--steel-line:#93b6cb4d;--steel-text:#b8d0de;
+  --green:#82c39d;--success-bg:#17231c;--success-border:#2f4a3a;--success-text:#a9d3b8;
+  --warning-bg:#2a2314;--warning-border:#57462a;--warning-text:#e3c27a;
+  --danger:#e98a7c;--danger-bg:#2c1a17;--danger-border:#6b3a33;
+  --tint-2:#ffffff08;--shadow-2:0 14px 44px #0009;
+  --hazard-warning:repeating-linear-gradient(-45deg,var(--warning-text) 0 7px,var(--warning-bg) 7px 14px);
+  --select-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2397938c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --radius-sm:2px;--radius-md:3px;
+  --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;--space-7:32px;
+  --text-xs:.857rem;--text-sm:.929rem;--text-md:1rem;--text-lg:1.214rem;--text-xl:1.571rem;--text-2xl:1.786rem;
+  --motion-base:180ms;--motion-ease:cubic-bezier(.2,0,0,1);
+  --gutter:39px;--rail:215px;--mock:0px;
+}
+@media(min-width:1600px){:root{font-size:93.75%;--gutter:52px;--rail:235px}}
+@media(max-width:1180px){:root{--gutter:23px;--rail:180px}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+::selection{background:var(--accent);color:var(--on-accent)}
+body{margin:0;line-height:1.65;background:var(--bg);background-image:radial-gradient(var(--dot) 1px,transparent 1px);background-size:24px 24px;scrollbar-color:var(--border-strong) var(--bg)}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;padding:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+h1,h2,h3,p,ul,dl,dd{margin:0}
+ul{padding:0;list-style:none}
+svg{flex:none}
+.num{font-family:var(--font-number);font-variant-numeric:tabular-nums}
+
+/* Служебная полоса макета: в приложении её нет. */
+.mock{position:sticky;top:0;z-index:50;background:#0b0a0a;border-bottom:1px dashed var(--border-hover);padding:8px 16px;display:flex;flex-wrap:wrap;gap:6px 20px;font-size:12px}
+.mock div{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.mock span{color:var(--muted);margin-right:4px}
+.mock button{border:1px dashed var(--border-hover);border-radius:2px;padding:2px 8px;color:var(--text-3);min-height:24px}
+.mock button[aria-pressed=true]{border-style:solid;border-color:var(--text-2);color:var(--text);background:var(--surface-raised)}
+.phone{display:none;padding:24px;justify-content:center}
+.phone iframe{width:390px;height:844px;border:1px solid var(--border-hover);background:var(--bg)}
+body.is-phone .phone{display:flex}
+body.is-phone .app{display:none}
+
+/* Оболочка */
+.app{display:flex;min-height:100vh}
+.sidebar{width:var(--rail);position:fixed;inset:var(--mock) auto 0 0;background:var(--surface-nav);border-right:1px solid var(--border-subtle);padding:24px 16px;z-index:30}
+.brand{display:flex;align-items:center;gap:var(--space-3);padding:0 9px;font:600 var(--text-lg)/1.1 var(--font-label);letter-spacing:.01em}
+.brand small{display:block;margin-top:4px;font:500 var(--text-xs)/1.1 var(--font-label);letter-spacing:.14em;color:var(--text-3)}
+.brand-mark{display:grid;place-items:center;flex:none;width:40px;height:43px;background:var(--accent);color:var(--on-accent);clip-path:polygon(0 0,75% 0,100% 25%,100% 100%,0 100%)}
+.nav{margin-top:40px}
+.nav button{display:flex;align-items:center;gap:var(--space-3);width:100%;text-align:left;padding:11px 12px;margin-bottom:4px;border-radius:var(--radius-md);color:var(--text-3);font-size:var(--text-sm)}
+.nav button:hover{background:var(--tint-2)}
+.nav [aria-current]{color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent-line)}
+.nav .short{display:none}
+.shell{margin-left:var(--rail);flex:1;min-width:0}
+.header{position:sticky;top:var(--mock);z-index:25;background:var(--bg);border-bottom:1px solid var(--border-subtle)}
+.topbar{min-height:52px;padding:0 var(--gutter);display:flex;align-items:center;gap:var(--space-5);font-size:var(--text-sm)}
+.crumb{color:var(--text-2);white-space:nowrap}
+.lang{border:1px solid var(--border-strong);border-radius:var(--radius-sm);height:32px;padding:0 10px;color:var(--text-3);font:600 var(--text-xs) var(--font-label);letter-spacing:.12em}
+.sidebar .lang{display:none}
+main{max-width:1660px;padding:28px var(--gutter) 64px}
+
+/* Состояние сохранения */
+.save{margin-left:auto;display:flex;align-items:center;gap:var(--space-3);min-width:0;min-height:34px}
+.save .who{color:var(--text-2);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.save .what{display:inline-flex;align-items:center;gap:var(--space-2);white-space:nowrap;color:var(--text-3)}
+.save .what::before{content:"";width:7px;height:7px;border-radius:999px;background:var(--green)}
+.save[data-s=saving] .what::before{background:transparent;border:1px solid var(--text-3)}
+.save[data-s=draft] .what{color:var(--warning-text)}.save[data-s=draft] .what::before{background:var(--warning-text)}
+.save[data-s=error] .what,.save[data-s=conflict] .what{color:var(--danger);font-weight:600}
+.save[data-s=error] .what::before,.save[data-s=conflict] .what::before{background:var(--danger)}
+.strip{border-top:1px solid var(--danger-border);background:var(--danger-bg);padding:10px var(--gutter);display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-5);font-size:var(--text-sm)}
+.strip p{flex:1 1 380px;color:var(--text-2);line-height:1.5;max-width:90ch}
+.strip strong{color:var(--danger);font-weight:600}
+
+/* Кнопки и поля */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:38px;padding:0 17px;border-radius:var(--radius-sm);font-size:var(--text-sm);font-weight:600;background:var(--surface-raised);border:1px solid var(--border-strong);color:var(--text-2)}
+.btn:hover{background:var(--surface-hover)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.primary:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
+.btn.danger{background:var(--danger-bg);border-color:var(--danger-border);color:var(--danger)}
+.btn.danger:hover{border-color:var(--danger)}
+.btn.sm{min-height:32px;padding:0 13px}
+.btn:disabled{background:var(--surface-raised);border-color:var(--border);color:var(--muted);cursor:not-allowed}
+.link{color:var(--accent-text);font-size:var(--text-sm);font-weight:500;min-height:32px;padding:0 6px;border-radius:var(--radius-sm)}
+.link:hover{background:var(--tint-2)}
+.link.quiet{color:var(--text-3)}.link.quiet:hover{color:var(--text)}
+.link.red{color:var(--danger)}
+label.field{display:block;font-size:var(--text-sm);color:var(--text-3)}
+input[type=text],select{display:block;width:100%;height:39px;margin-top:4px;background:var(--surface-sunken);border:1px solid var(--border);border-radius:var(--radius-md);padding:0 11px;color:var(--text);caret-color:var(--accent)}
+input:hover,select:hover{border-color:var(--border-hover)}
+select{appearance:none;background-image:var(--select-arrow);background-repeat:no-repeat;background-position:right 10px center;padding-right:32px}
+
+/* Страница */
+.head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-3);margin-bottom:var(--space-5)}
+h1{font:600 var(--text-2xl)/1.25 var(--font-label);letter-spacing:.005em}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
+.stack{display:grid;gap:var(--space-5)}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md)}
+.pad{padding:var(--space-5)}
+.world-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:var(--space-3);padding:var(--space-5) var(--space-5) 0}
+h2{font:600 var(--text-xl)/1.25 var(--font-label);letter-spacing:.005em;overflow-wrap:anywhere}
+.sub{font-size:var(--text-sm);color:var(--text-3)}
+.facts{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-6);padding:var(--space-3) var(--space-5) var(--space-5);font-size:var(--text-sm)}
+.facts div{display:flex;gap:var(--space-2);align-items:baseline}
+.facts dt{color:var(--text-3)}
+.facts dd{color:var(--text)}
+.facts .num{font-size:var(--text-md)}
+.list>li{border-top:1px solid var(--border)}
+.factory{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.25fr) auto;gap:var(--space-1) var(--space-5);align-items:center;padding:var(--space-3) var(--space-5)}
+.factory.open{background:var(--accent-soft)}
+.factory h3{display:flex;flex-wrap:wrap;align-items:center;gap:2px var(--space-2);font-size:var(--text-md);font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+.tag{padding:2px 7px;border-radius:var(--radius-sm);font:600 var(--text-xs)/1.4 var(--font-label);letter-spacing:.12em;text-transform:uppercase;vertical-align:1px;color:var(--accent-text);box-shadow:inset 0 0 0 1px var(--accent-line)}
+.state{font-size:var(--text-sm);color:var(--text-3);line-height:1.5}
+.state .bad{color:var(--danger);font-weight:600}
+.lag{color:var(--steel-text)}
+.stale{color:var(--warning-text)}
+.save .world{color:var(--text-3);font-weight:400}
+[tabindex="-1"]:focus{outline:none}
+.factory .row{justify-content:flex-end;gap:var(--space-1) var(--space-2)}
+.foot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:var(--space-2);border-top:1px solid var(--border);padding:var(--space-3) var(--space-5)}
+.none{padding:var(--space-4) var(--space-5);border-top:1px solid var(--border);font-size:var(--text-sm);color:var(--text-3)}
+.hazard{border:4px solid transparent;background:linear-gradient(var(--surface),var(--surface)) padding-box,var(--hazard-warning) border-box}
+.info{border-color:var(--steel-line)}
+.info .pad,.note{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-3) var(--space-5)}
+.info p,.note p{flex:1 1 380px;max-width:70ch;font-size:var(--text-sm);color:var(--text-2)}
+
+/* Подтверждение раскрывается под своей строкой. */
+.ask{border-top:1px solid var(--border);background:var(--surface-sunken);padding:var(--space-4) var(--space-5);font-size:var(--text-sm);color:var(--text-2);animation:in var(--motion-base) var(--motion-ease)}
+.ask :is(h3,h4){margin:0 0 var(--space-2);font-size:var(--text-md);font-weight:600;color:var(--text)}
+.ask p{max-width:75ch}
+.ask .field{max-width:360px;margin-bottom:var(--space-3)}
+.ask .row{margin-top:var(--space-4)}
+.diff{display:grid;gap:var(--space-2);margin-top:var(--space-2)}
+.diff dt{font-weight:600;color:var(--text)}
+.diff .off{color:var(--danger)}
+.diff dd{color:var(--text-2);max-width:90ch}
+@keyframes in{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.empty{border-style:dashed;border-color:var(--border-strong)}
+.empty p{max-width:65ch;color:var(--text-2);margin-top:var(--space-2)}
+.empty ol{margin:var(--space-4) 0;padding-left:20px;color:var(--text-2);max-width:65ch}
+.inline-form{display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:flex-end}
+.inline-form .field{flex:0 1 320px}
+
+/* Экран расчёта: только то, что нужно для строки состояния */
+.toolbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:var(--space-3);border-block:1px solid var(--border-subtle);padding:10px 0;margin-bottom:var(--space-5)}
+.toolbar input{height:32px;margin:0;width:260px;background:transparent;border-color:transparent;font-weight:500}
+.plan{max-width:960px}
+.plan .label{font:600 var(--text-sm) var(--font-label);letter-spacing:.1em;text-transform:uppercase;color:var(--text-3)}
+.goal{display:flex;justify-content:space-between;gap:var(--space-3);padding:var(--space-3) 0;border-bottom:1px solid var(--border)}
+.goal .num{font-size:var(--text-lg)}
+.note{margin-bottom:var(--space-5);max-width:960px}
+.note .field{flex:0 1 240px}
+
+.toast{position:fixed;right:24px;bottom:24px;z-index:60;max-width:min(460px,calc(100vw - 34px));background:var(--surface-raised);border:1px solid var(--border-hover);border-radius:var(--radius-md);box-shadow:var(--shadow-2);padding:13px 16px;font-size:var(--text-sm)}
+
+/* Состояния стоят одной колонкой при любом наборе кнопок в строке. */
+@media(min-width:1321px){
+  .list{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.25fr) 34rem;column-gap:var(--space-5)}
+  .list>li,.list .factory{display:grid;grid-column:1/-1;grid-template-columns:subgrid}
+  .list .ask{grid-column:1/-1}
+}
+@media(max-width:1320px){
+  .factory{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .factory .row{grid-column:1/-1;justify-content:flex-start;margin-left:-6px}
+  .factory .row .btn:first-child{margin-left:6px}
+}
+@media(max-width:720px){
+  :root{--gutter:17px}
+  .app{display:block}
+  .sidebar{position:static;width:auto;border:0;padding:10px var(--gutter) 0;background:var(--surface-nav)}
+  .brand small{display:none}.brand{padding:0;gap:var(--space-2)}.brand-mark{width:28px;height:29px;font-size:14px}
+  .nav{display:flex;gap:var(--space-1);margin-top:10px;overflow-x:auto;scrollbar-width:none}
+  .nav button{width:auto;padding:8px;margin:0;white-space:nowrap}
+  .nav svg,.nav .full{display:none}.nav .short{display:inline}
+  .nav [aria-current]{box-shadow:inset 0 -2px var(--accent)}
+  .shell{margin:0}
+  .header{background:var(--surface-nav-veil);border-bottom-color:var(--border-strong)}
+  .topbar{min-height:0;padding-block:5px;gap:var(--space-3)}
+  .crumb,.save .world{display:none}
+  .topbar .lang,.topbar:has(.save:empty){display:none}
+  .sidebar .lang{display:block;margin-left:auto;height:30px}
+  .head>.row{margin-left:-6px}
+  .head>.row .btn{margin-left:6px}
+  .save{margin:0;flex:1;justify-content:space-between}
+  .strip .btn{flex:1 1 100%}.strip p{flex-basis:100%}
+  main{padding-top:20px}
+  .head>.row{width:100%}
+  .world-head,.pad{padding:18px 18px 0}.pad{padding-bottom:18px}
+  .facts{display:grid;grid-template-columns:auto 1fr;gap:2px var(--space-4);padding:var(--space-3) 18px 18px}
+  .facts div{display:contents}
+  .factory{grid-template-columns:minmax(0,1fr);padding:var(--space-4) 18px}
+  .factory .row{margin-top:var(--space-2)}
+  .ask,.foot,.none{padding-inline:18px}
+  .ask .row .btn,.inline-form .btn,.note .btn{flex:1 1 100%}
+  .ask .field,.inline-form .field,.note .field{flex:1 1 100%;max-width:none}
+  .link,.btn.sm{min-height:38px}
+  .toast{right:17px;bottom:16px}
+}
+</style>
+</head>
+<body>
+<div class="mock" id="mock" role="group" aria-label="Переключатели макета"></div>
+<div class="phone"><iframe title="Макет на экране 390 пикселей"></iframe></div>
+<div class="app" id="app"></div>
+<div id="live" class="toast" role="status" hidden></div>
+
+<script>
+const embed = new URLSearchParams(location.search).has('embed');
+const OPTIONS = {
+  screen: { label: 'Экран', values: { worlds: 'Миры и фабрики', planner: 'Расчёт' } },
+  data: { label: 'Данные', values: { normal: 'Обычные', legacy: 'Есть фабрики без мира', empty: 'Пусто', guest: 'Гость' } },
+  save: { label: 'Сохранение', values: { saved: 'Сохранено', saving: 'Сохраняется', error: 'Сбой', conflict: 'Конфликт вкладок', draft: 'План без фабрики' } },
+  width: { label: 'Ширина', values: { wide: 'По окну', phone: '390 px' } },
+};
+const state = { screen: 'worlds', data: 'normal', save: 'saved', width: 'wide', ask: null, saved: '14:32', draftName: 'Моя первая фабрика', then: null };
+for (const [key, value] of new URLSearchParams(location.hash.slice(1))) if (OPTIONS[key]?.values[value]) state[key] = value;
+if (embed) state.width = 'wide';
+
+const seed = () => ({
+  worlds: [
+    { id: 'main', name: 'Основной мир', recipes: 214, alt: 61, buildings: 17, belt: 'ур. 5, 780/мин', pipe: 'ур. 2, 600 м³/мин', clock: 'открыт', nodes: 4 },
+    { id: 'coop', name: 'Кооператив с соседями', recipes: 97, alt: 8, buildings: 9, belt: 'ур. 3, 270/мин', pipe: 'ур. 1, 300 м³/мин', clock: 'закрыт', nodes: 0 },
+    { id: 'test', name: 'Проба с нуля', recipes: 12, alt: 0, buildings: 3, belt: 'ур. 1, 60/мин', pipe: 'ур. 1, 300 м³/мин', clock: 'закрыт', nodes: 0 },
+  ],
+  factories: [
+    { id: 'frames', world: 'main', name: 'Тяжёлые каркасы, северное плато', goal: 'Тяжёлый модульный каркас, 10/мин' },
+    { id: 'motors', world: 'main', name: 'Моторы', goal: 'Мотор, 25/мин; Статор, 5/мин', at: '21 декабря, 23:10', on: ['Альт.: стальной ротор', 'Альт.: статор из сверхпроволоки', 'Альт.: высокоточный мотор', 'Альт.: железная труба', 'Альт.: сплавленная проволока', 'Альт.: литой винт', 'Технология: конвейерная лента ур. 5'], off: [] },
+    { id: 'computers', world: 'main', name: 'Компьютеры у нефти', goal: 'Компьютер, 7,5/мин', at: '18 декабря, 20:47', on: ['Альт.: кварцевый компьютер', 'Альт.: катерийная плата', 'Альт.: электродная плата'], off: ['Альт.: пластиковый ограничитель ИИ'] },
+    { id: 'plastic', world: 'main', name: 'Пластик и резина', goal: 'Пластик, 120/мин; Резина, 60/мин', at: null },
+    { id: 'steel', world: 'coop', name: 'Сталь на всех', goal: 'Стальная балка, 45/мин', at: '20 декабря, 19:05' },
+  ],
+  legacy: [
+    { id: 'l1', world: null, name: 'Моя фабрика', goal: 'Усиленная железная пластина, 20/мин', at: null },
+    { id: 'l2', world: null, name: 'Моя фабрика (копия)', goal: 'Модульный каркас, 5/мин', at: null },
+    { id: 'l3', world: null, name: 'Топливо', goal: 'Топливо, 240 м³/мин', at: null },
+  ],
+});
+let db, openId;
+function reset() {
+  const all = seed();
+  state.ask = null; state.then = null; openId = 'frames'; db = { worlds: all.worlds, factories: all.factories };
+  if (state.data === 'legacy') db.factories.push(...all.legacy);
+  if (state.data === 'empty') { db = { worlds: [], factories: [] }; openId = null; }
+  if (state.data === 'guest') { db.worlds = db.worlds.slice(1, 2); db.factories = db.factories.filter(f => f.world === 'coop'); openId = 'steel'; }
+}
+reset();
+const startAsk = new URLSearchParams(location.hash.slice(1)).get('ask');
+if (startAsk) { const [kind, id] = startAsk.split(':'); state.ask = { kind, id }; }
+
+const esc = text => String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const shown = f => f.draft ?? f.name;
+const worldName = f => db.worlds.find(w => w.id === f.world)?.name ?? 'Без мира';
+const unsaved = () => !!current() && ['error', 'conflict'].includes(state.save);
+const plural = (n, one, few, many) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many}`;
+const factories = n => plural(n, 'фабрика', 'фабрики', 'фабрик');
+const guest = () => state.data === 'guest';
+const place = () => guest() ? 'в этом браузере' : 'в аккаунте';
+const current = () => state.save === 'draft' ? null : db.factories.find(f => f.id === openId) ?? null;
+const icon = d => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const NAV = [
+  ['planner', 'Цели и ограничения', 'Цели', '<rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/>'],
+  ['', 'Результаты', 'Результаты', '<path d="M3 18h18M5 18v-3a7 7 0 0 1 14 0v3M10 8V5h4v3"/>'],
+  ['', 'Рецепты', 'Рецепты', '<path d="M12 7v14M3 5h6a3 3 0 0 1 3 2 3 3 0 0 1 3-2h6v14h-6a3 3 0 0 0-3 2 3 3 0 0 0-3-2H3z"/>'],
+  ['', 'Схемы разделителей', 'Разделители', '<path d="M4 12h6l5-6h5M10 12l5 6h5"/>'],
+  ['', 'Технологии', 'Технологии', '<path d="M3 21V9l6 4V9l6 4V4h6v17z"/>'],
+  ['worlds', 'Миры и фабрики', 'Миры', '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'],
+  ['', 'Профили', 'Профили', '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'],
+];
+
+function saveLine() {
+  const open = current();
+  if (!open) {
+    const text = guest() ? 'План без фабрики' : 'План не сохранён в аккаунте';
+    return db.worlds.length || state.save === 'draft'
+      ? `<div class="save" data-s="draft"><span class="what">${text}</span>${state.screen === 'planner' ? '' : '<button class="link" data-do="go-planner">Перейти к плану</button>'}</div>`
+      : '<div class="save"></div>';
+  }
+  const who = `<span class="who" title="Открытая фабрика: ${esc(shown(open))}, мир: ${esc(worldName(open))}"><span class="world">${esc(worldName(open))} / </span>${esc(shown(open))}</span>`;
+  const what = { saving: `Сохраняется ${place()}`, saved: `Сохранено ${place()}, <span class="num">${state.saved}</span>`, error: `Не сохранено ${place()}`, conflict: 'Автосохранение остановлено' }[state.save];
+  return `<div class="save" data-s="${state.save}">${who}<span class="what" role="status">${what}</span></div>`;
+}
+function strip() {
+  const open = current();
+  if (!open) return '';
+  if (state.save === 'error') return `<div class="strip" role="alert"><p><strong>${guest() ? 'Браузер не записал изменения.' : 'Сервер не ответил.'}</strong> Последнее сохранение было в <span class="num">14:28</span>. ${guest() ? 'Более новые правки есть только на этой странице: не закрывайте её.' : 'Более новые правки хранятся в этом браузере и не пропадут, если закрыть вкладку.'}</p><button class="btn sm" data-do="retry">Повторить</button></div>`;
+  if (state.save === 'conflict') return `<div class="strip" role="alert"><p><strong>Фабрику изменили в другой вкладке или на другом устройстве в <span class="num">14:31</span>.</strong> Ваши правки остались на этой странице и ничего не перезаписали. Выберите, что оставить.</p><button class="btn sm" data-do="fork">Сохранить мои правки копией</button><button class="btn sm" data-do="fresh">Загрузить свежую без моих правок</button></div>`;
+  return '';
+}
+const facts = w => `<dl class="facts">
+  <div><dt>Рецепты</dt><dd><span class="num">${w.recipes}</span> из <span class="num">286</span></dd></div>
+  <div><dt>Альтернативные</dt><dd><span class="num">${w.alt}</span> из <span class="num">110</span></dd></div>
+  <div><dt>Здания</dt><dd><span class="num">${w.buildings}</span> из <span class="num">20</span></dd></div>
+  <div><dt>Лента</dt><dd>${w.belt}</dd></div><div><dt>Труба</dt><dd>${w.pipe}</dd></div><div><dt>Разгон</dt><dd>${w.clock}</dd></div>
+  ${w.nodes ? `<div><dt>Общие месторождения</dt><dd><span class="num">${w.nodes}</span></dd></div>` : ''}</dl>`;
+
+function stateCell(f) {
+  const open = f === current();
+  let text = f.at ? `Сохранено ${f.at}` : `Сохранено ${place()}`;
+  if (open) text = { saving: 'Сохраняется', saved: `Сохранено сегодня, ${state.saved}`, error: '<span class="bad">Не сохранено</span>', conflict: '<span class="bad">Изменена в другой вкладке</span>' }[state.save];
+  const lag = lagText(f) && `<div class="lag">${lagText(f)}</div>`;
+  return `<div class="state">${text}${lag}${f.stale ? '<div class="stale">Нужен пересчёт</div>' : ''}</div>`;
+}
+function lagText(f) {
+  const on = f.on?.length ?? 0, off = f.off?.length ?? 0;
+  if (!on && !off) return '';
+  return 'Отстала от мира: ' + [on && `новое ${on}`, off && `закрыто ${off}`].filter(Boolean).join(', ');
+}
+function factoryRow(f) {
+  const open = f === current(), name = esc(shown(f)), lagging = f.on?.length || f.off?.length;
+  const act = (what, text, css) => `<button class="${css}" data-do="${what}" data-id="${f.id}" aria-label="${text}: ${name}">${text}</button>`;
+  return `<li><div class="factory${open ? ' open' : ''}">
+    <div><h3 tabindex="-1" data-row="${f.id}">${name}${open ? '<span class="tag">Открыта</span>' : ''}</h3><p class="sub">${esc(f.goal)}</p></div>
+    ${stateCell(f)}
+    <div class="row">${lagging ? act('ask-update', 'Обновить по миру', 'btn sm') : ''}${open ? act('go-planner', 'К расчёту', 'btn sm') : act('open', 'Открыть', 'btn sm')}
+      ${open ? act('copy', 'Сохранить копию', 'link quiet') : ''}${act('ask-move', 'Перенести в мир', 'link quiet')}${act('ask-delete', 'Удалить', 'link red')}</div>
+  </div>${factoryAsk(f)}</li>`;
+}
+const cancel = '<button type="button" class="btn" data-do="cancel">Отмена</button>';
+function factoryAsk(f) {
+  const ask = state.ask;
+  if (ask?.id !== f.id) return '';
+  const name = `«${esc(f.name)}»`;
+  if (ask.kind === 'update') return `<section class="ask" aria-label="Обновление по миру"><h4>Обновить ${name} по миру?</h4>
+    <dl class="diff">${f.off.length ? `<div><dt class="off">Выключится: ${f.off.length}</dt><dd>${f.off.join(', ')}</dd></div>` : ''}<div><dt>Включится: ${f.on.length}</dt><dd>${f.on.join(', ')}</dd></div></dl>
+    <p style="margin-top:8px">План нужно будет пересчитать. Если не обновлять, фабрика продолжит считаться с прежним набором.</p>
+    <div class="row">${cancel}<button class="btn" data-do="update" data-id="${f.id}">Обновить фабрику</button></div></section>`;
+  if (ask.kind === 'delete') return `<section class="ask" aria-label="Удаление фабрики"><h4>Удалить фабрику ${name}?</h4>
+    <p>Её план удалится насовсем: корзины нет.${f === current() ? ' Фабрика сейчас открыта, после удаления откроется пустой план.' : ''}</p>
+    <div class="row">${cancel}<button class="btn danger" data-do="delete" data-id="${f.id}">Удалить фабрику</button></div></section>`;
+  if (ask.kind === 'leave') return `<section class="ask" aria-label="Несохранённые правки"><h4>${current() ? `Правки в «${esc(shown(current()))}» не сохранены` : `План «${esc(state.draftName)}» не сохранён как фабрика`}</h4>
+    <p>Если открыть ${name} сейчас, ${current() ? 'они пропадут' : 'он будет заменён'}.</p>
+    <div class="row">${cancel}${state.save === 'conflict' ? '<button class="btn" data-do="fork">Сохранить мои правки копией</button>' : current() ? `<button class="btn" data-do="retry" data-id="${f.id}">Сохранить и открыть</button>` : '<button class="btn" data-do="go-planner">Сохранить как фабрику</button>'}<button class="btn danger" data-do="open-anyway" data-id="${f.id}">${current() ? 'Открыть без моих правок' : 'Открыть и заменить план'}</button></div></section>`;
+  const targets = db.worlds.filter(w => w.id !== f.world);
+  if (!targets.length) return `<section class="ask" aria-label="Перенос фабрики"><h4>Переносить пока некуда</h4><p>Создайте второй мир кнопкой «Новый мир» вверху страницы.</p><div class="row">${cancel}</div></section>`;
+  const to = targets.find(w => w.id === ask.to) ?? targets[0];
+  const from = db.worlds.find(w => w.id === f.world), loses = !from || from.recipes > to.recipes;
+  return `<section class="ask" aria-label="Перенос фабрики"><h4>Перенести ${name}</h4>
+    <label class="field">В какой мир<select data-do="move-to">${targets.map(w => `<option value="${w.id}"${w === to ? ' selected' : ''}>${esc(w.name)}</option>`).join('')}</select></label>
+    ${loses ? `<dl class="diff"><div><dt class="off">Не открыто в мире «${esc(to.name)}» и выключится: 4</dt><dd>Альт.: стальной ротор, Альт.: литой винт, Альт.: тяжёлый железобетонный каркас, Смеситель</dd></div>
+      ${from?.nodes ? '<div><dt>Общее месторождение останется в прежнем мире: 1</dt><dd>«Железо у водопада», 240/мин. В фабрике оно станет обычной внешней поставкой с тем же лимитом.</dd></div>' : ''}</dl>
+      <p style="margin-top:8px">План нужно будет пересчитать.</p>` : '<p>Всё, что включено в фабрике, в этом мире открыто. План не изменится. Остальные рецепты мира сами не включатся.</p>'}
+    <div class="row">${cancel}<button class="btn" data-do="move" data-id="${f.id}" data-to="${to.id}">Перенести фабрику</button></div></section>`;
+}
+function worldCard(w) {
+  const own = db.factories.filter(f => f.world === w.id), ask = state.ask?.id === w.id ? state.ask.kind : '';
+  const here = current() ? current().world === w.id : w === db.worlds[0];
+  const lagging = own.filter(f => f.on?.length || f.off?.length).length;
+  return `<section class="panel" aria-labelledby="w-${w.id}">
+    <div class="world-head"><div><h2 id="w-${w.id}" tabindex="-1">${esc(w.name)}</h2><p class="sub">${own.length ? factories(own.length) : 'Фабрик нет'}${lagging ? `, отстали от мира: ${lagging}` : ''}</p></div>
+      <div class="row"><button class="btn" data-do="edit-world">Изменить прогресс</button><button class="btn${here ? ' primary' : ''}" data-do="ask-new" data-id="${w.id}" aria-label="Новая фабрика в мире ${esc(w.name)}">Новая фабрика</button></div></div>
+    ${facts(w)}
+    ${ask === 'new' ? `<form class="ask" data-form="new" data-id="${w.id}"><h3>Новая фабрика в мире «${esc(w.name)}»</h3>${state.save === 'draft' ? `<p style="margin-bottom:12px">Открытый план «${esc(state.draftName)}» не сохранён как фабрика, новая его заменит. <button type="button" class="link" data-do="go-planner">Сначала сохранить</button></p>` : ''}<label class="field">Название<input type="text" name="name" maxlength="100" value="Новая фабрика" required></label>
+      <p>Включится всё, что открыто в мире: ${plural(w.recipes, 'рецепт', 'рецепта', 'рецептов')}, из них альтернативных ${w.alt}. Дальше набор меняется в самой фабрике.</p><div class="row">${cancel}<button class="btn" type="submit">Создать и открыть</button></div></form>` : ''}
+    ${own.length ? `<ul class="list">${own.map(factoryRow).join('')}</ul>` : '<p class="none">Этот мир ждёт первую фабрику.</p>'}
+    ${ask === 'delete-world' ? (own.length
+      ? `<section class="ask" aria-label="Удаление мира"><h3>Мир «${esc(w.name)}» пока нельзя удалить</h3><p>В нём ${factories(own.length)}: ${own.map(f => `«${esc(f.name)}»`).join(', ')}. Сначала перенесите их в другой мир или удалите.</p><div class="row"><button class="btn" data-do="cancel">Понятно</button></div></section>`
+      : `<section class="ask" aria-label="Удаление мира"><h3>Удалить мир «${esc(w.name)}»?</h3><p>Отмеченный в нём прогресс удалится насовсем: корзины нет.</p><div class="row">${cancel}<button class="btn danger" data-do="delete-world" data-id="${w.id}">Удалить мир</button></div></section>`) : ''}
+    <div class="foot"><span class="sub">Прогресс мира сохранён ${place()}</span><button class="link red" data-do="ask-delete-world" data-id="${w.id}" aria-label="Удалить мир ${esc(w.name)}">Удалить мир</button></div>
+  </section>`;
+}
+function legacyCard() {
+  const own = db.factories.filter(f => f.world === null);
+  if (!own.length) return '';
+  return `<section class="panel hazard" aria-labelledby="legacy"><div class="world-head"><div><h2 id="legacy">Без мира</h2><p class="sub">${factories(own.length)}</p></div><button class="btn" data-do="ask-adopt" data-id="legacy">Перенести все в мир</button></div>
+    <p class="facts" style="display:block;max-width:80ch;color:var(--text-2)">Эти фабрики сохранены без мира. Они открываются и считаются как раньше, но прогресс у каждой свой.</p>
+    ${state.ask?.kind === 'adopt' ? `<form class="ask" data-form="adopt"><h3>Новый мир для ${plural(own.length, 'фабрики', 'фабрик', 'фабрик')}</h3><label class="field">Название мира<input type="text" name="name" maxlength="120" value="Мир по умолчанию" required></label>
+      <p>В нём будет открыто всё, что включено хотя бы в одной из этих фабрик: 138 рецептов, 14 зданий, лента ур. 4, труба ур. 2. Ни один план не изменится.</p><div class="row">${cancel}<button class="btn" type="submit">Создать мир и перенести</button></div></form>` : ''}
+    <ul class="list">${own.map(factoryRow).join('')}</ul></section>`;
+}
+const worldForm = primary => `<form class="inline-form" data-form="world"><label class="field">Название мира<input type="text" name="name" maxlength="120" value="Мой мир" required></label><button class="btn${primary ? ' primary' : ''}" type="submit">Создать мир</button></form>`;
+function worldsPage() {
+  const files = `<button class="link quiet" data-do="file">Импорт из файла</button>${db.worlds.length ? '<button class="link quiet" data-do="file">Экспорт в файл</button>' : ''}`;
+  const head = `<div class="head"><h1 tabindex="-1">Миры и фабрики</h1><div class="row">${files}${db.worlds.length ? '<button class="btn" data-do="ask-world" data-id="page">Новый мир</button>' : ''}</div></div>`;
+  const info = guest() ? `<div class="panel info"><div class="pad"><p>Вы работаете без аккаунта: миры и фабрики хранятся только в этом браузере и пропадут, если очистить его данные. После входа перенесите их файлом: сами они в аккаунт не попадут.</p><button class="btn" data-do="profiles">Войти или создать аккаунт</button></div></div>` : '';
+  if (!db.worlds.length && !db.factories.length) return head + `<div class="stack">${info}<section class="panel empty"><div class="pad"><h2>Миров пока нет</h2>
+    <p>Плановый отдел не может составить план для планеты, которой нет в учёте.</p>
+    <ol><li>Создайте мир: он соответствует вашему сохранению в игре.</li><li>Отметьте, какие рецепты и технологии уже открыты.</li><li>Создавайте в нём фабрики: открытое включится само.</li></ol>${worldForm(true)}</div></section></div>`;
+  return head + `<div class="stack">${info}${state.ask?.kind === 'world' ? `<section class="panel"><div class="pad">${worldForm(false)}<div class="row" style="margin-top:12px">${cancel}</div></div></section>` : ''}${legacyCard()}${db.worlds.map(worldCard).join('')}</div>`;
+}
+function plannerPage() {
+  const open = current();
+  const note = open ? '' : `<form class="panel pad note hazard" data-form="as-factory"><p>${guest() ? 'Этот план не сохранён как фабрика. Он один на весь браузер: импорт или сброс его заменит.' : 'Этот план не сохранён в аккаунте. Он есть только в этом браузере, на другом устройстве его не будет.'}</p>
+    <label class="field">Мир<select name="world">${db.worlds.map(w => `<option value="${w.id}">${esc(w.name)}</option>`).join('')}<option value="">Новый мир из этого плана</option></select></label><button class="btn" type="submit">Сохранить как фабрику</button></form>`;
+  return `<div class="head"><h1 tabindex="-1">Цели и ограничения</h1></div>
+    <div class="toolbar"><input type="text" aria-label="Название плана" data-do="rename" maxlength="100" value="${esc(open ? shown(open) : state.draftName)}"><button class="btn primary" data-do="calc">Рассчитать</button></div>${note}${open && (lagText(open) || open.stale) ? `<div class="panel pad note${open.stale ? ' hazard' : ' info'}"><p>${open.stale ? 'Набор рецептов изменился: план нужно пересчитать.' : `${lagText(open)}. Фабрика считается с прежним набором рецептов.`}</p>${open.stale ? '' : `<button class="btn" data-do="review-update" data-id="${open.id}">Посмотреть и обновить</button>`}</div>` : ''}
+    <section class="panel pad plan"><h2 class="label">Что производить</h2>${(open?.goal ?? 'Усиленная железная пластина, 20/мин').split('; ').map(g => { const i = g.lastIndexOf(', '); return `<div class="goal"><span>${esc(g.slice(0, i))}</span><span class="num">${esc(g.slice(i + 2))}</span></div>`; }).join('')}
+    <p class="sub" style="margin-top:12px">Остальные панели расчёта не меняются. Измените название плана, чтобы увидеть автосохранение.</p></section>`;
+}
+
+const app = document.getElementById('app'), mock = document.getElementById('mock'), live = document.getElementById('live');
+function render() {
+  document.body.classList.toggle('is-phone', state.width === 'phone');
+  mock.hidden = embed;
+  mock.innerHTML = Object.entries(OPTIONS).map(([key, o]) => `<div><span>${o.label}</span>${Object.entries(o.values).map(([v, text]) => `<button data-opt="${key}" data-v="${v}" aria-pressed="${state[key] === v}">${text}</button>`).join('')}</div>`).join('');
+  const hash = '#' + new URLSearchParams({ screen: state.screen, data: state.data, save: state.save, width: state.width });
+  history.replaceState(null, '', hash);
+  if (state.width === 'phone') { const frame = document.querySelector('iframe'), src = location.pathname + '?embed=1&' + Date.now() + hash; if (frame.dataset.hash !== hash) { frame.dataset.hash = hash; frame.src = src; } }
+  app.innerHTML = `<aside class="sidebar"><div class="brand"><span class="brand-mark" aria-hidden="true">ПО</span><span>Плановый отдел<small>SATISFACTORY</small></span><button class="lang" data-do="other" aria-label="Язык: русский">RU</button></div>
+    <nav class="nav" aria-label="Разделы">${NAV.map(([id, full, short, d]) => `<button ${id === state.screen ? 'aria-current="page"' : ''} ${id ? `data-do="go-${id}"` : 'data-do="other"'} aria-label="${full}">${icon(d)}<span class="full">${full}</span><span class="short">${short}</span></button>`).join('')}</nav></aside>
+    <div class="shell"><header class="header"><div class="topbar"><span class="crumb">${state.screen === 'worlds' ? 'Миры и фабрики' : 'Цели и ограничения'}</span>${saveLine()}<button class="lang" data-do="other" aria-label="Язык: русский">RU</button></div>${strip()}</header>
+    <main>${state.screen === 'worlds' ? worldsPage() : plannerPage()}</main></div>`;
+  fitMock();
+  const nav = app.querySelector('.nav'), on = nav.querySelector('[aria-current]');
+  if (on) nav.scrollLeft = on.offsetLeft - 60;
+}
+function fitMock() {
+  const narrow = innerWidth <= 720;
+  mock.style.position = narrow ? 'static' : '';
+  document.documentElement.style.setProperty('--mock', embed || narrow ? '0px' : mock.offsetHeight + 'px');
+}
+let toastTimer, saveTimer;
+function toast(text) { live.textContent = text; live.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { live.hidden = true; }, 5000); }
+function ask(kind, id) { state.ask = { kind, id }; render(); const box = app.querySelector('.ask, [data-form=world]'); box?.querySelector('input,select,button')?.focus(); box?.scrollIntoView({ block: 'nearest' }); }
+function saveSoon() {
+  clearTimeout(saveTimer); state.save = 'saving'; refreshHeader();
+  saveTimer = setTimeout(() => { state.saved = new Date().toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' }); state.save = 'saved'; commit(); refreshHeader(); if (state.then) { const id = state.then; state.then = null; openFactory(id); } }, 1400);
+}
+function refreshHeader() { app.querySelector('.save').outerHTML = saveLine(); if (!unsaved()) app.querySelector('.strip')?.remove(); const row = openId && app.querySelector(`[data-row="${openId}"]`); if (row) row.closest('.factory').querySelector('.state').outerHTML = stateCell(byId(openId)); }
+function commit() { const o = byId(openId); if (o?.draft) { o.name = o.draft; delete o.draft; } }
+function finish(id) { render(); (app.querySelector(`[data-row="${id}"]`) ?? document.getElementById('w-' + id) ?? app.querySelector('h1')).focus(); }
+function openFactory(id) { const o = current(); if (o) o.at = `сегодня, ${unsaved() ? '14:28' : state.saved}`; if (o) delete o.draft; openId = id; state.save = 'saved'; state.saved = '14:32'; state.ask = null; finish(id); toast(`Открыта фабрика «${byId(id).name}».`); }
+const newId = () => 'n' + Math.random().toString(36).slice(2);
+const byId = id => db.factories.find(f => f.id === id);
+
+document.addEventListener('click', event => {
+  const option = event.target.closest('[data-opt]');
+  if (option) {
+    const { opt, v } = option.dataset; state[opt] = v; clearTimeout(saveTimer);
+    if (opt === 'data') { if (state.save === 'draft') state.save = 'saved'; reset(); }
+    if (opt === 'save') { state.ask = null; if (state.data === 'empty' && v !== 'draft') { state.data = 'normal'; reset(); } if (v === 'draft') state.screen = 'planner'; if (v === 'saved') commit(); }
+    render(); mock.querySelector(`[data-opt="${opt}"][data-v="${v}"]`).focus(); return;
+  }
+  const button = event.target.closest('button[data-do]');
+  if (!button) return;
+  const { do: what, id, to } = button.dataset, f = byId(id);
+  if (unsaved() && (what === 'ask-new' || f === current() && ['ask-move', 'ask-update', 'ask-delete', 'copy'].includes(what))) return toast('Сначала решите, что делать с несохранёнными правками: кнопки вверху страницы.');
+  const actions = {
+    'go-planner': () => { state.screen = 'planner'; state.ask = null; finish(); }, 'go-worlds': () => { state.screen = 'worlds'; finish(); },
+    cancel: () => { const id = state.ask?.id, kind = state.ask?.kind; state.ask = null; render(); app.querySelector(`[data-do="${kind === 'leave' ? 'open' : 'ask-' + kind}"][data-id="${id}"]`)?.focus(); },
+    retry: () => { state.then = id ?? null; state.ask = null; state.save = 'saving'; finish(openId); saveSoon(); },
+    fresh: () => { delete current().draft; state.save = 'saved'; state.saved = '14:31'; finish(openId); toast('Загружена свежая версия фабрики.'); },
+    fork: () => { const o = current(); const copy = { ...o, id: newId(), name: shown(o) + ' (мои правки)' }; delete copy.draft; delete o.draft; state.ask = null; o.at = 'сегодня, 14:31'; db.factories.splice(db.factories.indexOf(o) + 1, 0, copy); openId = copy.id; state.save = 'saved'; finish(copy.id); toast(`Ваши правки сохранены как «${copy.name}». Она открыта.`); },
+    open: () => unsaved() || state.save === 'draft' ? ask('leave', id) : openFactory(id),
+    'open-anyway': () => openFactory(id),
+    'review-update': () => { state.screen = 'worlds'; ask('update', id); },
+    copy: () => { const copy = { ...f, id: newId(), name: f.name + ' (копия)', at: 'только что' }; db.factories.splice(db.factories.indexOf(f) + 1, 0, copy); render(); toast(`Сохранена копия «${copy.name}».`); },
+    'ask-update': () => ask('update', id),
+    update: () => { const n = f.on.length; f.on = []; f.off = []; f.stale = true; f.at = 'только что'; state.ask = null; finish(id); toast(`«${f.name}» обновлена по миру: включено ${n}. План нужно пересчитать.`); },
+    'ask-move': () => ask('move', id), 'ask-delete': () => ask('delete', id), 'ask-new': () => ask('new', id), 'ask-delete-world': () => ask('delete-world', id), 'ask-adopt': () => ask('adopt', 'legacy'), 'ask-world': () => ask('world', 'page'),
+    move: () => { const from = db.worlds.find(w => w.id === f.world); f.stale = !from || from.recipes > db.worlds.find(w => w.id === to).recipes; f.world = to; f.on = []; f.off = []; f.at = 'только что'; state.ask = null; finish(id); toast(`«${f.name}» перенесена в мир «${db.worlds.find(w => w.id === to).name}».`); },
+    delete: () => { db.factories = db.factories.filter(x => x !== f); if (openId === id) { openId = null; state.save = 'draft'; state.draftName = 'Моя первая фабрика'; } state.ask = null; finish(); toast(`Фабрика «${f.name}» удалена.`); },
+    'delete-world': () => { const w = db.worlds.find(x => x.id === id); db.worlds = db.worlds.filter(x => x !== w); state.ask = null; finish(); toast(`Мир «${w.name}» удалён.`); },
+  };
+  (actions[what] ?? (() => toast('Эта часть в макете не показана: она остаётся такой, как в приложении.')))();
+});
+document.addEventListener('submit', event => {
+  event.preventDefault();
+  const form = event.target, name = form.elements.name?.value.trim();
+  if (form.elements.name && !name) return;
+  const blank = { recipes: 0, alt: 0, buildings: 0, belt: 'ур. 1, 60/мин', pipe: 'ур. 1, 300 м³/мин', clock: 'закрыт', nodes: 0 };
+  const kind = form.dataset.form;
+  if (kind === 'world') { db.worlds.unshift({ ...blank, id: newId(), name }); toast(`Мир «${name}» создан. Отметьте, что в нём открыто.`); }
+  if (kind === 'new') {
+    const o = current(), f = { id: newId(), world: form.dataset.id, name, goal: 'Цели не заданы', at: null }; if (o) o.at ??= `сегодня, ${state.saved}`; db.factories.unshift(f); openId = f.id; state.save = 'saved'; toast(`Фабрика «${name}» создана и открыта.`);
+  }
+  if (kind === 'adopt') { const w = { ...blank, id: newId(), name, recipes: 138, alt: 22, buildings: 14, belt: 'ур. 4, 480/мин', pipe: 'ур. 2, 600 м³/мин' }; db.worlds.unshift(w); db.factories.forEach(f => { f.world ??= w.id; }); toast(`Фабрики перенесены в мир «${name}».`); }
+  if (kind === 'as-factory') {
+    let world = form.elements.world.value; if (!world) { const w = { ...blank, id: newId(), name: 'Мой мир', recipes: 86, alt: 4, buildings: 9 }; db.worlds.unshift(w); world = w.id; }
+    const f = { id: newId(), world, name: app.querySelector('[data-do=rename]').value, goal: 'Усиленная железная пластина, 20/мин', at: null }; db.factories.unshift(f); openId = f.id; state.save = 'saved'; if (state.data === 'empty') state.data = 'normal'; toast(`План сохранён как фабрика «${f.name}» ${place()}.`);
+  }
+  const target = kind === 'new' || kind === 'as-factory' ? openId : db.worlds[0]?.id;
+  state.ask = null; finish(target);
+});
+document.addEventListener('input', event => { if (event.target.dataset.do !== 'rename') return; const name = event.target.value.trim() || 'Без названия'; if (!current()) { state.draftName = name; return; } current().draft = name; if (state.save !== 'conflict') saveSoon(); else refreshHeader(); });
+document.addEventListener('change', event => { if (event.target.dataset.do === 'move-to') { state.ask.to = event.target.value; render(); app.querySelector('[data-do=move-to]').focus(); } });
+document.addEventListener('keydown', event => { if (event.key === 'Escape' && state.ask) app.querySelector('[data-do=cancel]')?.click(); });
+addEventListener('resize', fitMock);
+render();
+</script>
+</body>
+</html>
