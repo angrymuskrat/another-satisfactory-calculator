@@ -4,7 +4,7 @@ import type { Plan } from '../../packages/domain/types';
 import { parseCatalogPlan } from '../../apps/web/src/planStorage';
 import { REPORT_CACHE_KEY } from '../../apps/web/src/reportCache';
 import { catalog } from './catalog';
-import { chooseMaximum } from './chooseVariant';
+import { chooseMaximum, variantContainer } from './chooseVariant';
 import { liveInserts, watchLiveInserts } from './liveInserts';
 
 const RESTORED = /^Отчёт восстановлен из браузера\. Рассчитан \d{2}\.\d{2}\.\d{4}, \d{2}:\d{2}:\d{2}\.$/;
@@ -121,7 +121,7 @@ test('принят второй вариант → перезагрузка → 
   expect(JSON.parse((await draft(page))!)).toEqual(JSON.parse(before!));
 
   await page.getByRole('button', { name: 'Вернуться к вариантам', exact: true }).click();
-  await page.getByRole('article', { name: 'Максимальный выпуск', exact: true }).getByRole('button', { name: 'Использовать вариант', exact: true }).click();
+  await variantContainer(page, 'Максимальный выпуск').getByRole('button', { name: 'Использовать вариант', exact: true }).click();
   await expect.poll(async () => (await stored(page)).entries[0].accepted?.id).toBe('maximum');
   expect((await stored(page)).entries[0].savedAt).toBe(savedAt);
   await page.reload();
@@ -140,7 +140,7 @@ test('вариант, принятый до конца расчёта, сохр�
   await page.goto('/');
   await page.waitForLoadState('networkidle');
   await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
-  await page.getByRole('article', { name: 'Максимальный выпуск', exact: true }).getByRole('button', { name: 'Использовать вариант', exact: true }).click({ timeout: 30_000 });
+  await variantContainer(page, 'Максимальный выпуск').getByRole('button', { name: 'Использовать вариант', exact: true }).click({ timeout: 30_000 });
   await expect(page.getByRole('button', { name: 'Отменить расчёт', exact: true })).toBeVisible();
   expect(await raw(page)).toBeNull();
   await expect.poll(async () => (await stored(page)).entries[0]?.accepted?.id, { timeout: 30_000 }).toBe('maximum');
@@ -161,7 +161,7 @@ test('отчёт отменённого расчёта не сохраняетс
   await page.goto('/');
   await page.waitForLoadState('networkidle');
   await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
-  const use = page.getByRole('article', { name: 'Максимальный выпуск', exact: true }).getByRole('button', { name: 'Использовать вариант', exact: true });
+  const use = variantContainer(page, 'Максимальный выпуск').getByRole('button', { name: 'Использовать вариант', exact: true });
   await expect(use).toBeEnabled({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Отменить расчёт', exact: true }).click();
   await use.click();

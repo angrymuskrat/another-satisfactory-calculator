@@ -3,6 +3,7 @@ import type { Catalog, Plan, ProductResult } from '../../../packages/domain/type
 import { residueCandidates, sinkAvailable, type ResidueContext, type ResidueRoute } from '../../../packages/solver/residues';
 import { sourceLabel } from '../../../packages/domain/sourceLabel';
 import { format, NumberField, unit } from './controls';
+import { displayClock } from './displayNumber';
 import { useAnalysis } from './useAnalysis';
 import { useT } from './i18n';
 import { statusText } from './statusText';
@@ -127,6 +128,17 @@ function describeFlows(catalog: Catalog, flows: ProductResult[]) {
   return flows.map(f => { const item = catalog.items.find(i => i.id === f.itemId); return `${itemName(catalog, f.itemId)} ${format(f.rate, 4)} ${unit(item)}`; }).join(', ');
 }
 
+type Equipment = ResidueRoute['equipment'][number];
+
+export function ResidueMachine({ catalog, group, current, baseAdded, clockLimit }: { catalog: Catalog; group: Equipment; current: Equipment | undefined; baseAdded: number; clockLimit: number }) {
+  const t = useT();
+  const catalogBuilding = catalog.buildings.find(b => b.id === group.buildingId), catalogMiner = catalog.miners.find(b => b.id === group.buildingId);
+  const groupName = renderMessage(group.name, t);
+  const buildingName = catalogBuilding?.name ?? catalogMiner?.name ?? groupName;
+  const building = catalogBuilding ? gameName('building', group.buildingId, catalogBuilding.name) : catalogMiner ? gameName('miner', group.buildingId, catalogMiner.name) : groupName;
+  return <li>{t.residueHelp.machineLine(building, buildingName !== groupName ? groupName : null, current?.added ?? 0, signed((current?.added ?? 0) - baseAdded), current?.count ?? 0, current ? displayClock(current.clock, clockLimit) : null)}</li>;
+}
+
 function RouteCard({ catalog, input, route, base, itemId, setPlan }: { catalog: Catalog; input: Plan; route: ResidueRoute; base: ResidueRoute; itemId: string; setPlan: (p: Plan) => void }) {
   const t = useT();
   const text = t.residueHelp;
@@ -162,15 +174,8 @@ function RouteCard({ catalog, input, route, base, itemId, setPlan }: { catalog: 
     {!!receivers.length && <p>{text.consumption(receivers.map(s => `${recipeName(catalog, s.recipeId)}: ${describeFlows(catalog, s.inputs.filter(f => f.itemId === itemId))}`).join(', '))}</p>}
     {!!r.exports?.length && <p>{text.shipment(r.exports.map(f => `${route.plan.exports?.find(e => e.itemId === f.itemId)?.name}: ${describeFlows(catalog, [f])}`).join(', '))}</p>}
     {r.surplus.length > 0 && <p>{text.toSink(describeFlows(catalog, r.surplus), Math.round(r.sinkPower / catalog.buildings.find(b => b.id === 'awesome-sink')!.power), format(r.sinkPower))}</p>}
-    <details><summary>{text.machinesToBuild}</summary><ul>{[...machines.values()].map(g => {
-      const current = route.equipment.find(f => f.id === g.id);
-      const difference = (current?.added ?? 0) - (base.equipment.find(f => f.id === g.id)?.added ?? 0);
-      const catalogBuilding = catalog.buildings.find(b => b.id === g.buildingId), catalogMiner = catalog.miners.find(b => b.id === g.buildingId);
-      const groupName = renderMessage(g.name, t);
-      const buildingName = catalogBuilding?.name ?? catalogMiner?.name ?? groupName;
-      const building = catalogBuilding ? gameName('building', g.buildingId, catalogBuilding.name) : catalogMiner ? gameName('miner', g.buildingId, catalogMiner.name) : groupName;
-      return <li key={g.id}>{text.machineLine(building, buildingName !== groupName ? groupName : null, current?.added ?? 0, signed(difference), current?.count ?? 0, current ? format(current.clock) : null)}</li>;
-    })}</ul></details>
+    <details><summary>{text.machinesToBuild}</summary><ul>{[...machines.values()].map(g => <ResidueMachine key={g.id} catalog={catalog} group={g} current={route.equipment.find(f => f.id === g.id)}
+      baseAdded={base.equipment.find(f => f.id === g.id)?.added ?? 0} clockLimit={route.plan.settings.clock} />)}</ul></details>
     <details><summary>{text.rawAndMaterials}</summary><ul>{inputItems.map(id => {
       const item = catalog.items.find(i => i.id === id);
       const amount = totalInput(route, id);

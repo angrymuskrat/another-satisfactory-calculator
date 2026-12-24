@@ -28,7 +28,7 @@ test('7,5 пластин: две машины на 75%, работа 100%, не�
   // Два сборщика по 15 МВт на 75%: 30 × 0.75^log2(2.5).
   for (const label of ['средняя мощность', 'пиковая мощность']) {
     const power = Number((await copy(page, label).innerText()).replace(' МВт', '').replace(',', '.'));
-    expect(power).toBeCloseTo(30 * .75 ** Math.log2(2.5), 5);
+    expect(power).toBeCloseTo(30 * .75 ** Math.log2(2.5), 2);
   }
   const product = catalog.items.find(i => i.id === 'reinforced-iron-plate')!.name;
   await expect(copy(page, `Выход, ${product}, одна активная машина`)).toHaveText('3,75 шт/мин');
@@ -114,4 +114,56 @@ test('вкладки вида переключаются стрелками, Hom
   await page.keyboard.press('Home');
   await expect(instruction).toHaveAttribute('aria-selected', 'true');
   await expect(instruction).toBeFocused();
+});
+
+test('группы блока по ленте: строка у конструкторов раскрывается клавишей Enter, на 390 px нет горизонтальной прокрутки', async ({ page }) => {
+  const plan = createDefaultPlan(catalog); plan.mode = 'target'; plan.targets[0].itemId = 'iron-plate'; plan.targets[0].rate = 1540;
+  plan.settings.objective = 'smooth-power'; plan.settings.peakPowerLimit = 1000000; plan.settings.powerReserve = 0; plan.settings.beltId = 'belt5'; plan.settings.resourcePolicy = 'unlimited-unlisted';
+  await page.addInitScript(value => { if (!localStorage.getItem('ficsit-plan-v1')) localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)); }, plan);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+  await chooseMaximum(page);
+  await expect(page.getByRole('heading', { name: 'Инструкция для строительства', exact: true })).toBeVisible({ timeout: 30000 });
+  const summary = page.locator('.belt-groups > summary').filter({ hasText: /^Разделить на \d+ групп/ }).first();
+  await expect(summary).toBeVisible();
+  const group = summary.locator('..');
+  await expect(group).not.toHaveAttribute('open', '');
+  await summary.focus();
+  await page.keyboard.press('Enter');
+  await expect(group).toHaveAttribute('open', '');
+  await expect(group).toContainText('Теснее всего');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('фильтр инструкции: группа, ушедшая из списка после отметки, отдаёт фокус соседней, пустой список — переключателю, «Показать все» — кнопке «Все»', async ({ page }) => {
+  await seed(page); await build(page);
+  const filter = page.getByRole('group', { name: 'Показать', exact: true });
+  const focused = page.locator(':focus');
+  const builtBox = /^Построено: /;
+  await filter.getByRole('button', { name: 'Следующие', exact: true }).click();
+  const first = page.locator('.production-step .step-details input[type="checkbox"]').first();
+  const firstName = (await first.getAttribute('aria-label'))!;
+  await first.focus();
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('checkbox', { name: firstName, exact: true })).toHaveCount(0);
+  await expect(focused).toHaveAttribute('aria-label', builtBox);
+  const secondName = (await focused.getAttribute('aria-label'))!;
+  expect(secondName).not.toBe(firstName);
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('checkbox', { name: secondName, exact: true })).toHaveCount(0);
+
+  await filter.getByRole('button', { name: 'Построенные', exact: true }).click();
+  await expect(page.locator('.production-step')).toHaveCount(2);
+  await page.getByRole('checkbox', { name: firstName, exact: true }).focus();
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('checkbox', { name: firstName, exact: true })).toHaveCount(0);
+  await expect(page.getByRole('checkbox', { name: secondName, exact: true })).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(page.locator('.production-step')).toHaveCount(0);
+  await expect(filter.getByRole('button', { name: 'Построенные', exact: true })).toBeFocused();
+
+  await page.getByRole('button', { name: 'Показать все', exact: true }).click();
+  await expect(filter.getByRole('button', { name: 'Все', exact: true })).toBeFocused();
+  await expect(filter.getByRole('button', { name: 'Все', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });

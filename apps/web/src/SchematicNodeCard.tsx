@@ -1,23 +1,29 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Factory, GitFork, Minus, Plus } from 'lucide-react';
 import type { Catalog } from '../../../packages/domain/types';
 import type { MachineSpan, SchematicNode } from '../../../packages/domain/schematic';
 import { builtCount, type BuiltRanges, type constructionDependencies, type MissingSupply } from '../../../packages/domain/constructionProgress';
-import { format, ItemIcon, unit } from './controls';
+import { ItemIcon, unit } from './controls';
+import { displayClock, displayNumber } from './displayNumber';
 import { useT } from './i18n';
 import { gameName } from './i18n/gameNames';
 import { renderMessage } from './i18n/renderMessage';
 import type { Rect } from './schematicLayout';
 
-export const number = (n: number) => n !== 0 && Math.abs(n) < .001 ? n.toExponential(3) : format(n, 3);
+export const number = displayNumber;
 export type Destination = Pick<MissingSupply, 'id' | 'index'>;
 export type NodeProgress = ReturnType<ReturnType<typeof constructionDependencies>>;
 type Item = Catalog['items'][number];
 
+export function buildCounts(node: SchematicNode, built: BuiltRanges) {
+  const parts = node.parts ?? [];
+  return { parts, total: parts.reduce((sum, p) => sum + p.count, 0), done: builtCount(built, parts) };
+}
+
 export function nodeReadiness(node: SchematicNode, progress: NodeProgress | undefined, built: BuiltRanges) {
   if (!progress) return undefined;
-  const parts = node.parts ?? [];
-  return builtCount(built, parts) === parts.reduce((sum, p) => sum + p.count, 0) ? 'built' : progress.ready ? 'ready' : 'waiting';
+  const { total, done } = buildCounts(node, built);
+  return done === total ? 'built' : progress.ready ? 'ready' : 'waiting';
 }
 
 type Mark = (parts: MachineSpan[], count: number) => void;
@@ -28,7 +34,7 @@ export function BuildMark({ node, progress, built, mark, items, onGoTo, adjustab
   onGoTo: (destination: Destination) => void; adjustable?: boolean;
 }) {
   const t = useT();
-  const parts = node.parts ?? [], total = parts.reduce((sum, p) => sum + p.count, 0), done = builtCount(built, parts);
+  const { parts, total, done } = buildCounts(node, built);
   const verb = node.kind === 'source' ? t.schematicNodeCard.supplyReady : t.schematicNodeCard.built, counted = adjustable && total > 1;
   const set = (n: number) => mark(parts, Math.min(total, Math.max(0, Math.round(n))));
   const missing = progress.missing[0];
@@ -53,8 +59,19 @@ export function BuildMark({ node, progress, built, mark, items, onGoTo, adjustab
   </div>;
 }
 
-export function SchematicNodeCard({ node, level, rect, items, progress, built, mark, selected, next = false, muted, detailId, buttonRef, onSelect, onGoTo, children }: {
-  node: SchematicNode; level: 'medium' | 'close'; rect: Rect; items: Map<string, Item>;
+function useJustBuilt(readiness: ReturnType<typeof nodeReadiness>) {
+  const previous = useRef(readiness);
+  const [justBuilt, setJustBuilt] = useState(false);
+  useEffect(() => {
+    if (readiness !== 'built') setJustBuilt(false);
+    else if (previous.current && previous.current !== 'built' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) setJustBuilt(true);
+    previous.current = readiness;
+  }, [readiness]);
+  return [justBuilt, () => setJustBuilt(false)] as const;
+}
+
+export function SchematicNodeCard({ node, level, rect, items, progress, built, mark, selected, next = false, muted, detailId, buttonRef, onSelect, onGoTo, clockLimit, children }: {
+  node: SchematicNode; level: 'medium' | 'close'; rect: Rect; items: Map<string, Item>; clockLimit: number;
   progress?: NodeProgress; built: BuiltRanges; mark: Mark;
   selected: boolean; next?: boolean; muted: boolean; detailId: string; buttonRef: (element: HTMLButtonElement | null) => void;
   onSelect: () => void; onGoTo: (destination: Destination) => void; children?: ReactNode;
@@ -63,6 +80,8 @@ export function SchematicNodeCard({ node, level, rect, items, progress, built, m
   const item = (id?: string) => id ? items.get(id) : undefined;
   const junction = node.kind === 'merge' || node.kind === 'split';
   const readiness = nodeReadiness(node, progress, built);
+  const [justBuilt, clearJustBuilt] = useJustBuilt(readiness);
+  const { total, done } = buildCounts(node, built);
   const label = renderMessage(node.label, t);
   const subtitle = node.configurations.length === 1 ? renderMessage(node.configurations[0].name, t)
     : node.configurations.length > 1 ? t.schematicNodeCard.configurations(node.configurations.length)
@@ -73,17 +92,19 @@ export function SchematicNodeCard({ node, level, rect, items, progress, built, m
   const source = node.kind === 'source';
   return <article data-node-id={node.id} data-kind={node.kind} data-building-id={node.buildingId} data-count={node.count} data-progress={readiness}
     style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
-    className={`schematic-node ${level} ${readiness ?? ''} ${junction ? 'junction' : ''} ${item(node.itemId)?.fluid ? 'fluid' : ''} ${selected ? 'selected' : muted ? 'muted-node' : ''} ${next ? 'next' : ''}`}>
+    className={`schematic-node ${level} ${readiness ?? ''} ${junction ? 'junction' : ''} ${item(node.itemId)?.fluid ? 'fluid' : ''} ${selected ? 'selected' : muted ? 'muted-node' : ''} ${next ? 'next' : ''} ${justBuilt ? 'just-built' : ''}`} onAnimationEnd={e => { if (e.target === e.currentTarget) clearJustBuilt(); }}>
     <button type="button" ref={buttonRef} className="schematic-node-button" aria-pressed={selected} aria-controls={detailId} onClick={onSelect} title={`${label}${node.count > 0 && !junction ? ` ×${node.count}` : ''} · ${subtitle}`}>
       <span className="schematic-node-title">{junction ? <GitFork size={16} /> : node.count ? <Factory size={16} /> : <ItemIcon item={item(node.itemId)} size={18} />}
         {node.count > 0 && !junction && <b>×{node.count}</b>}<strong>{label}</strong></span>
       <span className="schematic-recipe">{subtitle}</span>
       {next && <span className="schematic-next-tag">{t.schematicNodeCard.next}</span>}
+      {level === 'medium' && total > 0 && <span className="sr-only">{t.schematicNodeCard.builtOf(done, total)}</span>}
     </button>
     {children}
+    {total > 0 && <span className="schematic-built-bar" aria-hidden="true" style={{ '--built-share': done / total } as CSSProperties} />}
     {level === 'close' && <>
       <div className="schematic-settings">
-        {node.clock !== null && <span>{differentClocks ? t.schematicNodeCard.averageClock : t.schematicNodeCard.clock} <strong>{number(node.clock)}%</strong></span>}
+        {node.clock !== null && <span>{differentClocks ? t.schematicNodeCard.averageClock : t.schematicNodeCard.clock} <strong>{differentClocks ? number(node.clock) : displayClock(node.clock, clockLimit)}%</strong></span>}
         {(node.configurations.length > 0 || source) && <span className="schematic-power">⚡ {node.averagePower === null ? t.schematicNodeCard.supplyEnergyUnknown : <strong>{t.schematicNodeCard.power(number(node.averagePower))}</strong>}</span>}
       </div>
       <ul className="schematic-flows">{flow('inputs')}{flow('outputs')}</ul>

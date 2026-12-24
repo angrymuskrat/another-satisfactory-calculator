@@ -1,10 +1,11 @@
 import { catalog } from './catalog';
-import { showVariantCards } from './chooseVariant';
+import { showVariantCards, variantCell } from './chooseVariant';
 import { liveInserts, watchLiveInserts } from './liveInserts';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { createDefaultPlan } from '../../packages/domain/defaults';
 import { largeOrder } from '../largeOrderFixture';
 
+const cardsViewport = { width: 850, height: 900 };
 const plan = createDefaultPlan(catalog);
 plan.targets = [{ itemId: 'modular-frame', rate: 1, weight: 1, scale: 1 }];
 plan.sources = ['iron-ore', 'copper-ore'].map((itemId, index) => ({ id: itemId, itemId, kind: 'flow', limit: index ? 60 : 120, count: 1, purity: 1, minerId: 'miner-mk1', clock: 100 }));
@@ -19,17 +20,21 @@ async function holdLaterVariants(page: Page, ms = 4000) {
   });
 }
 
-test('выбор экономичного варианта сохраняет его настройки и открывает именно его схему', async ({ page }) => {
+const comparisonName = 'Сравнение вариантов, горизонтальная прокрутка';
+const tableCell = (table: Locator, rowName: string, column: number) => table.getByRole('row').filter({ has: table.page().getByRole('rowheader', { name: rowName, exact: true }) }).getByRole('cell').nth(column);
+const columnChoose = (table: Locator, name: string) => table.getByRole('columnheader').filter({ hasText: name }).getByRole('button', { name: 'Использовать вариант', exact: true });
+
+test('выбор экономичного варианта из таблицы сохраняет его настройки и открывает именно его схему', async ({ page }) => {
   await page.addInitScript(value => { if (!localStorage.getItem('seeded')) { localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)); localStorage.setItem('seeded', '1'); } }, plan);
   await page.goto('/');
   await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Варианты производства', exact: true })).toBeVisible();
-  const maximum = page.getByRole('article', { name: 'Максимальный выпуск', exact: true });
-  const economy = page.getByRole('article', { name: 'Экономия энергии', exact: true });
   await showVariantCards(page);
-  await expect(maximum).toContainText('8,888');
-  await expect(economy.getByRole('button', { name: 'Использовать вариант', exact: true })).toBeEnabled();
-  const power = await economy.locator('[data-metric="power"]').innerText();
+  const table = page.getByRole('region', { name: comparisonName });
+  await expect(table.getByRole('button', { name: 'Выпуск продуктов', exact: true })).toHaveAttribute('aria-expanded', 'true');
+  await expect(table).toContainText('8,889');
+  await expect(columnChoose(table, 'Экономия энергии')).toBeEnabled();
+  const power = (await tableCell(table, 'Средняя мощность', 1).innerText()).split('\n')[0].replace(/\s*МВт$/, '');
   await page.screenshot({ path: 'output/playwright/production-variants-desktop.png', fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -37,7 +42,7 @@ test('выбор экономичного варианта сохраняет е
   await page.setViewportSize({ width: 1440, height: 1000 });
   // Loading a solver again would fail: selection must use the completed result.
   await page.route(/\/solver\.worker/, route => route.abort());
-  await economy.getByRole('button', { name: 'Использовать вариант', exact: true }).focus();
+  await columnChoose(table, 'Экономия энергии').focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('.board-energy')).toContainText(power);
   await expect(page.locator('.construction-panel')).toContainText('сборный каркас');
@@ -45,10 +50,59 @@ test('выбор экономичного варианта сохраняет е
   expect(saved.settings.outputSlack).toBe(10);
   expect(saved.settings.smoothPowerExtraMachines).toBe(0);
   await page.getByRole('button', { name: 'Вернуться к вариантам', exact: true }).click();
-  await maximum.getByRole('button', { name: 'Использовать вариант', exact: true }).click();
-  await expect(page.locator('.board-goal')).toContainText('8,888');
+  await columnChoose(table, 'Максимальный выпуск').click();
+  await expect(page.locator('.board-goal')).toContainText('8,889');
   await page.reload();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('ficsit-plan-v1')!).settings.outputSlack)).toBe(0);
+});
+
+test('«Переставить»: отметки выбранного варианта дают число у варианта с другими зданиями', async ({ page }) => {
+  await page.addInitScript(value => { if (!localStorage.getItem('seeded')) { localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)); localStorage.setItem('seeded', '1'); } }, plan);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+  await showVariantCards(page);
+  const table = page.getByRole('region', { name: comparisonName });
+  await expect(columnChoose(table, 'Экономия энергии')).toBeEnabled({ timeout: 30000 });
+  await expect(table.getByRole('button', { name: 'Переставить', exact: true })).toHaveCount(0);
+  await columnChoose(table, 'Максимальный выпуск').click();
+  const boxes = page.getByRole('checkbox', { name: /^Построено: / });
+  await expect(boxes.first()).toBeVisible();
+  for (const box of await boxes.all()) await box.check();
+  await page.getByRole('button', { name: 'Вернуться к вариантам', exact: true }).click();
+  await table.getByRole('button', { name: 'Переставить', exact: true }).click();
+  const row = table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'Построенных машин не на месте', exact: true }) });
+  const count = async (title: string) => Number((await (await variantCell(page, title, row)).innerText()).split('\n')[0].replace(/\D/g, ''));
+  expect(await count('Максимальный выпуск')).toBe(0);
+  expect(await count('Экономия энергии')).toBeGreaterThan(0);
+});
+
+test('1440 px: видна таблица сравнения; 390 px: карточки; одинаковые строки раскрываются с клавиатуры', async ({ page }) => {
+  const lossless = structuredClone(plan); lossless.mode = 'target';
+  await page.addInitScript(value => localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)), lossless);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+  await showVariantCards(page);
+  const table = page.getByRole('region', { name: comparisonName });
+  await expect(table).toBeVisible({ timeout: 30000 });
+  await expect(page.getByRole('article')).toHaveCount(0);
+  await expect(table.getByRole('columnheader').nth(1)).toContainText('выбран');
+  await expect(table.getByText('лучшее').first()).toBeVisible();
+  const equal = table.getByRole('button', { name: /^Одинаково у всех · \d+$/ });
+  await expect(equal, 'в заказе с фиксированным выпуском выпуск равен у всех вариантов, группа обязана быть').toBeVisible();
+  await equal.focus();
+  await expect(equal).toHaveAttribute('aria-expanded', 'false');
+  await page.keyboard.press('Enter');
+  await expect(equal).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('Space');
+  await expect(equal).toHaveAttribute('aria-expanded', 'false');
+  await page.setViewportSize({ width: 851, height: 900 });
+  await expect(table).toBeVisible();
+  await page.setViewportSize({ width: 850, height: 900 });
+  await expect(table).toBeHidden();
+  await expect(page.getByRole('article').first()).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole('article').first()).toBeVisible();
+  await expect(table).toBeHidden();
 });
 
 test('ошибки всех вариантов остаются видимыми отдельно', async ({ page }) => {
@@ -62,7 +116,7 @@ test('ошибки всех вариантов остаются видимыми
   await expect(page.getByRole('button', { name: 'Использовать вариант' })).toHaveCount(0);
 });
 
-test('малые потоки в разных карточках не округляются в одинаковый выпуск', async ({ page }) => {
+test('разные малые выпуски показаны как «< 0,001», не как ноль, и ни один не назван лучшим', async ({ page }) => {
   const small = createDefaultPlan(catalog);
   small.targets = [{ itemId: 'iron-ingot', rate: 1, weight: 1, scale: 1 }];
   small.settings.enabledRecipeIds = ['iron-ingot'];
@@ -71,7 +125,17 @@ test('малые потоки в разных карточках не округ
   await page.goto('/');
   await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
   await showVariantCards(page);
-  await expect(page.getByRole('article', { name: 'Экономия энергии', exact: true })).toContainText(/e-7/, { timeout: 10000 });
+  const table = page.getByRole('region', { name: comparisonName });
+  await expect(table.getByRole('button', { name: 'Выпуск продуктов', exact: true })).toHaveCount(0, { timeout: 10000 });
+  await table.getByRole('button', { name: /^Одинаково у всех · \d+$/ }).click();
+  const output = table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'Железный слиток', exact: true }) });
+  const cells = output.getByRole('cell');
+  expect(await cells.count()).toBeGreaterThan(1);
+  for (const cell of await cells.all()) await expect(cell).toContainText('< 0,001');
+  await expect(output).not.toContainText('лучшее');
+  await expect(output).not.toContainText('к выбранному');
+  await page.setViewportSize(cardsViewport);
+  await expect(page.getByRole('article', { name: 'Экономия энергии', exact: true })).toContainText('< 0,001');
 });
 
 test('изменение плана во время расчёта отменяет запрос и исключает поздний ответ', async ({ page }) => {
@@ -94,6 +158,7 @@ test('изменение плана во время расчёта отменя�
 });
 
 test('изменённые настройки запрещают выбор старого варианта; настройки сравнения сохраняются', async ({ page }) => {
+  await page.setViewportSize(cardsViewport);
   await page.goto('/');
   await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
   await showVariantCards(page);
@@ -134,6 +199,7 @@ for (const width of [1440, 390]) test(`${width} px: правка плана пр
 });
 
 test('карточка «Проще построить» показывает число рецептов и настраивается с клавиатуры', async ({ page }) => {
+  await page.setViewportSize(cardsViewport);
   await page.addInitScript(value => localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)), plan);
   await page.goto('/');
   const field = page.getByRole('textbox', { name: 'Дополнительные машины для простоты' });
@@ -166,6 +232,7 @@ test('сводка ограничений описывает порядок це
 });
 
 test('основной вариант выбирается до конца расчёта, остальные дорешиваются в фоне', async ({ page }) => {
+  await page.setViewportSize(cardsViewport);
   await page.addInitScript(value => { if (!localStorage.getItem('seeded')) { localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)); localStorage.setItem('seeded', '1'); } }, plan);
   await holdLaterVariants(page);
   await page.goto('/');
@@ -176,7 +243,7 @@ test('основной вариант выбирается до конца ра�
   await expect(page.getByRole('heading', { name: 'Максимальный выпуск', exact: true })).toBeVisible();
   await expect(page.locator('.results-column .solve-progress')).toHaveCount(0);
   await expect(page.locator('.solve-progress')).toBeVisible();
-  await expect(page.locator('.board-goal')).toContainText('8,888');
+  await expect(page.locator('.board-goal')).toContainText('8,889');
   await expect(page.getByRole('button', { name: 'Отменить расчёт', exact: true })).toHaveCount(0, { timeout: 30000 });
   await page.getByRole('button', { name: 'Вернуться к вариантам', exact: true }).click();
   await expect(page.getByText('Считается…')).toHaveCount(0);
@@ -184,22 +251,24 @@ test('основной вариант выбирается до конца ра�
 });
 
 test('нерешённые варианты после отмены помечены отдельно, решённый остаётся выбираемым', async ({ page }) => {
+  await page.setViewportSize(cardsViewport);
   await page.addInitScript(value => localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)), plan);
   await holdLaterVariants(page);
   await page.goto('/');
   await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
   const maximum = page.getByRole('article', { name: 'Максимальный выпуск', exact: true });
   await expect(maximum.getByRole('button', { name: 'Использовать вариант', exact: true })).toBeEnabled({ timeout: 30000 });
-  await expect(page.getByText('Считается…').first()).toBeVisible();
+  await expect(page.getByText('Считается…').filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText('Подбор завершён без доступного варианта')).toHaveCount(0);
   await page.getByRole('button', { name: 'Отменить расчёт', exact: true }).click();
-  await expect(page.getByText('Не рассчитан', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Не рассчитан', { exact: true }).filter({ visible: true }).first()).toBeVisible();
   await maximum.getByRole('button', { name: 'Использовать вариант', exact: true }).click();
-  await expect(page.locator('.board-goal')).toContainText('8,888');
+  await expect(page.locator('.board-goal')).toContainText('8,889');
   await expect(page.locator('.results-column [role="alert"]')).toHaveCount(0);
 });
 
 test('правка плана после раннего выбора останавливает фоновые варианты', async ({ page }) => {
+  await page.setViewportSize(cardsViewport);
   await page.addInitScript(value => localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)), plan);
   await holdLaterVariants(page);
   await page.goto('/');
@@ -275,6 +344,7 @@ test('два решённых варианта → табло первого о�
 });
 
 test('переключение варианта → числа табло меняются, «Требуется пересчёт» нет; «Принять вариант» записывает снимок', async ({ page }) => {
+  await page.setViewportSize(cardsViewport);
   await page.addInitScript(value => { if (!localStorage.getItem('seeded')) { localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)); localStorage.setItem('seeded', '1'); } }, plan);
   await page.goto('/');
   await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
@@ -298,6 +368,7 @@ test('переключение варианта → числа табло мен
 });
 
 test('показ варианта, затем правка плана → «Требуется пересчёт», «Принять вариант» недоступно', async ({ page }) => {
+  await page.setViewportSize(cardsViewport);
   await page.addInitScript(value => { if (!localStorage.getItem('seeded')) { localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)); localStorage.setItem('seeded', '1'); } }, plan);
   await page.goto('/');
   await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
@@ -315,6 +386,7 @@ test('показ варианта, затем правка плана → «Тр
 });
 
 test('ход расчёта показывает номер варианта и растущее время без пустой иллюстрации', async ({ page }) => {
+  await page.setViewportSize(cardsViewport);
   await page.addInitScript(value => localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)), plan);
   await holdLaterVariants(page, 8000);
   await watchLiveInserts(page);
@@ -388,6 +460,7 @@ async function patchSearchProgress(page: Page, changes: Record<string, { stopped
 }
 
 test('вариант после численного сбоя помечен приближённым, продолжать нечего, и после перезагрузки тоже', async ({ page }) => {
+  await page.setViewportSize(cardsViewport);
   await page.addInitScript(value => localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)), plan);
   await patchSearchProgress(page, { economy: { stopped: true } });
   await page.goto('/');
@@ -406,6 +479,7 @@ test('вариант после численного сбоя помечен п�
 });
 
 test('скрытый как совпавший вариант, который ещё можно уточнить, оставляет «Продолжить оптимизацию»', async ({ page }) => {
+  await page.setViewportSize(cardsViewport);
   await page.addInitScript(value => localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)), plan);
   await patchSearchProgress(page, { maximum: { stopped: true }, economy: { stopped: false, sameAs: 'maximum' } });
   await page.goto('/');

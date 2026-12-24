@@ -5,6 +5,7 @@ import { createDefaultPlan } from '../../packages/domain/defaults';
 import type { Plan } from '../../packages/domain/types';
 import { largeOrder } from '../largeOrderFixture';
 import { liveInserts, watchLiveInserts } from './liveInserts';
+import { openSection } from './sections';
 
 const order = () => { const plan = createDefaultPlan(catalog); plan.settings.objective = 'smooth-power'; plan.mode = 'target'; plan.targets[0].rate = 7.5; return plan; };
 async function solve(page: Page, plan: Plan) {
@@ -46,7 +47,7 @@ test('1920×1080: цель, «Дальше строим», «Построено�
 test('блоки прежнего обзора доступны в разделах под табло, «Построить» открыт первым', async ({ page }) => {
   await solve(page, order());
   const sections = page.locator('.result-sections > details');
-  await expect(sections.locator('> summary h3')).toHaveText(['Построить', 'Сводка фабрики', 'Готовая продукция', 'Загрузка источников', 'Энергия']);
+  await expect(sections.locator('> summary h3')).toHaveText(['Построить', 'Сводка фабрики', 'Готовая продукция', 'Загрузка источников', 'Энергия', 'Что дадут альтернативы']);
   await expect(sections.first()).toHaveAttribute('open', '');
   for (const heading of ['Инструкция для строительства', 'Этапы производства', 'Добытчики', 'Материалы зданий']) await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
   const energy = sections.filter({ has: page.getByRole('heading', { name: 'Энергия', exact: true }) });
@@ -171,6 +172,57 @@ test('«Показать на схеме» открывает схему и вы
   await expect(node.locator('.schematic-next-tag')).toHaveText('Дальше');
   await expect(node).toBeInViewport();
   await expect(page.getByRole('region', { name: 'Подробности узла' })).toContainText('Буровая установка');
+});
+
+test('«Построено»: группа ведёт к узлу на схеме, панель проходится одним Tab, стрелки меняют группу', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await solve(page, order());
+  const panel = board(page).getByRole('group', { name: 'Построено', exact: true });
+  const groups = panel.getByRole('button');
+  expect(await groups.count()).toBeGreaterThan(1);
+  await expect(panel.locator('button[tabindex="0"]')).toHaveCount(1);
+  await groups.first().focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(groups.nth(1)).toBeFocused();
+  await expect(panel.locator('button[tabindex="0"]')).toHaveCount(1);
+  await page.keyboard.press('End');
+  await expect(groups.last()).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(groups.first()).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(groups.first()).not.toBeFocused();
+  await expect(panel.locator('button:focus')).toHaveCount(0);
+  await page.keyboard.press('Shift+Tab');
+  await expect(groups.first()).toBeFocused();
+  const target = groups.last();
+  const buildingName = (await target.getAttribute('aria-label'))!.split(':')[0];
+  expect(await page.locator('.board-next-name').innerText()).not.toContain(buildingName);
+  await target.click();
+  await expect(page.getByRole('tablist', { name: 'Вид строительства' }).getByRole('tab', { name: 'Схема', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.schematic-node.selected')).toBeVisible({ timeout: 30000 });
+  await expect(page.getByRole('region', { name: 'Подробности узла' })).toContainText(buildingName);
+});
+
+test('большая фабрика: сегменты «Построено» остаются кнопками не ниже 24 px', async ({ page }) => {
+  test.setTimeout(120000);
+  await openLargeOrder(page);
+  const segments = page.locator('.board-segments button');
+  expect(await segments.count()).toBeGreaterThan(1);
+  for (const box of await segments.evaluateAll(list => list.map(el => el.getBoundingClientRect().height))) expect(box).toBeGreaterThanOrEqual(24);
+  await expect(page.locator('.board-segments button[tabindex="0"]')).toHaveCount(1);
+});
+
+test('390 px, большая фабрика: сегменты «Построено» переносятся, не уже 8 px и не ниже 24 px, без прокрутки вбок', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openLargeOrder(page);
+  const container = page.locator('.board-segments');
+  await expect(container).toBeVisible();
+  expect(await container.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const sizes = await container.locator('button').evaluateAll(list => list.map(el => { const r = el.getBoundingClientRect(); return [r.width, r.height]; }));
+  expect(sizes.length).toBeGreaterThan(1);
+  for (const [width, height] of sizes) { expect(width).toBeGreaterThanOrEqual(8); expect(height).toBeGreaterThanOrEqual(24); }
 });
 
 test('масштаб не меняет состав карточки на большой схеме, ручная позиция сохраняется', async ({ page }) => {
@@ -399,7 +451,7 @@ test('дробная частота не накрывает соседние ч�
   const plan = order(); plan.targets[0].rate = 7.3;
   await solve(page, plan);
   await markReady(page).click();
-  await expect(page.locator('.board-next').getByRole('button', { name: /: частота$/ })).toHaveText(/^\d+,\d{4,}%$/);
+  await expect(page.locator('.board-next').getByRole('button', { name: /: частота$/ })).toHaveText(/^\d+,\d{1,3}%$/);
   for (const width of [390, 800, 1024, 1200, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await textCollisions(page), `${width} px`).toEqual([]);
@@ -438,3 +490,241 @@ for (const width of [390, 1024, 1440, 1600, 1920]) {
     if (width === 390) expect((await types(page).boundingBox())!.y).toBeGreaterThan((await page.locator('.board-next').boundingBox())!.y);
   });
 }
+
+const viewSwitch = (page: Page) => page.getByRole('group', { name: 'Вид результата', exact: true });
+const viewButton = (page: Page, name: 'Проверка' | 'Стройка') => viewSwitch(page).getByRole('button', { name, exact: true });
+const buildHeading = (page: Page) => page.locator('.result-sections > details > summary h3', { hasText: /^Построить$/ });
+const statusLine = (page: Page) => page.locator('.plan-status');
+const mediumOrder = () => { const plan = createDefaultPlan(catalog); plan.mode = 'target'; plan.targets = [{ itemId: 'reinforced-iron-plate', rate: 60, weight: 1, scale: 1 }];
+  plan.sources = [{ id: 'iron-ore', itemId: 'iron-ore', kind: 'flow', limit: 5000, count: 1, purity: 1, minerId: '', clock: 100 }];
+  return plan;
+};
+async function recalculate(page: Page) {
+  await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+  await chooseMaximum(page);
+  await expect(board(page)).toBeVisible({ timeout: 60000 });
+}
+async function expectBuildOnFirstScreen(page: Page) {
+  await expect(page.locator('.solve-progress')).toHaveCount(0, { timeout: 60000 });
+  await viewButton(page, 'Стройка').click();
+  await expect(viewButton(page, 'Стройка')).toHaveAttribute('aria-pressed', 'true');
+  await expect(statusLine(page)).toBeVisible();
+  await page.evaluate(() => scrollTo(0, 0));
+  const box = (await buildHeading(page).boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(1080);
+}
+
+test.describe('виды «Проверка» и «Стройка»', () => {
+  test('«Стройка»: заголовок «Построить» на первом экране 1920×1080 для плана на ~10 машин', async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await solve(page, order());
+    await expectBuildOnFirstScreen(page);
+  });
+
+  test('«Стройка»: заголовок «Построить» на первом экране 1920×1080 для плана на ~80 машин', async ({ page }) => {
+    test.setTimeout(120000);
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await solve(page, mediumOrder());
+    const total = Number((await page.locator('.board-built-count small').innerText()).replace(/\D/g, ''));
+    expect(total).toBeGreaterThan(60);
+    expect(total).toBeLessThan(100);
+    await expectBuildOnFirstScreen(page);
+  });
+
+  test('«Стройка»: заголовок «Построить» на первом экране 1920×1080 для заказа из 14 продуктов', async ({ page }) => {
+    test.setTimeout(120000);
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await openLargeOrder(page);
+    await expectBuildOnFirstScreen(page);
+  });
+
+  test('без отметок открывается «Проверка», после отметки и перезагрузки — «Стройка», вид сам не меняется', async ({ page }) => {
+    await solve(page, order());
+    await expect(viewButton(page, 'Проверка')).toHaveAttribute('aria-pressed', 'true');
+    await expect(statusLine(page)).toHaveCount(0);
+    await markReady(page).click();
+    await expect(page.locator('.board-built-count')).toContainText('1/ 14');
+    await expect(viewButton(page, 'Проверка')).toHaveAttribute('aria-pressed', 'true');
+    await expect(statusLine(page)).toHaveCount(0);
+    await page.reload();
+    await recalculate(page);
+    await expect(viewButton(page, 'Стройка')).toHaveAttribute('aria-pressed', 'true');
+    await expect(statusLine(page)).toBeVisible();
+    await expect(page.locator('.board-built-count')).toContainText('1/ 14');
+  });
+
+  test('выбранная вручную «Проверка» переживает перезагрузку и новую отметку', async ({ page }) => {
+    await solve(page, order());
+    await markReady(page).click();
+    await page.reload();
+    await recalculate(page);
+    await expect(viewButton(page, 'Стройка')).toHaveAttribute('aria-pressed', 'true');
+    await viewButton(page, 'Проверка').click();
+    await expect(statusLine(page)).toHaveCount(0);
+    await markReady(page).click();
+    await expect(viewButton(page, 'Проверка')).toHaveAttribute('aria-pressed', 'true');
+    await page.reload();
+    await recalculate(page);
+    await expect(viewButton(page, 'Проверка')).toHaveAttribute('aria-pressed', 'true');
+    await expect(statusLine(page)).toHaveCount(0);
+  });
+
+  test('390×844: строка с плашкой статуса и переключателем без прокрутки вбок, кнопки видны и не ниже 24 px', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await solve(page, order());
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    for (const name of ['Проверка', 'Стройка'] as const) {
+      await expect(viewButton(page, name)).toBeVisible();
+      expect((await viewButton(page, name).boundingBox())!.height).toBeGreaterThanOrEqual(24);
+    }
+    await viewButton(page, 'Стройка').click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(await page.locator('.results-heading').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  });
+
+  test('390×844: переключатель вида — своей строкой под плашкой статуса, кнопки рядом', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await solve(page, order());
+    const [review, build] = await Promise.all((['Проверка', 'Стройка'] as const).map(async name => (await viewButton(page, name).boundingBox())!));
+    expect(build.y).toBe(review.y);
+    expect(build.x).toBeGreaterThan(review.x);
+    const badge = (await page.locator('.results-heading .status-badge').boundingBox())!, group = (await viewSwitch(page).boundingBox())!;
+    const overlap = badge.x < group.x + group.width && group.x < badge.x + badge.width && badge.y < group.y + group.height && group.y < badge.y + badge.height;
+    expect(overlap).toBe(false);
+  });
+
+  test('«Стройка» для партии показывает время партии, а не сравнение с целями', async ({ page }) => {
+    const plan = order();
+    plan.batch = { minutes: 30, items: [{ itemId: plan.targets[0].itemId, required: 100, stock: 40 }] };
+    await solve(page, plan);
+    await viewButton(page, 'Стройка').click();
+    const summary = statusLine(page).locator('> summary');
+    await expect(summary).toContainText(/партия: [\d,]+ мин/);
+    await expect(summary).not.toContainText('не хватает');
+    await expect(summary).not.toContainText('выпуск по заказу');
+  });
+
+  test('«Проверка» показывает панели в прежнем порядке, «Стройка» — строку состояния, «Построено», «Дальше строим», «Завод по типам»', async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await solve(page, order());
+    const tops = async (panels: string[]) => Promise.all(panels.map(async panel => (await page.locator(panel).boundingBox())!.y));
+    await expect(page.locator('.plan-status')).toHaveCount(0);
+    await viewButton(page, 'Стройка').click();
+    await expect(page.locator('.board-goal')).toBeHidden();
+    const [status, built, next, types] = await tops(['.plan-status', '.board-built', '.board-next', '.board-types']);
+    expect(status).toBeLessThan(built);
+    expect(built).toBeLessThanOrEqual(next);
+    expect(next).toBeLessThanOrEqual(types + 1);
+    await viewButton(page, 'Проверка').click();
+    await expect(page.locator('.board-goal')).toBeVisible();
+    await expect(page.locator('.board-raw')).toBeVisible();
+  });
+
+  test('строка состояния раскрывается с клавиатуры и показывает «Цель», «Энергию» и «Сырьё»; выпуск и мощность названы в строке', async ({ page }) => {
+    await solve(page, order());
+    await viewButton(page, 'Стройка').click();
+    const summary = statusLine(page).locator('> summary');
+    await expect(summary).toContainText('выпуск по заказу');
+    await expect(summary).toContainText('средняя');
+    await expect(summary).toContainText('пик');
+    await expect(summary).toContainText('сырьё в лимите');
+    await expect(page.locator('.board-raw')).toBeHidden();
+    await summary.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.board-raw')).toBeVisible();
+    await expect(page.locator('.board-raw')).toContainText('90 / 120 шт/мин');
+    await expect(page.locator('.board-goal')).toBeVisible();
+    await expect(page.locator('.board-energy')).toBeVisible();
+    await page.keyboard.press('Space');
+    await expect(page.locator('.board-raw')).toBeHidden();
+  });
+});
+
+const sectionNamed = (page: Page, title: string) => page.locator('.result-sections details.result-section').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+const sectionsKey = 'satisfactory:result-sections:v1';
+
+test.describe('разделы результата помнят открытое состояние', () => {
+  test('раскрытая «Энергия» остаётся раскрытой после перезагрузки и закрыта у другой фабрики', async ({ page }) => {
+    await page.addInitScript(([key]) => {
+      if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ entries: [{ scope: JSON.stringify(['guest', 'other-factory']), open: ['build', 'sources'] }] }));
+    }, [sectionsKey]);
+    await solve(page, order());
+    const energy = sectionNamed(page, 'Энергия');
+    await expect(energy).not.toHaveAttribute('open', '');
+    await expect(sectionNamed(page, 'Загрузка источников')).not.toHaveAttribute('open', '');
+    await energy.locator('> summary').click();
+    await expect(energy).toHaveAttribute('open', '');
+    await page.reload();
+    await recalculate(page);
+    await expect(sectionNamed(page, 'Энергия')).toHaveAttribute('open', '');
+    await expect(sectionNamed(page, 'Построить')).toHaveAttribute('open', '');
+    await expect(sectionNamed(page, 'Загрузка источников')).not.toHaveAttribute('open', '');
+  });
+
+  test('свёрнутый «Построить» остаётся свёрнутым после перезагрузки, а «Показать на схеме» открывает его', async ({ page }) => {
+    await solve(page, order());
+    const build = sectionNamed(page, 'Построить');
+    await build.locator('> summary').click();
+    await expect(build).not.toHaveAttribute('open', '');
+    await page.reload();
+    await recalculate(page);
+    await expect(sectionNamed(page, 'Построить')).not.toHaveAttribute('open', '');
+    await board(page).getByRole('button', { name: 'Показать на схеме', exact: true }).click();
+    await expect(sectionNamed(page, 'Построить')).toHaveAttribute('open', '');
+    await expect(page.getByRole('tablist', { name: 'Вид строительства' }).getByRole('tab', { name: 'Схема', exact: true })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('заголовки «Цель», «Энергия» и «Сырьё» остаются заголовками и открывают свои разделы', async ({ page }) => {
+    await solve(page, order());
+    for (const [panel, section] of [['Цель', 'Готовая продукция'], ['Энергия', 'Энергия'], ['Сырьё', 'Загрузка источников']] as const) {
+      const heading = board(page).getByRole('heading', { name: `${panel}: открыть раздел`, exact: true });
+      await expect(heading).toBeVisible();
+      await expect(sectionNamed(page, section)).not.toHaveAttribute('open', '');
+      await heading.getByRole('button').click();
+      await expect(sectionNamed(page, section)).toHaveAttribute('open', '');
+    }
+    await page.reload();
+    await recalculate(page);
+    for (const section of ['Готовая продукция', 'Энергия', 'Загрузка источников']) await expect(sectionNamed(page, section)).toHaveAttribute('open', '');
+  });
+
+  test('заголовок панели открывается с клавиатуры, в «Стройке» — внутри раскрытой строки состояния', async ({ page }) => {
+    await solve(page, order());
+    const raw = board(page).getByRole('heading', { name: 'Сырьё: открыть раздел', exact: true }).getByRole('button');
+    await raw.focus();
+    await page.keyboard.press('Enter');
+    await expect(sectionNamed(page, 'Загрузка источников')).toHaveAttribute('open', '');
+    await viewButton(page, 'Стройка').click();
+    await statusLine(page).locator('> summary').click();
+    await expect(sectionNamed(page, 'Энергия')).not.toHaveAttribute('open', '');
+    await board(page).getByRole('heading', { name: 'Энергия: открыть раздел', exact: true }).getByRole('button').click();
+    await expect(sectionNamed(page, 'Энергия')).toHaveAttribute('open', '');
+  });
+
+  test('«О модели» внутри «Диагностики», пояснения — в справке и доступны с клавиатуры', async ({ page }) => {
+    await solve(page, order());
+    await expect(page.getByText('О модели', { exact: true })).toHaveCount(1);
+    const diagnostics = page.locator('details.diagnostics');
+    await expect(diagnostics.getByText('Стационарная модель средних потоков')).toBeHidden();
+    await diagnostics.locator('> summary').click();
+    await expect(diagnostics.getByRole('heading', { name: 'О модели', exact: true })).toBeVisible();
+    await expect(diagnostics.getByText('Стационарная модель средних потоков')).toBeVisible();
+    const sources = await openSection(page, 'Загрузка источников');
+    const help = sources.locator('details.field-help');
+    await expect(help.getByText('Число линий — для суммарного потока')).toBeHidden();
+    await help.locator('> summary').focus();
+    await page.keyboard.press('Enter');
+    await expect(help.getByText('Число линий — для суммарного потока')).toBeVisible();
+  });
+});
+
+test('«Построено» на плане из ~80 машин: каждая кнопка группы не меньше 24×24 px', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await solve(page, mediumOrder());
+  const buttons = page.locator('.board-cells button');
+  expect(await buttons.count()).toBeGreaterThan(1);
+  const sizes = await buttons.evaluateAll(list => list.map(b => { const r = b.getBoundingClientRect(); return [r.width, r.height]; }));
+  for (const [width, height] of sizes) { expect(width).toBeGreaterThanOrEqual(24); expect(height).toBeGreaterThanOrEqual(24); }
+});

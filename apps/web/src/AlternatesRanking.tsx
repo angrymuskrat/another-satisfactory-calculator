@@ -5,6 +5,8 @@ import { alternateCandidates, type AnalysisVariant, type Benefit, type Delta } f
 import { format } from './controls';
 import { useAnalysis } from './useAnalysis';
 import { useT } from './i18n';
+import { FieldHelp } from './FieldHelp';
+import { Section } from './ResultSection';
 import { gameName } from './i18n/gameNames';
 import { renderMessage } from './i18n/renderMessage';
 
@@ -21,9 +23,8 @@ export function AlternatesRanking({ catalog, plan, result, stale, allowedRecipeI
   const outputGain = (v: AnalysisVariant) => v.comparison?.outputs.filter(o => plan.targets.some(t => t.itemId === o.itemId)) ?? [];
   const newResources = (v: AnalysisVariant) => v.comparison?.sources.filter(s => s.before < 1e-9 && s.after > 1e-9).map(s => gameName('item', s.itemId, item(s.itemId)?.name ?? s.itemId)) ?? [];
   const cell = (value: Delta | undefined, digits = 2) => value ? signed(value.delta, digits) : '—';
-  return <section className="panel" aria-labelledby="alternates-title">
-    <div className="section-heading"><h3 id="alternates-title">{text.title}</h3><span className="count-badge">{candidates.ids.length}</span></div>
-    <p className="hint">{text.hint}</p>
+  return <Section id="alternates" title={text.title} count={candidates.ids.length}>
+    <FieldHelp label={text.title}><p>{text.hint}</p></FieldHelp>
     {stale && <p className="hint">{text.afterRecalculation}</p>}
     {!report && !analysis.running && <button type="button" className="secondary-button" disabled={stale || !candidates.ids.length} onClick={() => analysis.calculate({ kind: 'alternates' })}>{candidates.ids.length ? text.check(candidates.ids.length, candidates.omitted) : text.nothingToCheck}</button>}
     <p className="sr-only" aria-live="polite">{analysis.running ? text.checking : report ? text.ready : ''}</p>
@@ -51,5 +52,5 @@ export function AlternatesRanking({ catalog, plan, result, stale, allowedRecipeI
       <ul className="hint">{report.notes.map((note, i) => <li key={i}>{renderMessage(note, t)}</li>)}</ul>
       {onEnable && <p className="hint">{text.allowHint}</p>}
     </>}
-  </section>;
+  </Section>;
 }

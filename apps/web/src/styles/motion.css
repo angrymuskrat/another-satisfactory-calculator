@@ -1,4 +1,4 @@
-/* Keyframes hold only the starting frame: with animations off (reduced motion, no support) every element rests in its final, visible state. */
+/* Keyframes hold only the starting frame: with animations off (reduced motion, no support) every element rests in its final, visible state. The looping flow-run is the exception: its dots are not rendered without motion. */
 :root {
   --motion-fast: 120ms;
   --motion-base: 180ms;
@@ -17,11 +17,24 @@
     background-color var(--motion-base) var(--motion-ease),
     border-color var(--motion-base) var(--motion-ease);
 }
-.board-segments > span > span {
+.board-segments button > span > span {
   transition: transform var(--motion-base) var(--motion-ease);
 }
 .result-section[open] > .result-section-body {
   animation: section-reveal var(--motion-base) var(--motion-ease);
+}
+
+.schematic-built-bar {
+  transition: transform var(--motion-base) var(--motion-ease);
+}
+.schematic-node.just-built {
+  animation: schematic-built var(--motion-slow) var(--motion-ease);
+}
+
+.schematic-edges .flow-dot {
+  fill: var(--edge-color, var(--edge-default));
+  pointer-events: none;
+  animation: flow-run linear infinite;
 }
 
 .solve-progress-fill {
@@ -55,6 +68,22 @@
 }
 @keyframes section-reveal {
   from {
+    opacity: 0;
+  }
+}
+@keyframes schematic-built {
+  from {
+    opacity: 0.6;
+    transform: scale(0.97);
+  }
+}
+@keyframes flow-run {
+  from {
+    transform: translate(0, 0);
+    opacity: 1;
+  }
+  to {
+    transform: translate(var(--dx), var(--dy));
     opacity: 0;
   }
 }

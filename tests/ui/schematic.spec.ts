@@ -86,9 +86,9 @@ test('малый положительный выпуск не превращае
   await page.getByRole('tab', { name: 'Схема', exact: true }).click();
   const graph = page.getByRole('region', { name: 'Схема строительства', exact: true });
   await chooseDetail(graph, 'Подробно');
-  await expect(graph.locator('.schematic-node[data-kind="product"] .schematic-flows strong')).toContainText('2.000e-4');
+  await expect(graph.locator('.schematic-node[data-kind="product"] .schematic-flows strong')).toContainText('< 0,001');
   await graph.locator('.schematic-node[data-kind="product"] .schematic-node-button').click();
-  await expect(graph.locator('.schematic-connections')).toContainText('2.000e-4 шт/мин');
+  await expect(graph.locator('.schematic-connections')).toContainText('< 0,001 шт/мин');
 });
 
 test('разная доля работы одного типа явно подписана как средняя при одинаковой частоте', async ({ page }) => {
@@ -104,6 +104,34 @@ test('разная доля работы одного типа явно подп
   await expect(page.locator('.schematic-configurations')).toContainText('работа 80% времени');
 });
 
+test('частота группы в карточке и панели схемы не ниже точной, как в инструкции', async ({ page }) => {
+  await calculate(page, 'target', smelters([3], [30]));
+  await expect(page.getByRole('button', { name: /: частота$/ }).first()).toHaveText('33,334 %');
+  await page.getByRole('tab', { name: 'Схема', exact: true }).click();
+  const graph = page.getByRole('region', { name: 'Схема строительства', exact: true });
+  await chooseDetail(graph, 'Подробно');
+  const smelter = graph.locator('.schematic-node[data-building-id="smelter"]');
+  await expect(smelter).toContainText('Частота 33,334%');
+  await smelter.locator('.schematic-node-button').click();
+  await expect(graph.locator('.schematic-details')).toContainText('Частота 33,334% · Работа 100% времени');
+  await expect(graph.locator('.schematic-configurations')).toContainText('Частота 33,334% · работа 100% времени');
+});
+
+test('«Следующие» в инструкции: ждём поставок, пока есть непостроенное, и «все отмечены», когда построено всё; пустой список блоков на схеме не выводится', async ({ page }) => {
+  await calculate(page, 'target', smelters([4], [120]));
+  const filter = page.getByRole('group', { name: 'Показать', exact: true });
+  await filter.getByRole('button', { name: 'Следующие', exact: true }).click();
+  await expect(page.getByText('Сейчас нечего строить: ждём поставок', { exact: false })).toBeVisible();
+  await page.getByRole('tab', { name: 'Схема', exact: true }).click();
+  await expect(page.locator('.schematic-ready-list')).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Инструкция', exact: true }).click();
+  await filter.getByRole('button', { name: 'Все', exact: true }).click();
+  await page.getByRole('checkbox', { name: /^Построено: Плавильная линия/ }).check();
+  await filter.getByRole('button', { name: 'Следующие', exact: true }).click();
+  await expect(page.getByText('Все здания отмечены построенными', { exact: false })).toBeVisible();
+  await expect(page.getByText('ждём поставок', { exact: false })).toHaveCount(0);
+});
+
 test('стройка связывает поставку, группу зданий и инструкцию', async ({ page }) => {
   await calculate(page, 'target', smelters([4], [120]));
   await page.getByRole('tab', { name: 'Схема', exact: true }).click();
@@ -116,10 +144,11 @@ test('стройка связывает поставку, группу здан�
   const source = graph.locator('[data-kind="source"]');
   await expect(source.locator('.schematic-node-button')).toBeFocused();
   await source.getByRole('checkbox').check();
-  await graph.getByLabel('Подсветить: можно строить', { exact: true }).check();
+  await page.getByRole('group', { name: 'Показать', exact: true }).getByRole('button', { name: 'Следующие', exact: true }).click();
   await expect(graph.locator('[data-building-id="smelter"][data-progress="ready"]')).toHaveCount(1);
   await smelter.getByRole('checkbox').check();
   await expect(smelter).toContainText('Построено 4 из 4');
+  await page.getByRole('group', { name: 'Показать', exact: true }).getByRole('button', { name: 'Все', exact: true }).click();
   await page.getByRole('tab', { name: 'Инструкция', exact: true }).click();
   const group = page.getByRole('checkbox', { name: /^Построено: Плавильная линия/ });
   await expect(group).toBeChecked();
@@ -127,6 +156,34 @@ test('стройка связывает поставку, группу здан�
   await page.getByRole('tab', { name: 'Схема', exact: true }).click();
   await chooseDetail(graph, 'Подробно');
   await expect(graph.locator('[data-building-id="smelter"] .schematic-progress')).toHaveText(/^\s*0 из 4/);
+});
+
+test('фильтр «Построенные» оставляет в инструкции отмеченную группу, а кнопка «−» на схеме снимает по одной машине', async ({ page }) => {
+  await calculate(page, 'target', smelters([2, 2], [60, 60]));
+  const filter = page.getByRole('group', { name: 'Показать', exact: true });
+  const groups = page.locator('.production-step');
+  await expect(groups).toHaveCount(2);
+  await filter.getByRole('button', { name: 'Построенные', exact: true }).click();
+  await expect(page.getByText('Построенных зданий пока нет')).toBeVisible();
+  await expect(groups).toHaveCount(0);
+  await page.getByRole('button', { name: 'Показать все', exact: true }).click();
+  await expect(groups).toHaveCount(2);
+  await page.getByRole('checkbox', { name: 'Построено: Плавильная линия 1', exact: true }).check();
+  await filter.getByRole('button', { name: 'Построенные', exact: true }).click();
+  await expect(filter.getByRole('button', { name: 'Построенные', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(groups).toHaveCount(1);
+  await expect(groups).toContainText('Плавильная линия 1');
+  await page.getByRole('tab', { name: 'Схема', exact: true }).click();
+  const graph = page.getByRole('region', { name: 'Схема строительства' });
+  const smelter = graph.locator('[data-building-id="smelter"]');
+  await expect(smelter).not.toHaveClass(/muted-node/);
+  await smelter.locator('.schematic-node-button').click();
+  const details = graph.locator('.schematic-details');
+  await expect(details.getByRole('spinbutton')).toHaveValue('2');
+  await details.getByRole('button', { name: /^Убрать одно здание/ }).click();
+  await expect(details.getByRole('spinbutton')).toHaveValue('1');
+  await page.getByRole('tab', { name: 'Инструкция', exact: true }).click();
+  await expect(groups.getByText('1 из 2', { exact: true })).toBeVisible();
 });
 
 test('состав карточки выбирает переключатель, а не масштаб; флажок подробной карточки меняет счётчик инструкции', async ({ page }) => {
@@ -1019,4 +1076,91 @@ test('при 90% названия узлов читаются целиком, р
     expect(Math.round(box.height)).toBeGreaterThanOrEqual(24);
   }
   await expect(graph.locator('.schematic-node-button').first()).toHaveAttribute('title', /\S/);
+});
+
+const dimmedEdges = (root: Locator) => root.locator('.schematic-edges g.dim').evaluateAll(list => list.map(g => g.getAttribute('data-item-id')));
+
+test('«Показать цепочку» оставляет непрозрачными только связи цепочки, Escape и кнопка снимают её', async ({ page }) => {
+  await calculate(page, 'target', wideFactory());
+  await page.getByRole('tab', { name: 'Схема', exact: true }).click();
+  const graph = page.getByRole('region', { name: 'Схема строительства', exact: true });
+  const rod = graph.locator('.schematic-node[data-kind="building"]').filter({ has: page.locator('.schematic-recipe', { hasText: 'Железный прут' }) }).first();
+  await rod.locator('.schematic-node-button').click();
+  const edges = graph.locator('.schematic-edges g');
+  const bySelection = await dimmedEdges(graph);
+  const status = graph.locator('.schematic-chain [role="status"]'), reset = graph.getByRole('button', { name: 'Сбросить цепочку', exact: true });
+  const stageTop = () => graph.locator('.schematic-stage').evaluate(n => n.getBoundingClientRect().top + scrollY);
+  const top = await stageTop();
+  await expect(status).toHaveText('');
+  await expect(reset).toHaveCount(0);
+  await graph.locator('.schematic-details').getByRole('button', { name: 'Показать цепочку: Железный прут', exact: true }).click();
+  await expect(status).toHaveText('Цепочка: Железный прут');
+  expect(await stageTop()).toBe(top);
+  const chained = await edges.evaluateAll(list => list.map(g => ({ item: g.getAttribute('data-item-id'), dim: g.classList.contains('dim') })));
+  expect(chained.some(e => e.dim)).toBe(true);
+  expect(chained.some(e => !e.dim)).toBe(true);
+  expect(chained.filter(e => !e.dim).map(e => e.item)).toContain('iron-rod');
+  expect(chained.filter(e => e.dim).map(e => e.item)).not.toContain('iron-rod');
+  await page.keyboard.press('Escape');
+  await expect(status).toHaveText('');
+  await expect(reset).toHaveCount(0);
+  expect(await stageTop()).toBe(top);
+  await expect(graph.locator('.schematic-details').getByRole('button', { name: 'Показать цепочку: Железный прут', exact: true })).toBeFocused();
+  expect(await dimmedEdges(graph)).toEqual(bySelection);
+  await graph.locator('.schematic-details').getByRole('button', { name: 'Показать цепочку: Железный прут', exact: true }).click();
+  await reset.click();
+  await expect(status).toHaveText('');
+  expect(await stageTop()).toBe(top);
+  await expect(graph.locator('.schematic-viewport')).toBeFocused();
+});
+
+test('Escape в полноэкранной схеме: сначала запрос поиска, затем цепочка, затем окно', async ({ page }) => {
+  await calculate(page, 'target', wideFactory());
+  await page.getByRole('tab', { name: 'Схема', exact: true }).click();
+  await page.getByRole('button', { name: 'На весь экран', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Схема строительства', exact: true });
+  await dialog.locator('.schematic-node[data-kind="building"]').filter({ has: page.locator('.schematic-recipe', { hasText: 'Железный прут' }) }).first().locator('.schematic-node-button').click();
+  await dialog.locator('.schematic-details').getByRole('button', { name: 'Показать цепочку: Железный прут', exact: true }).click();
+  const search = dialog.getByRole('searchbox', { name: 'Найти на схеме', exact: true });
+  await search.fill('прут');
+  await search.press('Escape');
+  await expect(search).toHaveValue('');
+  const reset = dialog.getByRole('button', { name: 'Сбросить цепочку', exact: true });
+  await expect(reset).toHaveCount(1);
+  await expect(dialog).toBeVisible();
+  await search.press('Escape');
+  await expect(reset).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).not.toBeVisible();
+});
+
+test('полоса прогресса узла показывает долю построенного и не получает узлы без зданий', async ({ page }) => {
+  await calculate(page, 'target', smelters([4], [120]));
+  await page.getByRole('tab', { name: 'Схема', exact: true }).click();
+  const graph = page.getByRole('region', { name: 'Схема строительства', exact: true });
+  const smelter = graph.locator('[data-building-id="smelter"]'), bar = smelter.locator('.schematic-built-bar');
+  const share = () => bar.evaluate(n => n.style.getPropertyValue('--built-share'));
+  await expect.poll(share).toBe('0');
+  await expect(smelter.locator('.sr-only')).toHaveText('построено 0 из 4');
+  await smelter.locator('.schematic-node-button').click();
+  await graph.locator('.schematic-details').getByRole('spinbutton', { name: /^Построено зданий/ }).fill('2');
+  await expect.poll(share).toBe('0.5');
+  await expect(smelter.locator('.sr-only')).toHaveText('построено 2 из 4');
+  await expect(graph.locator('.schematic-node[data-kind="product"] .schematic-built-bar')).toHaveCount(0);
+  await chooseDetail(graph, 'Подробно');
+  await expect.poll(share).toBe('0.5');
+  await expect(smelter.locator('.sr-only')).toHaveCount(0);
+});
+
+test('Escape в списке связей панели не снимает цепочку', async ({ page }) => {
+  await calculate(page, 'target', wideFactory());
+  await page.getByRole('tab', { name: 'Схема', exact: true }).click();
+  const graph = page.getByRole('region', { name: 'Схема строительства', exact: true });
+  await graph.locator('.schematic-node[data-kind="building"]').filter({ has: page.locator('.schematic-recipe', { hasText: 'Железный прут' }) }).first().locator('.schematic-node-button').click();
+  const details = graph.locator('.schematic-details');
+  await details.getByRole('button', { name: 'Показать цепочку: Железный прут', exact: true }).click();
+  await details.getByRole('combobox').focus();
+  await page.keyboard.press('Escape');
+  await expect(graph.locator('.schematic-chain [role="status"]')).toHaveText('Цепочка: Железный прут');
 });
