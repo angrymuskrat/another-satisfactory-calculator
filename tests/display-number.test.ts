@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createElement } from 'react';
+import { ResidueMachine } from '../apps/web/src/ResidueHelp';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { CopyNumber, ManualCopyField } from '../apps/web/src/CopyNumber';
 import { copyText, displayClock, displayNumber, roundClockUp, roundDisplay, shownText } from '../apps/web/src/displayNumber';
@@ -96,6 +97,12 @@ describe('частота групп в схеме и быстром заказе
 
   it('малый поток в карточке показан как «< 0,001», а не в экспоненте', () => {
     expect(card(node([33.33331], 33.33331))).toContain('< 0,001');
+  });
+
+  it('частота группы в справке «Что мешает выпуску?» не ниже точной', () => {
+    const equipment = { id: 'g', buildingId: 'smelter', name: plainText('Слитки'), count: 3, added: 3, clock: 33.33331 };
+    const html = renderToStaticMarkup(createElement(ResidueMachine, { catalog, group: equipment, current: equipment, baseAdded: 0, clockLimit: 100 }));
+    expect(html).toContain('частота 33,334%');
   });
 
   it('частота машины в быстром заказе не ниже точной', () => {
