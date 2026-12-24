@@ -37,6 +37,20 @@ describe('стартовое решение HiGHS', () => {
     expect(memo.solve(lp, { output_flag: false })).toBe(first);
     expect(starts).toEqual([{ x: 4, y: 1 }]);
   });
+
+  it('memoizedHighs повторяет прерванную модель, только если времени стало больше', () => {
+    const limits: unknown[] = [];
+    const memo = memoizedHighs({ ...highs, solve: (model, options) => {
+      limits.push(options?.time_limit);
+      return { ...highs.solve(model, { output_flag: false }), Status: 'Time limit reached' } as ReturnType<HighsSolver['solve']>;
+    } });
+    const first = memo.solve(lp, { time_limit: 5 });
+    expect(memo.solve(lp, { time_limit: 5 })).toBe(first);
+    expect(memo.solve(lp, { time_limit: 2 })).toBe(first);
+    memo.solve(lp, { time_limit: 6 });
+    memo.solve(lp, { time_limit: 5.5 });
+    expect(limits).toEqual([5, 6]);
+  });
 });
 
 describe('ступени после подтверждённого плана', () => {

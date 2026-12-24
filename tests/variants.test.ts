@@ -5,7 +5,7 @@ import { parsePlan } from '../packages/domain/validation';
 import { validateResult } from '../packages/solver/validate';
 import { createDefaultPlan } from '../packages/domain/defaults';
 import gameCatalog from '../packages/game-data/catalog.json';
-import type { Catalog, Plan, ProductionVariants } from '../packages/domain/types';
+import { hasSolution, type Catalog, type Plan, type ProductionVariants } from '../packages/domain/types';
 import { solveVariants } from '../packages/solver/variants';
 import { prepareRecipeSetup } from '../packages/domain/recipeProgress';
 import { renderMessage } from '../apps/web/src/i18n/renderMessage';
@@ -182,25 +182,14 @@ describe('два проверенных варианта', () => {
     expect(error.equivalent).toBe(false);
   });
   it('сохраняет максимум при исчерпании общего срока экономичным вариантом', () => {
-    const start = performance.now();
     let expired = false;
-    const timedHighs: typeof highs = { ...highs, solve: (...args: Parameters<typeof highs.solve>) => {
-      // Первую модель «Экономии» берёт из кеша; срок истекает на следующей новой модели.
+    // Первую модель «Экономии» берёт из кеша; срок истекает на следующей новой модели.
+    const timedHighs: typeof highs = { ...highs, solve: (...args) => {
       const result = highs.solve(...args);
-      if (expired && result.Status === 'Optimal') return { ...result, Status: 'Time limit reached' as const };
-      return result;
+      return expired && result.Status === 'Optimal' ? { ...result, Status: 'Time limit reached' as const } : result;
     } };
-    // Реальный HiGHS решает максимум. Время переключается при втором parse/solve
-    // через внешний срок, без подмены результата первого решения.
-    const plan = ingots();
-    const baseSolve = timedHighs.solve; let previousLimit = Infinity;
-    timedHighs.solve = (...args) => {
-      const limit = Number(args[1]?.time_limit);
-      if (limit > previousLimit + 1) expired = true;
-      previousLimit = limit;
-      return baseSolve(...args);
-    };
-    const result = solveVariants(catalog, plan, timedHighs, start + 25000);
+    const result = solveVariants(catalog, ingots(), timedHighs, performance.now() + 25000,
+      (_partial, pending) => { expired = !pending.includes('maximum'); });
     expect(result.variants[0].result.status).toBe('approximate');
     expect(result.variants[1].result.status).toBe('approximate');
     expect(result.variants[1].result.searchProgress).toBeDefined();
@@ -209,14 +198,14 @@ describe('два проверенных варианта', () => {
 });
 
 describe('прогресс вариантов', () => {
-  it('сообщает решённые варианты по одному, начиная с максимального', () => {
+  it('сообщает решённые варианты по одному, в заказе начиная с сырья', () => {
     const calls: { solved: string[]; pending: string[] }[] = [];
     const report = solveVariants(catalog, ingots(), highs, undefined, (partial, pending) => {
       calls.push({ solved: partial.variants.filter(v => !pending.includes(v.id)).map(v => v.id), pending: [...pending] });
     });
     expect(calls).toEqual([
-      { solved: ['maximum'], pending: ['economy', 'resources', 'simple'] },
-      { solved: ['maximum', 'economy'], pending: ['resources', 'simple'] },
+      { solved: ['resources'], pending: ['maximum', 'economy', 'simple'] },
+      { solved: ['maximum', 'resources'], pending: ['economy', 'simple'] },
       { solved: ['maximum', 'economy', 'resources'], pending: ['simple'] },
       { solved: ['maximum', 'economy', 'resources', 'simple'], pending: [] },
     ]);
@@ -246,14 +235,22 @@ function ironPlates(): Plan {
   return plan;
 }
 
-function interruptedAfterMachineCount(): typeof highs {
-  let machineCountObjective: string | undefined;
+/** Первая целочисленная модель «Компактного»: минимум машин. */
+function machineMinimumModel(plan: Plan): string {
+  const integerModels: string[] = [];
+  solve(catalog, { ...plan, settings: { ...plan.settings, objective: 'smooth-power' } }, { ...highs, solve: (lp, options, start) => {
+    if (lp.includes('\nGenerals\n')) integerModels.push(lp);
+    return highs.solve(lp, options, start);
+  } });
+  return integerModels[0];
+}
+
+function interruptedAfterMachineCount(plan: Plan): typeof highs {
+  const machineCountObjective = machineMinimumModel(plan).split('\n')[1];
   return { ...highs, solve: (lp, options) => {
     const solution = highs.solve(lp, options);
     if (!lp.includes('\nGenerals\n')) return solution;
-    const objective = lp.split('\n')[1];
-    machineCountObjective ??= objective;
-    return objective === machineCountObjective ? solution : ({ ...solution, Status: 'Time limit reached' } as typeof solution);
+    return lp.split('\n')[1] === machineCountObjective ? solution : ({ ...solution, Status: 'Time limit reached' } as typeof solution);
   } };
 }
 
@@ -272,7 +269,7 @@ describe('повторные модели вариантов', () => {
     expect(integerModels.length - new Set(integerModels).size).toBe(0);
   });
   it('показывает одинаковые незавершённые планы один раз', () => {
-    const report = solveVariants(catalog, ironPlates(), interruptedAfterMachineCount(), performance.now() + 20000);
+    const report = solveVariants(catalog, ironPlates(), interruptedAfterMachineCount(ironPlates()), performance.now() + 20000);
     const [maximum, economy] = report.variants;
     expect(maximum.result.searchProgress).toBeDefined();
     expect(economy.result.searchProgress).toBeDefined();
@@ -281,10 +278,36 @@ describe('повторные модели вариантов', () => {
   it('не объявляет равными варианты, у которых все планы незавершённые', () => {
     const plan = ingots();
     plan.settings.buildingLimits = { smelter: 1 };
-    const report = solveVariants(catalog, plan, interruptedAfterMachineCount(), performance.now() + 20000);
+    const report = solveVariants(catalog, plan, interruptedAfterMachineCount(plan), performance.now() + 20000);
     expect(report.variants.every(v => v.result.searchProgress)).toBe(true);
     expect(report.variants.slice(1).map(v => v.sameAs)).toEqual(['maximum', 'maximum', 'maximum']);
     expect(report.equivalent).toBe(false);
+  });
+});
+
+describe('общая первая ступень заказа', () => {
+  /** Минимум машин закрывается, только если HiGHS получил на него не меньше seconds секунд. */
+  function slowMachineMinimum(seconds: number): typeof highs {
+    const machineMinimum = machineMinimumModel(ironPlates());
+    return { ...highs, solve: (lp, options, start) => {
+      const solution = highs.solve(lp, options, start);
+      return lp === machineMinimum && Number(options?.time_limit) < seconds
+        ? ({ ...solution, Status: 'Time limit reached' } as typeof solution) : solution;
+    } };
+  }
+  it('получает больше четверти срока, и «Экономия энергии» не остаётся без плана', () => {
+    const report = solveVariants(catalog, ironPlates(), slowMachineMinimum(12), performance.now() + 20000);
+    for (const v of report.variants) {
+      expect(hasSolution(v.result), v.id).toBe(true);
+      expect(validateResult(catalog, v.plan, v.result).errors).toEqual([]);
+    }
+  });
+  it('не закрылась — «Компактный» сохраняет найденный план, а сырьё досчитано', () => {
+    const report = solveVariants(catalog, ironPlates(), slowMachineMinimum(Infinity), performance.now() + 20000);
+    const byId = Object.fromEntries(report.variants.map(v => [v.id, v.result]));
+    expect(hasSolution(byId.maximum)).toBe(true);
+    expect(byId.maximum.searchProgress).toMatchObject({ completedTiers: 0 });
+    expect(hasSolution(byId.resources)).toBe(true);
   });
 });
 

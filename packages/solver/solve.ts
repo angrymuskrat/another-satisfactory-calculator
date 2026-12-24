@@ -18,7 +18,7 @@ const physicalCount = (equivalent: number) => Math.max(1, Math.ceil(equivalent -
 export function emptyResult(status: Result['status'], message: Message): Result {
   return { status, message, products: [], steps: [], resources: [], surplus: [], power: 0, productionPower: 0, extractionPower: 0, sinkPower: 0, installedPower: 0, objectiveValue: 0, warnings: [], diagnostics: [], maxBalanceError: 0 };
 }
-export interface SolveOptions { primary?: string; inputCaps?: Record<string, number>; powerCap?: number; routingAttempt?: RoutingAttempt; retainConfirmed?: boolean }
+export interface SolveOptions { primary?: string; inputCaps?: Record<string, number>; powerCap?: number; routingAttempt?: RoutingAttempt; retainConfirmed?: boolean; firstTierOnly?: boolean }
 export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadline = performance.now() + 20000, options: SolveOptions = {}): Result {
   const { routingAttempt } = options;
   let requested = input;
@@ -125,6 +125,7 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
       confirmed = true;
       completedTiers++;
       if (retain) lastConfirmed = values;
+      if (options.firstTierOnly) throw new SolveFailure('timeout');
       return optimum;
     }
     const locksStart = model.constraints.length;
@@ -364,7 +365,7 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
       if (error.status === 'infeasible') {
         if (input.targets.some(t => (t.minRate ?? 0) > 0)) result.message = msg('solve.minimumsInfeasible');
         result.diagnostics.push(msg('solve.checkConstraints'));
-        if (!routingAttempt && requested.mode === 'target' && requested.targets.some(t => t.rate > 0) && performance.now() < deadline) {
+        if (!routingAttempt && !options.firstTierOnly && requested.mode === 'target' && requested.targets.some(t => t.rate > 0) && performance.now() < deadline) {
           const targets = requested.targets.filter(t => t.rate > 0);
           const alternative = solve(catalog, { ...requested, batch: undefined, targets, mode: 'maximize', policy: 'proportional', settings: { ...requested.settings, outputSlack: 0 } }, highs, deadline);
           if (hasSolution(alternative)) {
