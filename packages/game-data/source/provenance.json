@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "importedAt": "2026-09-06",
+  "importedAt": "2026-12-25",
   "upstream": {
     "source": "https://github.com/KirkMcDonald/satisfactory-calculator",
     "commit": "c5664fc8fba4ff7dcb3f29f84f74278f497e9bb6",
@@ -8,9 +8,9 @@
   },
   "game": {
     "source": "Local installed Satisfactory/CommunityResources/Docs",
-    "steamBuildId": "24656030",
-    "versionLabel": null,
-    "docsFileDate": "2026-08-15",
+    "steamBuildId": "27395895",
+    "versionLabel": "1.2.6 (CL 588266)",
+    "docsFileDate": "2026-11-18",
     "originalEncoding": "UTF-16LE BOM",
     "compression": "gzip lossless"
   },
@@ -18,11 +18,12 @@
     "upstream.json": "0543ab8cde0d154246c1d26b1e630a5514e6ae79960620918b80b833924ecd82",
     "LICENSE.upstream": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
     "upstream-tree.json": "1f82d8e6a11959dfc9da3687048dc53b4a9c0e49eba2fc4eb2a88595317ec3f4",
-    "Docs-en-US.json.gz": "2078bd29376d8cbc8e30451aa27a76146fb1c64760af4ef4e7cfe7d76065f30d",
-    "Docs-ru.json.gz": "a01af8a764f9116a8474c09def2cb9b58f3172c8cd039718d59568154e6d326e",
-    "menu-assets.json": "c3fdac0cfaa5c102c36985cf09d7385bb8d9fbb460f06e3893dc95d44d72d689",
-    "research-assets.json": "ad944cebf4620af9761e03f0f9fcd883762885def04ebc1356bd2ba5bd7a76c2",
-    "buildable-defaults.json": "8129a8e71e340b1d10c396c71a9700d8a75f673a9d2ef7ae02773168d9a691e3",
-    "power-evidence.json": "56757fc758211507d48cac91114862600ad9cbbea5a0cd9ee9f7964fded583ed"
+    "Docs-en-US.json.gz": "a0d41cbb9019171f7308283815c128d017086c7bcde3d3966750d0e61489ffab",
+    "Docs-ru.json.gz": "76c9d62b28155d0d607ed462dc56b328df4f3da10bea54c6c087f707bab9e598",
+    "menu-assets.json": "2941da43bbf4552caa69e05ca7d0c0357eccdaba46fd3386c16ddb79b9d5f08a",
+    "research-assets.json": "a464f55e5686a10672ced4dfa733511cbbfe800002e416db01086e36dc5ed1ae",
+    "buildable-defaults.json": "4b53d78cab690d9b70da1c315dac4aa4100cb0e03f029a72180e003c723364e1",
+    "power-evidence.json": "56757fc758211507d48cac91114862600ad9cbbea5a0cd9ee9f7964fded583ed",
+    "icon-manifest.json": "4b355601654d111d4b9642136750c47517fb80fef58b1701d31598a456f8765d"
   }
 }

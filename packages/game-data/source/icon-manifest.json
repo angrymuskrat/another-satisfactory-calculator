@@ -1,1016 +1,1223 @@
-[
-  {
-    "id": "iron-ore",
-    "upstreamPath": "images/Iron Ore.png",
-    "gitBlobSha": "e99476f275bdd3c4fe3be87bbc9429492858c93d",
-    "size": 24051
-  },
-  {
-    "id": "copper-ore",
-    "upstreamPath": "images/Copper Ore.png",
-    "gitBlobSha": "604bea911059a3439c33feaf6fc9c5fae0a2adff",
-    "size": 26275
-  },
-  {
-    "id": "coal",
-    "upstreamPath": "images/Coal.png",
-    "gitBlobSha": "6c46b699220fdb255c546d34327bb86df62341a6",
-    "size": 19865
-  },
-  {
-    "id": "iron-ingot",
-    "upstreamPath": "images/Iron Ingot.png",
-    "gitBlobSha": "ec1ae9f5f658bd6925b138a927c773a314132791",
-    "size": 17891
-  },
-  {
-    "id": "copper-ingot",
-    "upstreamPath": "images/Copper Ingot.png",
-    "gitBlobSha": "018f232ae32565665a1ac5bbee526c157780232b",
-    "size": 17054
-  },
-  {
-    "id": "steel-ingot",
-    "upstreamPath": "images/Steel Ingot.png",
-    "gitBlobSha": "8ce8e6460ad65dfa50529252b314b79c52215918",
-    "size": 14316
-  },
-  {
-    "id": "iron-plate",
-    "upstreamPath": "images/Iron Plate.png",
-    "gitBlobSha": "f9812004181801fb703658bcf4b3b948e1189973",
-    "size": 16361
-  },
-  {
-    "id": "iron-rod",
-    "upstreamPath": "images/Iron Rod.png",
-    "gitBlobSha": "deb46c29d88607c2275a08cf91eb526b23866305",
-    "size": 17567
-  },
-  {
-    "id": "wire",
-    "upstreamPath": "images/Wire.png",
-    "gitBlobSha": "02b77c3336f8740ed7943413ab5c3750b65e4b89",
-    "size": 23201
-  },
-  {
-    "id": "cable",
-    "upstreamPath": "images/Cable.png",
-    "gitBlobSha": "1979bc89adac1f218d2b643e3c6270b6a35b748e",
-    "size": 27094
-  },
-  {
-    "id": "biomass",
-    "upstreamPath": "images/Biomass.png",
-    "gitBlobSha": "df285646a914a1d7145ed850a1518b77e3e61936",
-    "size": 19531
-  },
-  {
-    "id": "concrete",
-    "upstreamPath": "images/Concrete.png",
-    "gitBlobSha": "c33bc7370333bd834b28a8bae2dd4f54b9a5c969",
-    "size": 21786
-  },
-  {
-    "id": "leaves",
-    "upstreamPath": "images/Leaves.png",
-    "gitBlobSha": "9286837fa05742e914c340cbe6d95813cbda792c",
-    "size": 25067
-  },
-  {
-    "id": "limestone",
-    "upstreamPath": "images/Limestone.png",
-    "gitBlobSha": "7ddd65220ff30db2dbabf81706583b7724ff5435",
-    "size": 20343
-  },
-  {
-    "id": "screw",
-    "upstreamPath": "images/Screw.png",
-    "gitBlobSha": "c18539b3c2802aea108d81c8f32c2705efb817bc",
-    "size": 24223
-  },
-  {
-    "id": "wood",
-    "upstreamPath": "images/Wood.png",
-    "gitBlobSha": "33da11ff07931df73699ac352ac4434517219264",
-    "size": 15995
-  },
-  {
-    "id": "hog-remains",
-    "upstreamPath": "images/Hog Remains.png",
-    "gitBlobSha": "244dcbb6530518cc0b4ef13d0455b0ebbd4d18ec",
-    "size": 18660
-  },
-  {
-    "id": "spitter-remains",
-    "upstreamPath": "images/Spitter Remains.png",
-    "gitBlobSha": "9146b5ea4a84f3d71da32d4190b827704d4bae4d",
-    "size": 19422
-  },
-  {
-    "id": "stinger-remains",
-    "upstreamPath": "images/Stinger Remains.png",
-    "gitBlobSha": "9e8b0a84b5d533947577859ceff1f7cc79e5afa0",
-    "size": 21771
-  },
-  {
-    "id": "hatcher-remains",
-    "upstreamPath": "images/Hatcher Remains.png",
-    "gitBlobSha": "4624410270cdb8fa22b554f2d14ae9807a02087e",
-    "size": 18850
-  },
-  {
-    "id": "alien-protein",
-    "upstreamPath": "images/Alien Protein.png",
-    "gitBlobSha": "f247810e1804ab539709e6c3be6ef649514a069e",
-    "size": 15275
-  },
-  {
-    "id": "alien-dna-capsule",
-    "upstreamPath": "images/Alien DNA Capsule.png",
-    "gitBlobSha": "830942e6699efe67b9e22beec5eb741136cc70e3",
-    "size": 17925
-  },
-  {
-    "id": "blue-power-slug",
-    "upstreamPath": "images/Blue Power Slug.png",
-    "gitBlobSha": "62f285f0dc4bbbbd646b24f1beecfd5cfe3822ba",
-    "size": 19756
-  },
-  {
-    "id": "yellow-power-slug",
-    "upstreamPath": "images/Yellow Power Slug.png",
-    "gitBlobSha": "c2603e1f01b5684c50412dee9afdf395c4e7cdb9",
-    "size": 19188
-  },
-  {
-    "id": "purple-power-slug",
-    "upstreamPath": "images/Purple Power Slug.png",
-    "gitBlobSha": "e4461496f6a3d4b6d2296f2c908be07c019ef45d",
-    "size": 19437
-  },
-  {
-    "id": "power-shard",
-    "upstreamPath": "images/Power Shard.png",
-    "gitBlobSha": "c86a967d1421783c20db7a750a7aae07adbe42f1",
-    "size": 16720
-  },
-  {
-    "id": "mycelia",
-    "upstreamPath": "images/Mycelia.png",
-    "gitBlobSha": "b9981e7e49d5f47cb721d92cc8d98b4389d93f3c",
-    "size": 28071
-  },
-  {
-    "id": "solid-biofuel",
-    "upstreamPath": "images/Solid Biofuel.png",
-    "gitBlobSha": "4476635c1852cf97c69c4ddaf4e56ce1bb2304f4",
-    "size": 21116
-  },
-  {
-    "id": "steel-beam",
-    "upstreamPath": "images/Steel Beam.png",
-    "gitBlobSha": "e9f32cd018c09bd7d02b4bd70ab87307b7cf0b69",
-    "size": 17628
-  },
-  {
-    "id": "steel-pipe",
-    "upstreamPath": "images/Steel Pipe.png",
-    "gitBlobSha": "f358667aa7cbfe474ed6a5ace5a1e8230afb038d",
-    "size": 15354
-  },
-  {
-    "id": "reinforced-iron-plate",
-    "upstreamPath": "images/Reinforced Iron Plate.png",
-    "gitBlobSha": "05d1110c721936676b91533482580dc86a7349ea",
-    "size": 17681
-  },
-  {
-    "id": "rotor",
-    "upstreamPath": "images/Rotor.png",
-    "gitBlobSha": "529337a1e8878eecc36ab4d1527d101f5d01d1c1",
-    "size": 24514
-  },
-  {
-    "id": "modular-frame",
-    "upstreamPath": "images/Modular Frame.png",
-    "gitBlobSha": "fcc45d564826bbc2aedae508419ce7a01c79d86c",
-    "size": 22036
-  },
-  {
-    "id": "encased-industrial-beam",
-    "upstreamPath": "images/Encased Industrial Beam.png",
-    "gitBlobSha": "a56527cf3aa060f2769ed536d4a244a84971bb15",
-    "size": 22503
-  },
-  {
-    "id": "stator",
-    "upstreamPath": "images/Stator.png",
-    "gitBlobSha": "566b74d11bca3c3465de1bdb56ec1312ca4a9f23",
-    "size": 31703
-  },
-  {
-    "id": "motor",
-    "upstreamPath": "images/Motor.png",
-    "gitBlobSha": "01fcd85635c19325cd142ae3617bc0029207cc7c",
-    "size": 26051
-  },
-  {
-    "id": "circuit-board",
-    "upstreamPath": "images/Circuit Board.png",
-    "gitBlobSha": "cdbd41cdc06cd044e649127c3c68a4e0b276866f",
-    "size": 22335
-  },
-  {
-    "id": "plastic",
-    "upstreamPath": "images/Plastic.png",
-    "gitBlobSha": "1467a9037c362db784952e900d749e7a335afe83",
-    "size": 22936
-  },
-  {
-    "id": "rubber",
-    "upstreamPath": "images/Rubber.png",
-    "gitBlobSha": "2411b2749895b4f8f86b097d99d52dafeef6957e",
-    "size": 22393
-  },
-  {
-    "id": "heavy-modular-frame",
-    "upstreamPath": "images/Heavy Modular Frame.png",
-    "gitBlobSha": "9d27b43b616bd2b0f769e1d031ed6beb0c7fe093",
-    "size": 23929
-  },
-  {
-    "id": "computer",
-    "upstreamPath": "images/Computer.png",
-    "gitBlobSha": "0279dafc15fd0c43875dd295aee6dd384b561ef4",
-    "size": 22567
-  },
-  {
-    "id": "caterium-ore",
-    "upstreamPath": "images/Caterium Ore.png",
-    "gitBlobSha": "3e000ad1c26fae31d91b56f08789a5662edc75e3",
-    "size": 25603
-  },
-  {
-    "id": "caterium-ingot",
-    "upstreamPath": "images/Caterium Ingot.png",
-    "gitBlobSha": "2bcddd18542505d213142db4770fc50d6bf3fc00",
-    "size": 19667
-  },
-  {
-    "id": "quickwire",
-    "upstreamPath": "images/Quickwire.png",
-    "gitBlobSha": "5ca51ee762daf50df696e26cd5270ebc5d6d1451",
-    "size": 22918
-  },
-  {
-    "id": "supercomputer",
-    "upstreamPath": "images/Supercomputer.png",
-    "gitBlobSha": "dfbc75b75947a7f6229c95100cb478498a5a1a9f",
-    "size": 22268
-  },
-  {
-    "id": "high-speed-connector",
-    "upstreamPath": "images/High-Speed Connector.png",
-    "gitBlobSha": "bd657e1bf43cc19719848e41e4ee936b80b16d03",
-    "size": 15438
-  },
-  {
-    "id": "ai-limiter",
-    "upstreamPath": "images/AI Limiter.png",
-    "gitBlobSha": "af2286ebb95820f18c506435c03357103763fcdf",
-    "size": 17448
-  },
-  {
-    "id": "fabric",
-    "upstreamPath": "images/Fabric.png",
-    "gitBlobSha": "8cce529ba41debf03c86ee48efa637fcd1eff8a8",
-    "size": 21218
-  },
-  {
-    "id": "filter",
-    "upstreamPath": "images/Gas Filter.png",
-    "gitBlobSha": "8ac8b475fffdf80dae7ba0a5e0ebe76502880997",
-    "size": 22964
-  },
-  {
-    "id": "raw-quartz",
-    "upstreamPath": "images/Raw Quartz.png",
-    "gitBlobSha": "7e977e8f22663ef11e63db640bbc2f7ecf2eb7c1",
-    "size": 29087
-  },
-  {
-    "id": "quartz-crystal",
-    "upstreamPath": "images/Quartz Crystal.png",
-    "gitBlobSha": "82ee788d539fd27fe7ecc0d0b728a20c537238a0",
-    "size": 21940
-  },
-  {
-    "id": "crystal-oscillator",
-    "upstreamPath": "images/Crystal Oscillator.png",
-    "gitBlobSha": "e3fe85df214f107607e4eadb11723d8bfbcf3f34",
-    "size": 20758
-  },
-  {
-    "id": "sulfur",
-    "upstreamPath": "images/Sulfur.png",
-    "gitBlobSha": "e10807ed1df63d021a078662a35fa8dbbe7fa57d",
-    "size": 25334
-  },
-  {
-    "id": "black-powder",
-    "upstreamPath": "images/Black Powder.png",
-    "gitBlobSha": "a855fdec0d5995e03137fad99a7f9a15c2c4cb29",
-    "size": 16782
-  },
-  {
-    "id": "smokeless-powder",
-    "upstreamPath": "images/Smokeless Powder.png",
-    "gitBlobSha": "48aae2711b0676572630e5e95116dfd5e87bd0b8",
-    "size": 15126
-  },
-  {
-    "id": "nobelisk",
-    "upstreamPath": "images/Nobelisk.png",
-    "gitBlobSha": "148a4d0ed24a5a0bd76d776ee0b440ef8d52390e",
-    "size": 19786
-  },
-  {
-    "id": "gas-nobelisk",
-    "upstreamPath": "images/Gas Nobelisk.png",
-    "gitBlobSha": "5719ba17a7f033e29fcb55176cf0fc5ca74dc1c4",
-    "size": 19731
-  },
-  {
-    "id": "pulse-nobelisk",
-    "upstreamPath": "images/Pulse Nobelisk.png",
-    "gitBlobSha": "5af7a478dbcf9c7075a0e24668d68b82590ad4f6",
-    "size": 20943
-  },
-  {
-    "id": "cluster-nobelisk",
-    "upstreamPath": "images/Cluster Nobelisk.png",
-    "gitBlobSha": "877d9f38b7e9035687132eded8a92fd1e0154266",
-    "size": 19866
-  },
-  {
-    "id": "nuke-nobelisk",
-    "upstreamPath": "images/Nuke Nobelisk.png",
-    "gitBlobSha": "d4d86322f9cf67ad3b9e0ef530abb90cd1418722",
-    "size": 20084
-  },
-  {
-    "id": "compacted-coal",
-    "upstreamPath": "images/Compacted Coal.png",
-    "gitBlobSha": "2c0735cfbf9c87422b59be40494ce78200821ff9",
-    "size": 23142
-  },
-  {
-    "id": "silica",
-    "upstreamPath": "images/Silica.png",
-    "gitBlobSha": "0b0620d080d333046031e73d9ca46fe3dafff090",
-    "size": 19939
-  },
-  {
-    "id": "bauxite",
-    "upstreamPath": "images/Bauxite.png",
-    "gitBlobSha": "e683d1c2e88028f618b8af68a132c310bf4791b0",
-    "size": 23566
-  },
-  {
-    "id": "aluminum-ingot",
-    "upstreamPath": "images/Aluminum Ingot.png",
-    "gitBlobSha": "fabd73e197828c6c4f6ae332b62a16329ce963a9",
-    "size": 20018
-  },
-  {
-    "id": "alclad-aluminum-sheet",
-    "upstreamPath": "images/Alclad Aluminum Sheet.png",
-    "gitBlobSha": "9a9b13efac9165229bc45164ae8fa98a000ba97d",
-    "size": 17294
-  },
-  {
-    "id": "heat-sink",
-    "upstreamPath": "images/Heat Sink.png",
-    "gitBlobSha": "dee618d27a500ddc14ab6ca92a7ec135b400cbe5",
-    "size": 20000
-  },
-  {
-    "id": "radio-control-unit",
-    "upstreamPath": "images/Radio Control Unit.png",
-    "gitBlobSha": "2444cb01415c4c1b493aab808137ff148b8e2969",
-    "size": 23948
-  },
-  {
-    "id": "turbo-motor",
-    "upstreamPath": "images/Turbo Motor.png",
-    "gitBlobSha": "9af9ddf5994dbae59b11300c658d7e2789b2c4e0",
-    "size": 22541
-  },
-  {
-    "id": "battery",
-    "upstreamPath": "images/Battery.png",
-    "gitBlobSha": "e20c9311a61e22059184568294afa7c9ef45a91e",
-    "size": 22645
-  },
-  {
-    "id": "uranium",
-    "upstreamPath": "images/Uranium.png",
-    "gitBlobSha": "8e50a0e2a7d61e2b5743360db47b63e18bd3c3fa",
-    "size": 23684
-  },
-  {
-    "id": "uranium-cell",
-    "upstreamPath": "images/Encased Uranium Cell.png",
-    "gitBlobSha": "37d601ed04f51d4c88d3d32aa68b421b6b92834b",
-    "size": 26577
-  },
-  {
-    "id": "em-control-rod",
-    "upstreamPath": "images/Electromagnetic Control Rod.png",
-    "gitBlobSha": "376ec6fcacafbcf26417be65f9d18eb5e82015f9",
-    "size": 19442
-  },
-  {
-    "id": "uranium-fuel-rod",
-    "upstreamPath": "images/Uranium Fuel Rod.png",
-    "gitBlobSha": "ab8bbfdebbffc6c6e1ebc6c5d3d0b065fbdc2b6f",
-    "size": 16999
-  },
-  {
-    "id": "iodine-infused-filter",
-    "upstreamPath": "images/Iodine Infused Filter.png",
-    "gitBlobSha": "d26b314f7d9b4c41ba05993a382114d4d493397b",
-    "size": 26302
-  },
-  {
-    "id": "aluminum-scrap",
-    "upstreamPath": "images/Aluminum Scrap.png",
-    "gitBlobSha": "8904c8d8faa96dc802aa58598331a45ff4824563",
-    "size": 25393
-  },
-  {
-    "id": "copper-sheet",
-    "upstreamPath": "images/Copper Sheet.png",
-    "gitBlobSha": "fc9f27aedb41ce877c10cd0bdcea02ee0cd4d8f6",
-    "size": 14762
-  },
-  {
-    "id": "polymer-resin",
-    "upstreamPath": "images/Polymer Resin.png",
-    "gitBlobSha": "9e80a3e7295d5e76c5a7996646523eb82221b7c9",
-    "size": 24288
-  },
-  {
-    "id": "petroleum-coke",
-    "upstreamPath": "images/Petroleum Coke.png",
-    "gitBlobSha": "f86f5678fea62f087fc13f3bb6953da7aa653108",
-    "size": 20548
-  },
-  {
-    "id": "non-fissile-uranium",
-    "upstreamPath": "images/Non-fissile Uranium.png",
-    "gitBlobSha": "ec9a92b2cc80fcbf99c6ef645abbeda4641837eb",
-    "size": 23207
-  },
-  {
-    "id": "plutonium-pellet",
-    "upstreamPath": "images/Plutonium Pellet.png",
-    "gitBlobSha": "f55d4e861e13afc06770361d074d5cb97468f9a5",
-    "size": 35043
-  },
-  {
-    "id": "encased-plutonium-cell",
-    "upstreamPath": "images/Encased Plutonium Cell.png",
-    "gitBlobSha": "ebd5064d8a32d89715ba3cdb70659d0a2be4fcc3",
-    "size": 25334
-  },
-  {
-    "id": "plutonium-fuel-rod",
-    "upstreamPath": "images/Plutonium Fuel Rod.png",
-    "gitBlobSha": "164657efee8caef7f567d060d1b4b7fc6480769b",
-    "size": 18057
-  },
-  {
-    "id": "copper-powder",
-    "upstreamPath": "images/Copper Powder.png",
-    "gitBlobSha": "0a66c28665eeac29a43846bd80e5cef90c350658",
-    "size": 22466
-  },
-  {
-    "id": "pressure-conversion-cube",
-    "upstreamPath": "images/Pressure Conversion Cube.png",
-    "gitBlobSha": "0d8e553fd8838801f907cfeed28df35257325c19",
-    "size": 26750
-  },
-  {
-    "id": "empty-canister",
-    "upstreamPath": "images/Empty Canister.png",
-    "gitBlobSha": "8f50817d794e3844d79989c32b48b8004fe7edff",
-    "size": 26097
-  },
-  {
-    "id": "packaged-water",
-    "upstreamPath": "images/Packaged Water.png",
-    "gitBlobSha": "e5f1887776368525d0cf51af15e03a796f2c9c12",
-    "size": 14658
-  },
-  {
-    "id": "packaged-oil",
-    "upstreamPath": "images/Packaged Oil.png",
-    "gitBlobSha": "ffc58d1bfd9caaf5ea06d799130662d7047484c6",
-    "size": 18756
-  },
-  {
-    "id": "packaged-fuel",
-    "upstreamPath": "images/Packaged Fuel.png",
-    "gitBlobSha": "e028b53c6a4d4357c6d0fef6e0b71822daff24b8",
-    "size": 26199
-  },
-  {
-    "id": "packaged-turbofuel",
-    "upstreamPath": "images/Packaged Turbofuel.png",
-    "gitBlobSha": "3a7084bf953775c4ed3561fee836eb258e9ad710",
-    "size": 26125
-  },
-  {
-    "id": "packaged-heavy-oil-residue",
-    "upstreamPath": "images/Packaged Heavy Oil Residue.png",
-    "gitBlobSha": "cdcce1542148e80c48ad8584573f4f66e61a86b1",
-    "size": 16824
-  },
-  {
-    "id": "packaged-liquid-biofuel",
-    "upstreamPath": "images/Packaged Liquid Biofuel.png",
-    "gitBlobSha": "9ca30664caee521d79bfdacd1352b7f0389e0446",
-    "size": 26982
-  },
-  {
-    "id": "packaged-alumina-solution",
-    "upstreamPath": "images/Packaged Alumina Solution.png",
-    "gitBlobSha": "589036c9b4b5169e75c516163b771e3a5f38e959",
-    "size": 12532
-  },
-  {
-    "id": "packaged-sulfuric-acid",
-    "upstreamPath": "images/Packaged Sulfuric Acid.png",
-    "gitBlobSha": "cfcaf1d13dc085951cbee2fba6626283214859ff",
-    "size": 20450
-  },
-  {
-    "id": "packaged-nitrogen-gas",
-    "upstreamPath": "images/Packaged Nitrogen Gas.png",
-    "gitBlobSha": "125386debe129c2d068f03ce8d6a40a183260bd9",
-    "size": 8172
-  },
-  {
-    "id": "packaged-nitric-acid",
-    "upstreamPath": "images/Packaged Nitric Acid.png",
-    "gitBlobSha": "6a8a70a37f919d0e828c3cae0d8812cc748198cb",
-    "size": 18931
-  },
-  {
-    "id": "packaged-rocket-fuel",
-    "upstreamPath": "images/Packaged Rocket Fuel.png",
-    "gitBlobSha": "929b66a01b159a8331e5f5091d30b521477fa858",
-    "size": 8306
-  },
-  {
-    "id": "packaged-ionized-fuel",
-    "upstreamPath": "images/Packaged Ionized Fuel.png",
-    "gitBlobSha": "a9bf6a3606bc6eaafb0db0b5c64cae159665a4fd",
-    "size": 14738
-  },
-  {
-    "id": "smart-plating",
-    "upstreamPath": "images/Smart Plating.png",
-    "gitBlobSha": "6a2b29803433be04d4fcff4c05dfedc7f66a71bb",
-    "size": 23785
-  },
-  {
-    "id": "versatile-framework",
-    "upstreamPath": "images/Versatile Framework.png",
-    "gitBlobSha": "05693c3877b49c1144c09ce46e2affb99e0c0a13",
-    "size": 17967
-  },
-  {
-    "id": "automated-wiring",
-    "upstreamPath": "images/Automated Wiring.png",
-    "gitBlobSha": "4b2619e81aacaa50b143102a555517a74b2c5fb7",
-    "size": 22960
-  },
-  {
-    "id": "modular-engine",
-    "upstreamPath": "images/Modular Engine.png",
-    "gitBlobSha": "396630e1d7da4b68aacf95b156a19d9f805bfa2d",
-    "size": 23054
-  },
-  {
-    "id": "adaptive-control-unit",
-    "upstreamPath": "images/Adaptive Control Unit.png",
-    "gitBlobSha": "354da6709cdcb79ef7f4cc5cf4b4a86377f070ec",
-    "size": 29279
-  },
-  {
-    "id": "assembly-director-system",
-    "upstreamPath": "images/Assembly Director System.png",
-    "gitBlobSha": "a38542ef1f0656ce212b0c471b3ac829ee79a44a",
-    "size": 25168
-  },
-  {
-    "id": "magnetic-field-generator",
-    "upstreamPath": "images/Magnetic Field Generator.png",
-    "gitBlobSha": "b94fc0e0037b038d120c043849562839507616ea",
-    "size": 24734
-  },
-  {
-    "id": "thermal-propulsion-rocket",
-    "upstreamPath": "images/Thermal Propulsion Rocket.png",
-    "gitBlobSha": "a2248bee5ebca634bca8e0cf0498a096f2670c2a",
-    "size": 25009
-  },
-  {
-    "id": "nuclear-pasta",
-    "upstreamPath": "images/Nuclear Pasta.png",
-    "gitBlobSha": "ff07f4f563daa163b7b88126a5aa56ee03a5e121",
-    "size": 25501
-  },
-  {
-    "id": "portable-miner",
-    "upstreamPath": "images/Portable Miner.png",
-    "gitBlobSha": "d0147b8100aa5af5fa8bc7a706901c1dadf020d3",
-    "size": 20507
-  },
-  {
-    "id": "aluminum-casing",
-    "upstreamPath": "images/Aluminum Casing.png",
-    "gitBlobSha": "0b7166174a9e02116d9ce4373a55da7e7e8c09c4",
-    "size": 19204
-  },
-  {
-    "id": "empty-fluid-tank",
-    "upstreamPath": "images/Empty Fluid Tank.png",
-    "gitBlobSha": "edae0f2f3a0af764bfa2ad56b050271c89a20d79",
-    "size": 9284
-  },
-  {
-    "id": "cooling-system",
-    "upstreamPath": "images/Cooling System.png",
-    "gitBlobSha": "c64393fbd06f147b3ac6b5e350391be43bf2a239",
-    "size": 27482
-  },
-  {
-    "id": "fused-modular-frame",
-    "upstreamPath": "images/Fused Modular Frame.png",
-    "gitBlobSha": "ba1689998c2959cd3e7d577170752d3e6d524119",
-    "size": 29336
-  },
-  {
-    "id": "uranium-waste",
-    "upstreamPath": "images/Uranium Waste.png",
-    "gitBlobSha": "7ff9b528ee660f229a467c5a01b9fd336ecd5e9c",
-    "size": 20778
-  },
-  {
-    "id": "plutonium-waste",
-    "upstreamPath": "images/Plutonium Waste.png",
-    "gitBlobSha": "dd25ae6d3c718f9f8d745022b5ee7498e24cffef",
-    "size": 23536
-  },
-  {
-    "id": "sam",
-    "upstreamPath": "images/SAM.png",
-    "gitBlobSha": "4f55a506967816b5c8452fc8db7e1dbb3ff0aded",
-    "size": 19807
-  },
-  {
-    "id": "reanimated-sam",
-    "upstreamPath": "images/Reanimated SAM.png",
-    "gitBlobSha": "f433cdb35cac98d272c430ced794a3fb9a4ceb8d",
-    "size": 23925
-  },
-  {
-    "id": "sam-fluctuator",
-    "upstreamPath": "images/SAM Fluctuator.png",
-    "gitBlobSha": "15c40ba60edb029d170b9caf96c2612a2aba5505",
-    "size": 23684
-  },
-  {
-    "id": "iron-rebar",
-    "upstreamPath": "images/Iron Rebar.png",
-    "gitBlobSha": "f008cf4c94722a735d2e62c9cf0df4c4e2531e32",
-    "size": 19164
-  },
-  {
-    "id": "stun-rebar",
-    "upstreamPath": "images/Stun Rebar.png",
-    "gitBlobSha": "b81152d28e3449a74283e9b9f85de556218431e0",
-    "size": 18540
-  },
-  {
-    "id": "shatter-rebar",
-    "upstreamPath": "images/Shatter Rebar.png",
-    "gitBlobSha": "5f826de89dc1f43724fd86830998dfb1c0bb8e5b",
-    "size": 19253
-  },
-  {
-    "id": "explosive-rebar",
-    "upstreamPath": "images/Explosive Rebar.png",
-    "gitBlobSha": "b1130829a9e41365bb33f8f4b581d442e6f88311",
-    "size": 17701
-  },
-  {
-    "id": "rifle-ammo",
-    "upstreamPath": "images/Rifle Ammo.png",
-    "gitBlobSha": "0354e693f5345cb6d8da5691fff242d714680295",
-    "size": 12589
-  },
-  {
-    "id": "homing-rifle-ammo",
-    "upstreamPath": "images/Homing Rifle Ammo.png",
-    "gitBlobSha": "ac3fb26a8c7b055218ca42a1baebb85447964608",
-    "size": 12101
-  },
-  {
-    "id": "turbo-rifle-ammo",
-    "upstreamPath": "images/Turbo Rifle Ammo.png",
-    "gitBlobSha": "ffaac66ad6026189802fc2e6299429b6f5a38e09",
-    "size": 12643
-  },
-  {
-    "id": "diamonds",
-    "upstreamPath": "images/Diamonds.png",
-    "gitBlobSha": "de20b06dbc98eb7727d524447932804e353c6fc5",
-    "size": 20949
-  },
-  {
-    "id": "time-crystal",
-    "upstreamPath": "images/Time Crystal.png",
-    "gitBlobSha": "3c4e3dd6d26f4e4ac3cddc52534f5105b7af29f4",
-    "size": 19256
-  },
-  {
-    "id": "ficsite-ingot",
-    "upstreamPath": "images/Ficsite Ingot.png",
-    "gitBlobSha": "8f18ff170a6600b3be1317c6f2903cbb22376450",
-    "size": 17030
-  },
-  {
-    "id": "ficsite-trigon",
-    "upstreamPath": "images/Ficsite Trigon.png",
-    "gitBlobSha": "aa394b6f9a770d878516a4e06475ec10d7b25ed0",
-    "size": 20149
-  },
-  {
-    "id": "dark-matter-crystal",
-    "upstreamPath": "images/Dark Matter Crystal.png",
-    "gitBlobSha": "0405bbedc9336e45290ec985873c6060d9783837",
-    "size": 17673
-  },
-  {
-    "id": "ficsonium",
-    "upstreamPath": "images/Ficsonium.png",
-    "gitBlobSha": "1a7689d3e2b77ad86b52630434a60b112730e2f5",
-    "size": 23425
-  },
-  {
-    "id": "ficsonium-fuel-rod",
-    "upstreamPath": "images/Ficsonium Fuel Rod.png",
-    "gitBlobSha": "dc2bbba12ee56ebba573568053bf9cc5d358908e",
-    "size": 18391
-  },
-  {
-    "id": "superposition-oscillator",
-    "upstreamPath": "images/Superposition Oscillator.png",
-    "gitBlobSha": "104c28f3257492f383afe7ed0df4c8ae4f1bda9e",
-    "size": 19160
-  },
-  {
-    "id": "neural-quantum-processor",
-    "upstreamPath": "images/Neural-Quantum Processor.png",
-    "gitBlobSha": "4b40072b556b9777fe8c56341fbb2c3b1b65b2f5",
-    "size": 19008
-  },
-  {
-    "id": "singularity-cell",
-    "upstreamPath": "images/Singularity Cell.png",
-    "gitBlobSha": "3b9c61f37e3f02b85358072ea5f440b184429c95",
-    "size": 26693
-  },
-  {
-    "id": "ballistic-warp-drive",
-    "upstreamPath": "images/Ballistic Warp Drive.png",
-    "gitBlobSha": "1637f86d8ffa54a74f222aa7b0ec341cc0784c09",
-    "size": 13176
-  },
-  {
-    "id": "ai-expansion-server",
-    "upstreamPath": "images/AI Expansion Server.png",
-    "gitBlobSha": "2d729db8de29128310f879970aef2372ee2d055b",
-    "size": 16947
-  },
-  {
-    "id": "alien-power-matrix",
-    "upstreamPath": "images/Alien Power Matrix.png",
-    "gitBlobSha": "c889cbb5470c5f7459dcf43c58e3882ca10c84f2",
-    "size": 26243
-  },
-  {
-    "id": "water",
-    "upstreamPath": "images/Water.png",
-    "gitBlobSha": "adee2d073f1121a91d867b24bff5c108da03349d",
-    "size": 18062
-  },
-  {
-    "id": "crude-oil",
-    "upstreamPath": "images/Crude Oil.png",
-    "gitBlobSha": "0adb1cba06776e14eb83853350e6195a797bd97a",
-    "size": 16911
-  },
-  {
-    "id": "fuel",
-    "upstreamPath": "images/Fuel.png",
-    "gitBlobSha": "3241895469d2a3270ffbbf9493dcfcbb23498742",
-    "size": 17809
-  },
-  {
-    "id": "turbofuel",
-    "upstreamPath": "images/Turbofuel.png",
-    "gitBlobSha": "34fd8001d0e9aaf7bcdf962f08b3b6431bde1972",
-    "size": 17504
-  },
-  {
-    "id": "heavy-oil-residue",
-    "upstreamPath": "images/Heavy Oil Residue.png",
-    "gitBlobSha": "5f77393738df2caba66943721ff5789fafb3dc7e",
-    "size": 18001
-  },
-  {
-    "id": "liquid-biofuel",
-    "upstreamPath": "images/Liquid Biofuel.png",
-    "gitBlobSha": "129e55d82b3373a44bd978d1195330b85a015c97",
-    "size": 17838
-  },
-  {
-    "id": "alumina-solution",
-    "upstreamPath": "images/Alumina Solution.png",
-    "gitBlobSha": "d37c559f7516b78659b2a015d5a6e7a5a018099f",
-    "size": 17858
-  },
-  {
-    "id": "sulfuric-acid",
-    "upstreamPath": "images/Sulfuric Acid.png",
-    "gitBlobSha": "d8eb69bbb43121d6630624ee6d05a7028a805ac0",
-    "size": 17650
-  },
-  {
-    "id": "nitrogen-gas",
-    "upstreamPath": "images/Nitrogen Gas.png",
-    "gitBlobSha": "00dc41664378b003a36d7c75d5b2da41ef31c72d",
-    "size": 18975
-  },
-  {
-    "id": "nitric-acid",
-    "upstreamPath": "images/Nitric Acid.png",
-    "gitBlobSha": "e9aa46048daddfb6b91715944d6fb5b55e5ed316",
-    "size": 18110
-  },
-  {
-    "id": "dissolved-silica",
-    "upstreamPath": "images/Dissolved Silica.png",
-    "gitBlobSha": "f82337343d0428ac6e6fec57ca49dada7f87144f",
-    "size": 18120
-  },
-  {
-    "id": "rocket-fuel",
-    "upstreamPath": "images/Rocket Fuel.png",
-    "gitBlobSha": "fa5d02c3623936b2779e2144eb4968f1f3b2322d",
-    "size": 18219
-  },
-  {
-    "id": "dark-matter-residue",
-    "upstreamPath": "images/Dark Matter Residue.png",
-    "gitBlobSha": "f2970bc9511d46d7505317542f03daf419f48f88",
-    "size": 17782
-  },
-  {
-    "id": "excited-photonic-matter",
-    "upstreamPath": "images/Excited Photonic Matter.png",
-    "gitBlobSha": "d9318014e1db71064a28e3e84cf25993daad1fd8",
-    "size": 17050
-  },
-  {
-    "id": "ionized-fuel",
-    "upstreamPath": "images/Ionized Fuel.png",
-    "gitBlobSha": "4fa9b9a6620027eb816cc84b9d136c8985950d93",
-    "size": 17756
-  },
-  {
-    "id": "constructor",
-    "upstreamPath": "images/Constructor.png",
-    "gitBlobSha": "37089bb79d99b1bc5042c5d919acbf8acdb09bde",
-    "size": 21524
-  },
-  {
-    "id": "assembler",
-    "upstreamPath": "images/Assembler.png",
-    "gitBlobSha": "6e3eec4b1f14b78c4d5acde2ff740301c4de9f80",
-    "size": 24709
-  },
-  {
-    "id": "manufacturer",
-    "upstreamPath": "images/Manufacturer.png",
-    "gitBlobSha": "ded0cce8ba31b51d2009bb6fec33074db019ca20",
-    "size": 21380
-  },
-  {
-    "id": "smelter",
-    "upstreamPath": "images/Smelter.png",
-    "gitBlobSha": "9db38238ce43f3c0be0f24fedc5610004680a144",
-    "size": 21485
-  },
-  {
-    "id": "foundry",
-    "upstreamPath": "images/Foundry.png",
-    "gitBlobSha": "480896a8a8ec6cc395088e0c7d0c0d516e22ff82",
-    "size": 25193
-  },
-  {
-    "id": "oil-refinery",
-    "upstreamPath": "images/Refinery.png",
-    "gitBlobSha": "727a813bf4b9164599e12ab84d554c09be65b76a",
-    "size": 13977
-  },
-  {
-    "id": "packager",
-    "upstreamPath": "images/Packager.png",
-    "gitBlobSha": "1dbea1d71623a937a4f7b160063c86d685d8f460",
-    "size": 21730
-  },
-  {
-    "id": "blender",
-    "upstreamPath": "images/Blender.png",
-    "gitBlobSha": "cc9ee526fa1da5038be076e828e13c620ae21982",
-    "size": 24772
-  },
-  {
-    "id": "accelerator",
-    "upstreamPath": "images/Particle Accelerator.png",
-    "gitBlobSha": "b5e073f691cf7894efbb4eb4c2c0d49db0ebebe9",
-    "size": 22529
-  },
-  {
-    "id": "converter",
-    "upstreamPath": "images/Converter.png",
-    "gitBlobSha": "bd0f98c68b852f54407a4f81128e4cf311dbe786",
-    "size": 25991
-  },
-  {
-    "id": "quantum-encoder",
-    "upstreamPath": "images/Quantum Encoder.png",
-    "gitBlobSha": "68282a40ad5743766bcec8b796d25082d9c1fa68",
-    "size": 17887
-  },
-  {
-    "id": "miner-mk1",
-    "upstreamPath": "images/Miner MK1.png",
-    "gitBlobSha": "f4767cf57f27b1cc05c081fb9d28ea069bc60f46",
-    "size": 14800
-  },
-  {
-    "id": "miner-mk2",
-    "upstreamPath": "images/Miner MK2.png",
-    "gitBlobSha": "77eadf9c2fc9e5aa037c49407835176514c679ce",
-    "size": 16554
-  },
-  {
-    "id": "miner-mk3",
-    "upstreamPath": "images/Miner MK3.png",
-    "gitBlobSha": "4adab1dbf68a72eb50e9899f150a4ac710d8baed",
-    "size": 18152
-  },
-  {
-    "id": "oil-pump",
-    "upstreamPath": "images/Oil Extractor.png",
-    "gitBlobSha": "a06882aedf6a9314afa149d34f4c19b95dc3805d",
-    "size": 16112
-  },
-  {
-    "id": "water-extractor",
-    "upstreamPath": "images/Water Extractor.png",
-    "gitBlobSha": "344c1ec8ef9a9efd198307f6755723e147710258",
-    "size": 19699
-  },
-  {
-    "id": "nuclear-power-plant",
-    "upstreamPath": "images/Nuclear Power Plant.png",
-    "gitBlobSha": "cb74e17b9bc845842e770e64ba3ead7fc8ae51a9",
-    "size": 19991
-  },
-  {
-    "id": "resource-well-extractor",
-    "upstreamPath": "images/Resource Well Extractor.png",
-    "gitBlobSha": "734efe48bd29b4ba68423357c0e6d34c9ce62257",
-    "size": 16865
-  }
-]
+{
+  "steamBuildId": "27395895",
+  "icons": [
+    {
+      "id": "iron-ore",
+      "descriptor": "Desc_OreIron_C",
+      "assetPath": "/Game/FactoryGame/Resource/RawResources/Nodes/UI/IconDesc_iron_new_256",
+      "sha256": "d27a86f1dac03ff10e0989b416b174147073c4f53c8d0444b2a09d54e91867f3",
+      "size": 66927
+    },
+    {
+      "id": "copper-ore",
+      "descriptor": "Desc_OreCopper_C",
+      "assetPath": "/Game/FactoryGame/Resource/RawResources/Nodes/UI/IconDesc_copper_new_256",
+      "sha256": "614f000227c201743172548b0c473bc3ca3cfce0c1c7b05914d2fef7d4f1aa15",
+      "size": 83497
+    },
+    {
+      "id": "coal",
+      "descriptor": "Desc_Coal_C",
+      "assetPath": "/Game/FactoryGame/Resource/RawResources/Coal/UI/IconDesc_CoalOre_256",
+      "sha256": "f55c7ac10569ce826d4873cd48b8f0fde92c2a21756dce5bb36e5d09c9c287bd",
+      "size": 60093
+    },
+    {
+      "id": "iron-ingot",
+      "descriptor": "Desc_IronIngot_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/IronIngot/UI/IconDesc_IronIngot_256",
+      "sha256": "a7201f8d4b5c430d11355a98d78b0f07b0c4b048e5620e539b88e4cbba442805",
+      "size": 36808
+    },
+    {
+      "id": "copper-ingot",
+      "descriptor": "Desc_CopperIngot_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/CopperIngot/UI/IconDesc_CopperIngot_256",
+      "sha256": "279c369c83cbac6221d4ba5888fdfcf33f88066a5067af0aaf84c8e2a573a51e",
+      "size": 35968
+    },
+    {
+      "id": "steel-ingot",
+      "descriptor": "Desc_SteelIngot_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/SteelIngot/UI/IconDesc_SteelIngot_256",
+      "sha256": "a6207835138439cb581264ecf265e195c850dce5c628edbb6d1c3916682543ea",
+      "size": 28304
+    },
+    {
+      "id": "iron-plate",
+      "descriptor": "Desc_IronPlate_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/IronPlate/UI/IconDesc_IronPlates_256",
+      "sha256": "60075c1a541582571b3b9b10ddf91e87b9511529a47cde52dde22b066d07039a",
+      "size": 48836
+    },
+    {
+      "id": "iron-rod",
+      "descriptor": "Desc_IronRod_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/IronRod/UI/IconDesc_IronRods_256",
+      "sha256": "e63a8637b57903ed144beafb61aac0eca287361df991a55a4602087b4edd9108",
+      "size": 37590
+    },
+    {
+      "id": "wire",
+      "descriptor": "Desc_Wire_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/Wire/UI/IconDesc_Wire_256",
+      "sha256": "b8989f7500fdfcf546a02f21abced1ec49cfc7dd0e74d17b94bba43213b1f407",
+      "size": 66743
+    },
+    {
+      "id": "cable",
+      "descriptor": "Desc_Cable_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/Cable/UI/IconDesc_Cables_256",
+      "sha256": "36e413adc9a7e2a736579ebef0c11b3ad1f5afb2391ad4d2fa4bc4902176f782",
+      "size": 65804
+    },
+    {
+      "id": "biomass",
+      "descriptor": "Desc_GenericBiomass_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/GenericBiomass/UI/IconDesc_Biomass_Final_256",
+      "sha256": "441ac39d62e749531fcefd9afb4058e880c4eed701080399f13f0efc90d27157",
+      "size": 54176
+    },
+    {
+      "id": "concrete",
+      "descriptor": "Desc_Cement_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/Cement/UI/IconDesc_Concrete_256",
+      "sha256": "2f5056fd4cb3d59f09ee694cfb19f446ca1473e6f0bf2a51d5df4770a3951baa",
+      "size": 60940
+    },
+    {
+      "id": "leaves",
+      "descriptor": "Desc_Leaves_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/GenericBiomass/IconDesc_Leaves_256",
+      "sha256": "0d619e1dc2ec1d4cd07849eb793e428eecc255e087d1c1b5ba7b4fd923e48423",
+      "size": 71369
+    },
+    {
+      "id": "limestone",
+      "descriptor": "Desc_Stone_C",
+      "assetPath": "/Game/FactoryGame/Resource/RawResources/Stone/UI/Stone_256",
+      "sha256": "5a31e97decde9b2a263bdd818364eca9b9d5a847b2d892adf4b4088fa862fee3",
+      "size": 57183
+    },
+    {
+      "id": "screw",
+      "descriptor": "Desc_IronScrew_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/IronScrew/UI/IconDesc_IronScrews_256",
+      "sha256": "11bcf908b3b3ad604ec55e80afad86d0e1c3942e9dfdbaa27f1ab3822bee3d2d",
+      "size": 63414
+    },
+    {
+      "id": "wood",
+      "descriptor": "Desc_Wood_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/GenericBiomass/UI/IconDesc_Wood_256",
+      "sha256": "ceac0d03dd6d3e4306d45ffa8c57c06a3c57a6908dadeb040ed1dacbd59c4a87",
+      "size": 41251
+    },
+    {
+      "id": "hog-remains",
+      "descriptor": "Desc_HogParts_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/AnimalParts/UI/IconDesc_HogPart_256",
+      "sha256": "4029a190e624b8bae2d3080ce5634059650483ebef5777c2fd1c789be1f0b7d4",
+      "size": 56755
+    },
+    {
+      "id": "spitter-remains",
+      "descriptor": "Desc_SpitterParts_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/AnimalParts/UI/IconDesc_SpitterPart_256",
+      "sha256": "25db48b182f27e3dde6966f9f897499211a7195a6cedd0fa5395e0918909cfec",
+      "size": 53040
+    },
+    {
+      "id": "stinger-remains",
+      "descriptor": "Desc_StingerParts_C",
+      "assetPath": "/Game/FactoryGame/Resource/Environment/AnimalParts/UI/IconDesc_StingerPart_256",
+      "sha256": "8f1db1dab6f20ea7638c287896b8baf61319de6d496a3b63e3b8b1f6e92c3570",
+      "size": 57365
+    },
+    {
+      "id": "hatcher-remains",
+      "descriptor": "Desc_HatcherParts_C",
+      "assetPath": "/Game/FactoryGame/Resource/Environment/AnimalParts/UI/IconDesc_HatcherPart_256",
+      "sha256": "9ffda5ca43a22b0f97420ff610aea0d0ab89bbe35659168a2794cb6447c7134c",
+      "size": 53544
+    },
+    {
+      "id": "alien-protein",
+      "descriptor": "Desc_AlienProtein_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/AlienProtein/UI/IconDesc_AlienProtein_256",
+      "sha256": "dbc0715d2f00260d64afce1c3dbf01d5c52dd0f39a978c9e084b51bc1ae03b66",
+      "size": 40022
+    },
+    {
+      "id": "alien-dna-capsule",
+      "descriptor": "Desc_AlienDNACapsule_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/AlienDNACapsule/UI/IconDesc_AlienDNA_256",
+      "sha256": "1c06e996eda1fbe926ad20aec878a9a1ddde89f01a5fa0d75a4af7d21a3574df",
+      "size": 42678
+    },
+    {
+      "id": "blue-power-slug",
+      "descriptor": "Desc_Crystal_C",
+      "assetPath": "/Game/FactoryGame/Resource/Environment/Crystal/UI/PowerSlugGreen_256",
+      "sha256": "2664948996c13308ebd561b08a59341128bda706218723829fc11cc7060143e2",
+      "size": 57461
+    },
+    {
+      "id": "yellow-power-slug",
+      "descriptor": "Desc_Crystal_mk2_C",
+      "assetPath": "/Game/FactoryGame/Resource/Environment/Crystal/UI/PowerSlugYellow_256",
+      "sha256": "bef06658279c5ea52db849be61ee3028643a14976a7be2275dae1a0c74ca5741",
+      "size": 56207
+    },
+    {
+      "id": "purple-power-slug",
+      "descriptor": "Desc_Crystal_mk3_C",
+      "assetPath": "/Game/FactoryGame/Resource/Environment/Crystal/UI/PowerSlugPurple_256",
+      "sha256": "90248d8d1c2b8b8d8562763fad9393e9ef9cbab3db4533e1cac1bf7f1fd5cf19",
+      "size": 55831
+    },
+    {
+      "id": "power-shard",
+      "descriptor": "Desc_CrystalShard_C",
+      "assetPath": "/Game/FactoryGame/Resource/Environment/Crystal/UI/PowerShard_256",
+      "sha256": "a0cf61023a30afe1ebbff193c23761a63a4e2ddae8c971210c9310abfa1e28cf",
+      "size": 42214
+    },
+    {
+      "id": "mycelia",
+      "descriptor": "Desc_Mycelia_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/GenericBiomass/UI/IconDesc_Mycelia_256",
+      "sha256": "83e04a1f665e0263c4a5a8e27ce6c682ad641fbf32dbc31cd970f58b40956277",
+      "size": 92268
+    },
+    {
+      "id": "solid-biofuel",
+      "descriptor": "Desc_Biofuel_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/SolidBiofuel/UI/IconDesc_SolidBiofuel_256",
+      "sha256": "9849c4ac029b87a78beec615efc81697d3a335896da30666aeac1af03eeb6ead",
+      "size": 71863
+    },
+    {
+      "id": "steel-beam",
+      "descriptor": "Desc_SteelPlate_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/SteelPlate/UI/IconDesc_SteelBeam_256",
+      "sha256": "1159765a3a8882e11561f9fb99b373996e826452b23ac740384ea38744c54ecb",
+      "size": 42547
+    },
+    {
+      "id": "steel-pipe",
+      "descriptor": "Desc_SteelPipe_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/SteelPipe/UI/IconDesc_SteelPipe_256",
+      "sha256": "4fa70001519a6943d504716a3561b4f34e9160c57140cdeda5291f1302c4b163",
+      "size": 37577
+    },
+    {
+      "id": "reinforced-iron-plate",
+      "descriptor": "Desc_IronPlateReinforced_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/IronPlateReinforced/UI/IconDesc_ReinforcedIronPlates_256",
+      "sha256": "e9a2b8d0970e0a224b9f3fc8790748641260f235951c3672977de22cdd918401",
+      "size": 50623
+    },
+    {
+      "id": "rotor",
+      "descriptor": "Desc_Rotor_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/Rotor/UI/IconDesc_Rotor_256",
+      "sha256": "0178b597ee448def0f00bb7947dd5f43a68946c645ca6f5ddca97ed8c636d5fd",
+      "size": 66033
+    },
+    {
+      "id": "modular-frame",
+      "descriptor": "Desc_ModularFrame_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/ModularFrame/UI/IconDesc_ModularFrame_256",
+      "sha256": "c8c77afb794515e8db4ccd5b0e43910d67e8be5776d1fd26e4152f206c0471dc",
+      "size": 59670
+    },
+    {
+      "id": "encased-industrial-beam",
+      "descriptor": "Desc_SteelPlateReinforced_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/SteelPlateReinforced/UI/IconDesc_EncasedSteelBeam_256",
+      "sha256": "43e5053be96a702cfc1abf8754c3bb1d6560b39e260d83bec0bfd09fd0471605",
+      "size": 55257
+    },
+    {
+      "id": "stator",
+      "descriptor": "Desc_Stator_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/Stator/UI/IconDesc_Stator_256",
+      "sha256": "fef50651288562be5a8edca9e9aaf71870daae315b346f0379b07ee9f27febd8",
+      "size": 84108
+    },
+    {
+      "id": "motor",
+      "descriptor": "Desc_Motor_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/Motor/UI/IconDesc_Engine_256",
+      "sha256": "ee72efa7140199ff16ebf50beb44b55431c407e4ba8a9ea7f3c357f0b27f0221",
+      "size": 69035
+    },
+    {
+      "id": "circuit-board",
+      "descriptor": "Desc_CircuitBoard_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/CircuitBoard/UI/IconDesc_CircuitBoard_256",
+      "sha256": "0a73a9bf9fbc4684b5f854bd3271132cfd79c836b74d49795f39320e6628323d",
+      "size": 59278
+    },
+    {
+      "id": "plastic",
+      "descriptor": "Desc_Plastic_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/Plastic/UI/IconDesc_Plastic_256",
+      "sha256": "396407b178bac24e74d5c93cbaca939d44ac6c83771540952f073fccaa768f3e",
+      "size": 44171
+    },
+    {
+      "id": "rubber",
+      "descriptor": "Desc_Rubber_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/Rubber/UI/IconDesc_Rubber_256",
+      "sha256": "a06f7abf3a82e4909a1c13a6008cd90444c6c97a032fc322cd906c1b5635c9fb",
+      "size": 51157
+    },
+    {
+      "id": "heavy-modular-frame",
+      "descriptor": "Desc_ModularFrameHeavy_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/ModularFrameHeavy/UI/IconDesc_ModularFrameHeavy_256",
+      "sha256": "43532a8f1b637e8b27b487621cc682710f61ffbcf79e0b9db52bfee4ff9ea65f",
+      "size": 62460
+    },
+    {
+      "id": "computer",
+      "descriptor": "Desc_Computer_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/Computer/UI/IconDesc_Computer_256",
+      "sha256": "1b24749aa3901cca43166c5595b2625eb7f009d8a0655f46357b83c6ef6bff62",
+      "size": 53297
+    },
+    {
+      "id": "caterium-ore",
+      "descriptor": "Desc_OreGold_C",
+      "assetPath": "/Game/FactoryGame/Resource/RawResources/Nodes/UI/IconDesc_CateriumOre_256",
+      "sha256": "2a0bc0a3a4aeee80f48081fb58637fe5b8fa84d3ee784d66680905e70ceac93f",
+      "size": 80066
+    },
+    {
+      "id": "caterium-ingot",
+      "descriptor": "Desc_GoldIngot_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/GoldIngot/UI/IconDesc_CateriumIngot_256",
+      "sha256": "7ac24684ea52f43fab22e5c5ab69542351543550ecb3f589421fcd4efbf14e49",
+      "size": 52386
+    },
+    {
+      "id": "quickwire",
+      "descriptor": "Desc_HighSpeedWire_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/HighSpeedWire/UI/IconDesc_Quickwire_256",
+      "sha256": "7b4c92f2cec5ff01e9290d4ba4fb8c0da36f2e05cdf1ca9498fc7b8b801c134d",
+      "size": 65900
+    },
+    {
+      "id": "supercomputer",
+      "descriptor": "Desc_ComputerSuper_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/ComputerQuantum/UI/IconDesc_QuantumComputer_256",
+      "sha256": "6d2a67d34486fe98abd2e650478be02b36c78256c2244760ba7fb7fb1b410a08",
+      "size": 54321
+    },
+    {
+      "id": "high-speed-connector",
+      "descriptor": "Desc_HighSpeedConnector_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/HighSpeedConnector/UI/IconDesc_HighSpeedConnector_256",
+      "sha256": "ffd1477e2fac8eb127cb03265aca71636adeb4512a9e34d02ec8ed02627247bf",
+      "size": 41341
+    },
+    {
+      "id": "ai-limiter",
+      "descriptor": "Desc_CircuitBoardHighSpeed_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/AIlimiter/UI/IconDesc_AILimiter_256",
+      "sha256": "5dd24c76d341fbe239c28f35fa89e8769cbdcf0999f5482c2b1ef3cb807a5799",
+      "size": 43745
+    },
+    {
+      "id": "fabric",
+      "descriptor": "Desc_Fabric_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/GenericBiomass/UI/IconDesc_Fabric_256",
+      "sha256": "5eeae2a4fa0d342f7e67110e5f762d312f416d77eaa8e71f75f2b2c1d0e7432c",
+      "size": 56065
+    },
+    {
+      "id": "filter",
+      "descriptor": "Desc_Filter_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/Filter/UI/IconDesc_GasMaskFilter_256",
+      "sha256": "1178c295d4864b77676594e91dae437112fcbc9620846a68cfa2ce5bde72f740",
+      "size": 62936
+    },
+    {
+      "id": "raw-quartz",
+      "descriptor": "Desc_RawQuartz_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/QuartzCrystal/UI/IconDesc_QuartzCrystal_256",
+      "sha256": "c1bad85ec79c42afcffc647bc7dd7cd4af562bb008ec9287050d535933a2cb9c",
+      "size": 85094
+    },
+    {
+      "id": "quartz-crystal",
+      "descriptor": "Desc_QuartzCrystal_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/QuartzCrystal/UI/IconDesc_QuartzResource_256",
+      "sha256": "1e61bee84aa50a69849422e2b314393647767a8f7a80ec1f1278d2e4be3b4377",
+      "size": 57340
+    },
+    {
+      "id": "crystal-oscillator",
+      "descriptor": "Desc_CrystalOscillator_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/CrystalOscillator/UI/IconDesc_CrystalOscillator_256",
+      "sha256": "f96031cd5bc3752cb06f2a053204e5fcf96b39a044725ee0deb3e2bece9d3592",
+      "size": 50464
+    },
+    {
+      "id": "sulfur",
+      "descriptor": "Desc_Sulfur_C",
+      "assetPath": "/Game/FactoryGame/Resource/RawResources/Sulfur/UI/Sulfur_256",
+      "sha256": "73a35766dd9ee5cf545cbb03648a8eda70bcaa2b2a54d4619cc39bbc317592ae",
+      "size": 76697
+    },
+    {
+      "id": "black-powder",
+      "descriptor": "Desc_Gunpowder_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/GunPowder/UI/IconDesc_Gunpowder_256",
+      "sha256": "560ff12b46e60ab8bb1227bc06ae09f94a34304aebebbf8aa41020d247e3ec32",
+      "size": 34475
+    },
+    {
+      "id": "smokeless-powder",
+      "descriptor": "Desc_GunpowderMK2_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/GunPowder/UI/IconDesc_GunpowderMk2_256",
+      "sha256": "d20cc30dff79510ab2fd2eff0e62fc7f0111eff6bde014527773d108a24b065c",
+      "size": 35309
+    },
+    {
+      "id": "nobelisk",
+      "descriptor": "Desc_NobeliskExplosive_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/NobeliskExplosive/UI/IconDesc_Explosive_256",
+      "sha256": "7bdc119dc3f8585db0ad62351b8221ac2fd784cde7d8281829baf6a56b0063e6",
+      "size": 51399
+    },
+    {
+      "id": "gas-nobelisk",
+      "descriptor": "Desc_NobeliskGas_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/NobeliskExplosive/UI/IconDesc_Gas_256",
+      "sha256": "b280a22f865fdbd56557ded2c57b6105d4438d0a6f3569cf04062369d292ec88",
+      "size": 52772
+    },
+    {
+      "id": "pulse-nobelisk",
+      "descriptor": "Desc_NobeliskShockwave_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/NobeliskExplosive/UI/IconDesc_Shock_256",
+      "sha256": "a9fef5369339d4143d879d4adaa56e2323f8c96d8755e8f654a794f09e822478",
+      "size": 56406
+    },
+    {
+      "id": "cluster-nobelisk",
+      "descriptor": "Desc_NobeliskCluster_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/NobeliskExplosive/UI/IconDesc_Cluster_256",
+      "sha256": "84ef0f177da1e2bca33902f19b0d858e99b3741a209ba5960a42af86c6eb52e3",
+      "size": 50846
+    },
+    {
+      "id": "nuke-nobelisk",
+      "descriptor": "Desc_NobeliskNuke_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/NobeliskExplosive/UI/IconDesc_Nuke_256",
+      "sha256": "9a213e5ac748856a06a4f452bcc74369710a68adcf399ac81d931cb7a00a33c9",
+      "size": 52573
+    },
+    {
+      "id": "compacted-coal",
+      "descriptor": "Desc_CompactedCoal_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/CompactedCoal/UI/IconDesc_CompactedCoal_256",
+      "sha256": "47751ff57a229eecd1bedbc1a50c6ae6509c132fad02935d64f7d66a0b0bac64",
+      "size": 71505
+    },
+    {
+      "id": "silica",
+      "descriptor": "Desc_Silica_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/Silica/UI/IconDesc_Silica_256",
+      "sha256": "4d13ab43634a5834ce97b00f480042c3b6590e799f413043d0ba9ca58d5c2b1b",
+      "size": 49330
+    },
+    {
+      "id": "bauxite",
+      "descriptor": "Desc_OreBauxite_C",
+      "assetPath": "/Game/FactoryGame/Resource/RawResources/Nodes/UI/IconDesc_Bauxite_256",
+      "sha256": "4407ea0bcec13087a7d9e4bffa1379fd78b5868251b16f0150d65fa05568e200",
+      "size": 71508
+    },
+    {
+      "id": "aluminum-ingot",
+      "descriptor": "Desc_AluminumIngot_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/AluminumIngot/UI/IconDesc_AluminiumIngot_256",
+      "sha256": "af6d7ae661ce24286505b778f22f680539cc4437b6ff69319323444a86b46dfe",
+      "size": 53027
+    },
+    {
+      "id": "alclad-aluminum-sheet",
+      "descriptor": "Desc_AluminumPlate_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/AluminumPlate/UI/IconDesc_AluminiumSheet_256",
+      "sha256": "25087a76d22bb6f117f5f7037b74202b5aee38e8392784e65b82553e78fee338",
+      "size": 54735
+    },
+    {
+      "id": "heat-sink",
+      "descriptor": "Desc_AluminumPlateReinforced_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/HeatSink/UI/IconDesc_Heatsink_256",
+      "sha256": "b86fbd77b8d70724e2136dea2a49a4d9e9b26defb34cd69e330a2b94a5731679",
+      "size": 52104
+    },
+    {
+      "id": "radio-control-unit",
+      "descriptor": "Desc_ModularFrameLightweight_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/RadioControlUnit/UI/IconDesc_RadioControlUnit_256",
+      "sha256": "46322a9f3648a9dbbd58fff65c40eb92a6d578f78d07524a80798ce2fe9460b2",
+      "size": 66008
+    },
+    {
+      "id": "turbo-motor",
+      "descriptor": "Desc_MotorLightweight_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/TurboMotor/UI/IconDesc_TurboMotor_256",
+      "sha256": "1b784b2a5209c400c26045897b9b6c66bd633588d5c377e7988315db18dd1fc4",
+      "size": 59814
+    },
+    {
+      "id": "battery",
+      "descriptor": "Desc_Battery_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/Battery/UI/IconDesc_Battery_256",
+      "sha256": "c709a67775261269faa9fb08da556f32a0e5371361f0fb59333ab787cce6530a",
+      "size": 50961
+    },
+    {
+      "id": "uranium",
+      "descriptor": "Desc_OreUranium_C",
+      "assetPath": "/Game/FactoryGame/Resource/RawResources/OreUranium/UI/IconDesc_UraniumOre_256",
+      "sha256": "bf064e450881ac74ebcb9d83389ea600a742cb349f68ecfd65c5a7d180f51387",
+      "size": 71575
+    },
+    {
+      "id": "uranium-cell",
+      "descriptor": "Desc_UraniumCell_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/UraniumCell/UI/IconDesc_NuclearCell_256",
+      "sha256": "467a5a615782002c810830ad572e777a5299782f58c690db0d836de3e95d65c9",
+      "size": 59785
+    },
+    {
+      "id": "em-control-rod",
+      "descriptor": "Desc_ElectromagneticControlRod_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/ElectromagneticControlRod/UI/IconDesc_ElectromagneticControlRod_256",
+      "sha256": "7cbebc253647d50e12948146468c52472e6b2fa8f07718149c4d9700bbdc48c8",
+      "size": 56276
+    },
+    {
+      "id": "uranium-fuel-rod",
+      "descriptor": "Desc_NuclearFuelRod_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/NuclearFuelRod/UI/IconDesc_NuclearFuelRod_256",
+      "sha256": "956b1823c8003924ceb13ae958d3bd98533ed0553663ec001ee55c72758aff70",
+      "size": 42563
+    },
+    {
+      "id": "iodine-infused-filter",
+      "descriptor": "Desc_HazmatFilter_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/IodineInfusedFilter/UI/IconDesc_HazmatFilter_256",
+      "sha256": "b4a9b238c92e456d1b930277102e4e52eb4ba71867d448c5fa5eeecbc2dc6ce4",
+      "size": 65000
+    },
+    {
+      "id": "aluminum-scrap",
+      "descriptor": "Desc_AluminumScrap_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/AluminumScrap/UI/IconDesc_AluminiumScrap_256",
+      "sha256": "ed8c37470f13f4a0aafaece1bb65fd88c6d148923e02921e7e5a3b7c4d28a4f8",
+      "size": 71402
+    },
+    {
+      "id": "copper-sheet",
+      "descriptor": "Desc_CopperSheet_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/CopperSheet/UI/IconDesc_CopperSheet_256",
+      "sha256": "e56a33990ee096924d56c41f613d7aa18997e6239cceafdaf7685088c5fd7d38",
+      "size": 40783
+    },
+    {
+      "id": "polymer-resin",
+      "descriptor": "Desc_PolymerResin_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/PolymerResin/UI/IconDesc_PolymerResin_256",
+      "sha256": "50df84d575b135acda80bfa01908df7e657f5d6d107812f7390ed9af8e9b538c",
+      "size": 66011
+    },
+    {
+      "id": "petroleum-coke",
+      "descriptor": "Desc_PetroleumCoke_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/PetroleumCoke/UI/IconDesc_PetroleumCoke_256",
+      "sha256": "a76475d063371ebc0cc9025320ff6db660f2ce2d7022165a738114f5ff983ea2",
+      "size": 65411
+    },
+    {
+      "id": "non-fissile-uranium",
+      "descriptor": "Desc_NonFissibleUranium_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/Non-FissibleUranium/UI/IconDesc_NonFissileUranium_256",
+      "sha256": "9b332f8d7db6c4d2df5d3d600e835941b3ef3c09305e2c6c7e6f74b79decbd13",
+      "size": 59761
+    },
+    {
+      "id": "plutonium-pellet",
+      "descriptor": "Desc_PlutoniumPellet_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/PlutoniumPellet/UI/IconDesc_PlutoniumPellet_256",
+      "sha256": "df0d61baa6110df0e61039afe6b577e820503d9a319beadf732fecd207a7f230",
+      "size": 101653
+    },
+    {
+      "id": "encased-plutonium-cell",
+      "descriptor": "Desc_PlutoniumCell_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/PlutoniumCell/UI/IconDesc_EncasedPlutoniumCell_256",
+      "sha256": "eb4b8553349f8677428eaf89ff80cb793eabf279988e386f8b22624499b7642a",
+      "size": 54678
+    },
+    {
+      "id": "plutonium-fuel-rod",
+      "descriptor": "Desc_PlutoniumFuelRod_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/PlutoniumFuelRods/UI/IconDesc_PlutoniumFuelRod_256",
+      "sha256": "80e253f66e04389cf7aff5cd6337c10248691a24d46060a83c720c00ad277870",
+      "size": 38370
+    },
+    {
+      "id": "copper-powder",
+      "descriptor": "Desc_CopperDust_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/CopperDust/UI/IconDesc_CopperDust_256",
+      "sha256": "5542ee173f3880f0722b9857c74eea7596e437867dab37b6d1468c053f8ce106",
+      "size": 58055
+    },
+    {
+      "id": "pressure-conversion-cube",
+      "descriptor": "Desc_PressureConversionCube_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/PressureConversionCube/UI/IconDesc_ConversionCube_256",
+      "sha256": "fbaf89af26de2e447f74d4a5aa2ea9780e987d344aed8b7607775f2fe2c4e4fd",
+      "size": 64068
+    },
+    {
+      "id": "empty-canister",
+      "descriptor": "Desc_FluidCanister_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/FluidCanister/UI/IconDesc_EmptyCannister_256",
+      "sha256": "737e43453cf8e9bc737ab2028b0871fef905b90ccb157c960c05e37c7e346541",
+      "size": 69148
+    },
+    {
+      "id": "packaged-water",
+      "descriptor": "Desc_PackagedWater_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/PackagedWater/UI/IconDesc_PackagedWater_256",
+      "sha256": "59f18085669764ee0eda26ce0b1b8dfbde148d409f0dbfb61da7f8c27958e673",
+      "size": 32743
+    },
+    {
+      "id": "packaged-oil",
+      "descriptor": "Desc_PackagedOil_C",
+      "assetPath": "/Game/FactoryGame/Resource/RawResources/CrudeOil/UI/Oil_256",
+      "sha256": "99a75d9a2d464844d7faef9f30f8fc458569666ca31fda80bc8398afefb217f0",
+      "size": 44295
+    },
+    {
+      "id": "packaged-fuel",
+      "descriptor": "Desc_Fuel_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/Fuel/UI/IconDesc_Fuel_256",
+      "sha256": "71d18475af0492e3829a0be8985a651dba4e645b01e2712bb1dbf3dfb03b0e5e",
+      "size": 62738
+    },
+    {
+      "id": "packaged-turbofuel",
+      "descriptor": "Desc_TurboFuel_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/Turbofuel/UI/IconDesc_TurboFuel_256",
+      "sha256": "23bae984325f4c1d7676fec9ca5996ebc758bedcc3aa47b8f2e6a484e4cfd6dc",
+      "size": 61037
+    },
+    {
+      "id": "packaged-heavy-oil-residue",
+      "descriptor": "Desc_PackagedOilResidue_C",
+      "assetPath": "/Game/FactoryGame/Resource/RawResources/CrudeOil/UI/OilResidue_256",
+      "sha256": "04d9db70eb4a8d4998ee8a72d9fc5210006da4dc3af8fedbab25c13822bd8d51",
+      "size": 40050
+    },
+    {
+      "id": "packaged-liquid-biofuel",
+      "descriptor": "Desc_PackagedBiofuel_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/Turbofuel/UI/IconDesc_LiquidBiofuel_256",
+      "sha256": "ad07b18de078ce72435cb1407917d276655afa1c9347e827db4779eeba9e5ae6",
+      "size": 64331
+    },
+    {
+      "id": "packaged-alumina-solution",
+      "descriptor": "Desc_PackagedAlumina_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/Alumina/UI/IconDesc_PackagedAluminaSolution_256",
+      "sha256": "183b84b8de2daf40467c53c16d03b49e980786949c7958447c4136feeb39635a",
+      "size": 29624
+    },
+    {
+      "id": "packaged-sulfuric-acid",
+      "descriptor": "Desc_PackagedSulfuricAcid_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/SulfuricAcid/UI/IconDesc_PckagedSulphuricAcid_256",
+      "sha256": "7b5e3e15a598c2e6a7eb7a540ec8fe3b6a56419d91fb094dd213f367ceafd1b8",
+      "size": 44420
+    },
+    {
+      "id": "packaged-nitrogen-gas",
+      "descriptor": "Desc_PackagedNitrogenGas_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/PackagedNitrogen/UI/IconDesc_PackagedNitrogen_256",
+      "sha256": "d8cc083bb507962abc3836ae1c648629126cd7e54a945f7de3b6ff315806027b",
+      "size": 19757
+    },
+    {
+      "id": "packaged-nitric-acid",
+      "descriptor": "Desc_PackagedNitricAcid_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/NitricAcid/UI/IconDesc_PackagedNitricAcid_256",
+      "sha256": "7a6e3d0a6e2f3c1d9e46d0aaf109f764a7807b7ff879b101cc3e4c8d4f2fb329",
+      "size": 38652
+    },
+    {
+      "id": "packaged-rocket-fuel",
+      "descriptor": "Desc_PackagedRocketFuel_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/RocketFuel/UI/IconDesc_PackagedRocketFuel_256",
+      "sha256": "0135eef58df9c0804e86480392d81faa4f67fcac49d50d09a5531704cb39c8d4",
+      "size": 30307
+    },
+    {
+      "id": "packaged-ionized-fuel",
+      "descriptor": "Desc_PackagedIonizedFuel_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/IonizedFuel/UI/IconDesc_IonizedRocketFuel_256",
+      "sha256": "63651e35f812ed8a384bc476fe70bfcffbd962746775526827e3fe71f4b910c9",
+      "size": 52229
+    },
+    {
+      "id": "smart-plating",
+      "descriptor": "Desc_SpaceElevatorPart_1_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/SmartPlate/UI/IconDesc_SpelevatorPart_1_256",
+      "sha256": "a0a22057ebde1978403a9e241b1a29a7be99dea04bc03dbba2312cb7e1b454a6",
+      "size": 63382
+    },
+    {
+      "id": "versatile-framework",
+      "descriptor": "Desc_SpaceElevatorPart_2_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/Skeletalframework/UI/IconDesc_SpelevatorPart_2_256",
+      "sha256": "a1df8cd7391c06a841a48c9703ff024d6b3ff97e11315ff85ef5936d4f3e773a",
+      "size": 46844
+    },
+    {
+      "id": "automated-wiring",
+      "descriptor": "Desc_SpaceElevatorPart_3_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/AutomatedWiring/UI/SpelevatorPart_3_256",
+      "sha256": "f68a9cac7f64f99031b87772b34e1b25a98d7fd1e65d46cb07661988843096fd",
+      "size": 54004
+    },
+    {
+      "id": "modular-engine",
+      "descriptor": "Desc_SpaceElevatorPart_4_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/ModularEngine/UI/IconDesc_SpelevatorPart_4_256",
+      "sha256": "66e306e7e991ea1b7ef9d5a20ef1a6dc3a825c965d3dd865a0334f50a3679299",
+      "size": 60746
+    },
+    {
+      "id": "adaptive-control-unit",
+      "descriptor": "Desc_SpaceElevatorPart_5_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/ControlSystem/UI/IconDesc_SpelevatorPart_5_256",
+      "sha256": "158af709557ca52819c29b91486629b4277a3c0cc288e9309b3735d549ad91a5",
+      "size": 76403
+    },
+    {
+      "id": "assembly-director-system",
+      "descriptor": "Desc_SpaceElevatorPart_7_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/AssemblyControlUnit/UI/IconDesc_AssemblyDirectorSystem_256",
+      "sha256": "6a9d2ef5afd391d0016fda30b66374b448db3231394335fbf3d4c7e9a163e208",
+      "size": 58679
+    },
+    {
+      "id": "magnetic-field-generator",
+      "descriptor": "Desc_SpaceElevatorPart_6_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/MagneticFieldGenerator/UI/IconDesc_MagneticFieldGenerator_256",
+      "sha256": "47d32edabc095023f0fa46d5961cd25fb95dc2e1e09f67c88639e5a8be9a9791",
+      "size": 60111
+    },
+    {
+      "id": "thermal-propulsion-rocket",
+      "descriptor": "Desc_SpaceElevatorPart_8_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/ThermalAntimatterPropulsionRocket/UI/IconDesc_ThermalPropulsionRocket_256",
+      "sha256": "2b7211907a96ba92f49b46052d6477619750b61c0081a93fcf2a3d8e1f7ef5e1",
+      "size": 60338
+    },
+    {
+      "id": "nuclear-pasta",
+      "descriptor": "Desc_SpaceElevatorPart_9_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/NuclearPasta/UI/IconDesc_NuclearPasta_256",
+      "sha256": "340bbf0fe9820bb4a971165fc97be82a7b11f45424a4b8775cc0f0fd08bf87f3",
+      "size": 60182
+    },
+    {
+      "id": "portable-miner",
+      "descriptor": "BP_ItemDescriptorPortableMiner_C",
+      "assetPath": "/Game/FactoryGame/IconDesc_PortableMiner_256",
+      "sha256": "793ca242208cb3d175e2756adb1854b099566206fe6ed2e8662f2a5d7a0fba5b",
+      "size": 57724
+    },
+    {
+      "id": "aluminum-casing",
+      "descriptor": "Desc_AluminumCasing_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/AluminumCasing/UI/IconDesc_AluminiumCasing_256",
+      "sha256": "219c1e10aca2f55ef7fde4afedb0bedd21f133abf7866c7e21bddfe290f55ba6",
+      "size": 39109
+    },
+    {
+      "id": "empty-fluid-tank",
+      "descriptor": "Desc_GasTank_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/GasTank/UI/IconDesc_PressureTank_256",
+      "sha256": "2c88cc912304e3b8d2c77873dae8c158fbbb3634fa7f99b9f3f8a3e25a9ce164",
+      "size": 22870
+    },
+    {
+      "id": "cooling-system",
+      "descriptor": "Desc_CoolingSystem_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/CoolingSystem/UI/IconDesc_CoolingSystem_256",
+      "sha256": "d34e4407764229580ca7cd2dc8a0f048688944aeaa80028f5cbb9615db585458",
+      "size": 64667
+    },
+    {
+      "id": "fused-modular-frame",
+      "descriptor": "Desc_ModularFrameFused_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/ModularFrameFused/UI/IconDesc_FusedModularFrame_256",
+      "sha256": "89312dc2eb316fe982a389db0e2059216385331b97fb9416847cc7fdf0a3cc85",
+      "size": 67253
+    },
+    {
+      "id": "uranium-waste",
+      "descriptor": "Desc_NuclearWaste_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/NuclearWaste/UI/IconDesc_NuclearWaste_256",
+      "sha256": "aed4812909b811e7f913ca78d1eff0f9d2213cd33c582913bdbe2bd1ae5ae0a6",
+      "size": 54285
+    },
+    {
+      "id": "plutonium-waste",
+      "descriptor": "Desc_PlutoniumWaste_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/NuclearWaste/UI/IconDesc_PlutoniumWaste_256",
+      "sha256": "02c811e038f4c7d9e41003b4f69366053cf441abe464119afdbca5d840ee11ea",
+      "size": 56345
+    },
+    {
+      "id": "sam",
+      "descriptor": "Desc_SAM_C",
+      "assetPath": "/Game/FactoryGame/Resource/RawResources/SAM/UI/IconDesc_SameOre_256",
+      "sha256": "22f209598f3cc3f4938054e85055eac8722d81f242ccb14346da67566e85893f",
+      "size": 54382
+    },
+    {
+      "id": "reanimated-sam",
+      "descriptor": "Desc_SAMIngot_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/ReanimatedSAM/UI/IconDesc_ReanimatedSam_256",
+      "sha256": "887fa4515a7b3ed0d2ad03974a66c55949ec5af1837f98de4514eca4417eb4c7",
+      "size": 93410
+    },
+    {
+      "id": "sam-fluctuator",
+      "descriptor": "Desc_SAMFluctuator_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/SAMFluctuator/UI/IconDesc_SamFluctuator_256",
+      "sha256": "1f2a94800f17d93ac0958a2a7f371a6cc79041591673d08781c13d09e4f9d775",
+      "size": 90826
+    },
+    {
+      "id": "iron-rebar",
+      "descriptor": "Desc_SpikedRebar_C",
+      "assetPath": "/Game/FactoryGame/Equipment/RebarGun/UI/IconDesc_Rebar_256",
+      "sha256": "46c5cb136277ded2b702d3fdd2b06667dc2770f31d2ca8d7987806ac71d48f10",
+      "size": 43462
+    },
+    {
+      "id": "stun-rebar",
+      "descriptor": "Desc_Rebar_Stunshot_C",
+      "assetPath": "/Game/FactoryGame/Equipment/RebarGun/UI/IconDesc_StunRebar_256",
+      "sha256": "86e1b0ee8f8a8b8900b0734624c5e0552543ae2a207ea4ca7e0f410b8559b22f",
+      "size": 40274
+    },
+    {
+      "id": "shatter-rebar",
+      "descriptor": "Desc_Rebar_Spreadshot_C",
+      "assetPath": "/Game/FactoryGame/Equipment/RebarGun/UI/IconDesc_ScatterRebar_256",
+      "sha256": "a332609c15fc133b1f482acaa82f9a9cf663a2a8e847f62f93a4e0ab5cb423c4",
+      "size": 41473
+    },
+    {
+      "id": "explosive-rebar",
+      "descriptor": "Desc_Rebar_Explosive_C",
+      "assetPath": "/Game/FactoryGame/Equipment/RebarGun/UI/IconDesc_ExpRebar_256",
+      "sha256": "edbcd99d7a3ed22a1e79c4f21f582cd94435502d4c87eaee59dfdb932b87fd1e",
+      "size": 37724
+    },
+    {
+      "id": "rifle-ammo",
+      "descriptor": "Desc_CartridgeStandard_C",
+      "assetPath": "/Game/FactoryGame/Equipment/Rifle/UI/IconDesc_Rifle_256",
+      "sha256": "326c8f07bfd2563ea3b97868788518fa11a05da3dbf11b5736686141e58390d2",
+      "size": 28653
+    },
+    {
+      "id": "homing-rifle-ammo",
+      "descriptor": "Desc_CartridgeSmartProjectile_C",
+      "assetPath": "/Game/FactoryGame/Equipment/Rifle/UI/IconDesc_HomingRifle_256",
+      "sha256": "09a3676e0a064c26194b8f514c6197998d98a7dc19cce7b42534d083bbee6320",
+      "size": 27281
+    },
+    {
+      "id": "turbo-rifle-ammo",
+      "descriptor": "Desc_CartridgeChaos_C",
+      "assetPath": "/Game/FactoryGame/Equipment/Rifle/UI/IconDesc_TurboRifle_256",
+      "sha256": "cb7f801a37613497e47325bd55739874117e94e1aade19a4e908971e61200942",
+      "size": 28816
+    },
+    {
+      "id": "diamonds",
+      "descriptor": "Desc_Diamond_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/Diamond/UI/IconDesc_Diamonds_256",
+      "sha256": "5c63833eceba75e9a2dffa2b79fcddc64fecab9fee6d5cedea876848a80fab43",
+      "size": 78247
+    },
+    {
+      "id": "time-crystal",
+      "descriptor": "Desc_TimeCrystal_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/ExoticMatter/UI/IconDesc_ExoticMatter_256",
+      "sha256": "46b8bc65154b42c41fa1a7c6d2aec92db41177f96d8fbba5c98ae02ddaa2b43f",
+      "size": 73459
+    },
+    {
+      "id": "ficsite-ingot",
+      "descriptor": "Desc_FicsiteIngot_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/FicsiteIngot/UI/IconDesc_FicsiteIngot_256",
+      "sha256": "0137973f812da1a39f480c9bf25ca91c2f72bbdaf2f4182ea28a5821ed223ef1",
+      "size": 64982
+    },
+    {
+      "id": "ficsite-trigon",
+      "descriptor": "Desc_FicsiteMesh_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/FicsiteMesh/UI/IconDesc_FicsiteMesh_256",
+      "sha256": "cf27f20a0e0d3fffb70003ccc67a8a572b858c90a5c80d02f23509d14653cffe",
+      "size": 78623
+    },
+    {
+      "id": "dark-matter-crystal",
+      "descriptor": "Desc_DarkMatter_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/TimeCrystal/UI/IconDesc_TimeCrystal_256",
+      "sha256": "9dd76c515cfe8a49d22d0ab2e7113d64bdb5b2be712274dfab655ed94852d897",
+      "size": 67347
+    },
+    {
+      "id": "ficsonium",
+      "descriptor": "Desc_Ficsonium_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/Ficsonium/UI/IconDesc_FicsoniumCell_256",
+      "sha256": "add448e3c4c6fcdd5e91a3b574b41bccbc16cdbbba76fc3c05e634ea47bd58d6",
+      "size": 91648
+    },
+    {
+      "id": "ficsonium-fuel-rod",
+      "descriptor": "Desc_FicsoniumFuelRod_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/FicsoniumFuelRod/UI/IconDesc_FicsoniumFuelRod_256",
+      "sha256": "70ca0368e7e4a24b48c0b0a929ffef46af35129631a354a4f6c6c9bebf645fc8",
+      "size": 71774
+    },
+    {
+      "id": "superposition-oscillator",
+      "descriptor": "Desc_QuantumOscillator_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/SuperpositionOscillator/UI/IconDesc_SuperPositionOscillator_256",
+      "sha256": "aa6fc9faba65393c39ece2299b3c7bdbb80970d6a7c7ecde6588da8b6729e05b",
+      "size": 53209
+    },
+    {
+      "id": "neural-quantum-processor",
+      "descriptor": "Desc_TemporalProcessor_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/TemporalProcessor/UI/IconDesc_TemporalProcessor_256",
+      "sha256": "2375ed9ec6f92b4dcad84163f74d053bb8ff9b4144b80c40e0dca8c7eb26f4e5",
+      "size": 73562
+    },
+    {
+      "id": "singularity-cell",
+      "descriptor": "Desc_SingularityCell_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/SingularityCell/UI/IconDesc_SingularityCell_256",
+      "sha256": "9282c8d4da9df319ca9a9358dbf5f8409b63c9e6d3139292a4c7504dd1ec14c0",
+      "size": 103543
+    },
+    {
+      "id": "ballistic-warp-drive",
+      "descriptor": "Desc_SpaceElevatorPart_11_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/BallisticWarpdrive/UI/IconDesc_BallisticWarpDrive_256",
+      "sha256": "d8e73279e46ec6f7f222770f1a416b555929b691f011ba38537dc5e2d0dbfc37",
+      "size": 47612
+    },
+    {
+      "id": "ai-expansion-server",
+      "descriptor": "Desc_SpaceElevatorPart_12_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/AIExpansion/_UI/IconDesc_AIExpension_256",
+      "sha256": "cb69bd5a3b3afb52ee64ac52f275e4040ab17e8d08a4c331d00408faefa32208",
+      "size": 63059
+    },
+    {
+      "id": "alien-power-matrix",
+      "descriptor": "Desc_AlienPowerFuel_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/AlienPowerMatrix/UI/IconDesc_AlienPowerMatrix_256",
+      "sha256": "86e7d9d8906aa3f8ef267fbb0bf9ead0aaead92aff3df94b3206259951d7730e",
+      "size": 101787
+    },
+    {
+      "id": "water",
+      "descriptor": "Desc_Water_C",
+      "assetPath": "/Game/FactoryGame/Resource/RawResources/Water/UI/LiquidWater_Pipe_256",
+      "sha256": "32466cd996b128af5b29b973d28611dab11c67821321483928c995703fc6cc8a",
+      "size": 48418
+    },
+    {
+      "id": "crude-oil",
+      "descriptor": "Desc_LiquidOil_C",
+      "assetPath": "/Game/FactoryGame/Resource/RawResources/CrudeOil/UI/LiquidOil_Pipe_512",
+      "sha256": "7c0f2b7a673ad6811765d966d1e5f9df8ac3ff128cd189c7beb2244ea20b0312",
+      "size": 150218
+    },
+    {
+      "id": "fuel",
+      "descriptor": "Desc_LiquidFuel_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/Fuel/UI/IconDesc_LiquidFuel_Pipe_256",
+      "sha256": "3c758ab07ff2c61de581352150eaac3e3e4f0b9f9eab9494d995dade71c827c5",
+      "size": 68195
+    },
+    {
+      "id": "turbofuel",
+      "descriptor": "Desc_LiquidTurboFuel_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/Turbofuel/UI/IconDesc_LiquidTurboFuel_Pipe_256",
+      "sha256": "1014f46e99c1731ce37283431ad7be8cf65ec6fa667b4b47a574cac27022d9bb",
+      "size": 46494
+    },
+    {
+      "id": "heavy-oil-residue",
+      "descriptor": "Desc_HeavyOilResidue_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/HeavyOilResidue/UI/IconDesc_LiquidHeavyOilResidue_Pipe_256",
+      "sha256": "65bae405848b0259d1a6d51b8cda49f49004a28f5c6feef2b0470b037eff62e4",
+      "size": 48029
+    },
+    {
+      "id": "liquid-biofuel",
+      "descriptor": "Desc_LiquidBiofuel_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/BioFuel/UI/IconDesc_LiquidBiofuel_Pipe_256",
+      "sha256": "4e5099df84cbbf5082509ea61c1ba2fbafcfd407c84fed69338e00dda537c5c4",
+      "size": 47812
+    },
+    {
+      "id": "alumina-solution",
+      "descriptor": "Desc_AluminaSolution_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/Alumina/UI/LiquidAlumina_Pipe_256",
+      "sha256": "11d4a8a60277d0f851eb3e2b7cf7002254a21948d9f2083bda8f6d6065071a34",
+      "size": 46209
+    },
+    {
+      "id": "sulfuric-acid",
+      "descriptor": "Desc_SulfuricAcid_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/SulfuricAcid/UI/IconDesc_LiquidSulfuricAcid_Pipe_256",
+      "sha256": "8f80b1547fc2bce17791ca33bd262b0f1244aa568e7a86e3591c8326c183768f",
+      "size": 46757
+    },
+    {
+      "id": "nitrogen-gas",
+      "descriptor": "Desc_NitrogenGas_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/PackagedNitrogen/UI/IconDesc_NitrogenGas_256",
+      "sha256": "e2ab46bd1b76032c6d727acb88e6a5d4519a81604ea640d14c027aae29450c26",
+      "size": 51282
+    },
+    {
+      "id": "nitric-acid",
+      "descriptor": "Desc_NitricAcid_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/NitricAcid/UI/IconDesc_NitricAcid_256",
+      "sha256": "8b2e6263366579c0388c62b3702594e21f1248d8d309c50528ccbfc1e0b81d31",
+      "size": 47819
+    },
+    {
+      "id": "dissolved-silica",
+      "descriptor": "Desc_DissolvedSilica_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/DissolvedSilica/UI/IconDesc_DissolvedSilica_256",
+      "sha256": "c87aa51ed254a7a0449568b8261961fc312a7ea0fc66eea856fc16d5b8f0ee2a",
+      "size": 69866
+    },
+    {
+      "id": "rocket-fuel",
+      "descriptor": "Desc_RocketFuel_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/RocketFuel/UI/IconDesc_RocketFuelPipe_256",
+      "sha256": "e0e17526a855dc0cf8bc413bc925d18ef799e4383ef05c3432de28de3bdc01a1",
+      "size": 70301
+    },
+    {
+      "id": "dark-matter-residue",
+      "descriptor": "Desc_DarkEnergy_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/DarkEnergy/UI/IconDesc_DarkEnergy_256",
+      "sha256": "b1b19fc6bf1197cebc6ae33e7c7496a608781e0f81f739f14454e4546c55d090",
+      "size": 68036
+    },
+    {
+      "id": "excited-photonic-matter",
+      "descriptor": "Desc_QuantumEnergy_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/QuantumEnergy/IconDesc_QuantumEnergy_256",
+      "sha256": "d87d3d982711bde15d30c1de3cd765f96ee610044bdab619bd3cfd29c62a5934",
+      "size": 62261
+    },
+    {
+      "id": "ionized-fuel",
+      "descriptor": "Desc_IonizedFuel_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/IonizedFuel/UI/IconDesc_IonizedFuel_256",
+      "sha256": "c9ffb99f783d5768ed52c4c406ac954ee82136da7815ea3e5bd31b51f9f00730",
+      "size": 67778
+    },
+    {
+      "id": "biochemical-sculptor",
+      "descriptor": "Desc_SpaceElevatorPart_10_C",
+      "assetPath": "/Game/FactoryGame/Resource/Parts/BiochemicalSculptor/UI/IconDesc_BiochemicalSculptor_256",
+      "sha256": "89f64c2ac572f300ab9ac58d18eaa9c5d875e3e80399753b7fe30957c5d7133c",
+      "size": 102695
+    },
+    {
+      "id": "constructor",
+      "descriptor": "Desc_ConstructorMk1_C",
+      "assetPath": "/Game/FactoryGame/Buildable/Factory/ConstructorMk1/UI/IconDesc_ConstructorMk1_512",
+      "sha256": "034fb9e3e87dc309e28a3ef71fa12bf169c2b87978b924fb3f60f28e932c41be",
+      "size": 163831
+    },
+    {
+      "id": "assembler",
+      "descriptor": "Desc_AssemblerMk1_C",
+      "assetPath": "/Game/FactoryGame/Buildable/Factory/AssemblerMk1/UI/IconDesc_AssemblerMk1_512",
+      "sha256": "f4a0a6fe39ed01c63198824e5c43d41946650b2ecdf6615196477742080fdaf7",
+      "size": 202750
+    },
+    {
+      "id": "manufacturer",
+      "descriptor": "Desc_ManufacturerMk1_C",
+      "assetPath": "/Game/FactoryGame/Buildable/Factory/ManufacturerMk1/UI/IconDesc_Manufacturer_512",
+      "sha256": "2ec9626d5031bba1326ba53b0853182e9a247f7b0028e97d79af43182a3f6695",
+      "size": 172218
+    },
+    {
+      "id": "smelter",
+      "descriptor": "Desc_SmelterMk1_C",
+      "assetPath": "/Game/FactoryGame/Buildable/Factory/SmelterMk1/UI/IconDesc_SmelterMk1_512",
+      "sha256": "becc73cea3d9cc85488bfbed65423e65229c3ffca2a82cd17af860a35143beb4",
+      "size": 159311
+    },
+    {
+      "id": "foundry",
+      "descriptor": "Desc_FoundryMk1_C",
+      "assetPath": "/Game/FactoryGame/Buildable/Factory/FoundryMk1/UI/IconDesc_Foundry_512",
+      "sha256": "d28f2a06ed3d3073a90d336433386e51437e3f81399791368f99a344755c7ad6",
+      "size": 190554
+    },
+    {
+      "id": "oil-refinery",
+      "descriptor": "Desc_OilRefinery_C",
+      "assetPath": "/Game/FactoryGame/Buildable/Factory/OilRefinery/UI/IconDesc_OilRefinery_512",
+      "sha256": "2d14a7b3ebe6e920e86f4007bdfa9fcb872be550fb02a53c80df02c38e96b6a0",
+      "size": 97272
+    },
+    {
+      "id": "packager",
+      "descriptor": "Desc_Packager_C",
+      "assetPath": "/Game/FactoryGame/Buildable/Factory/Packager/UI/IconDesc_Packager_512",
+      "sha256": "544d41ee8ecc3fec39e4d5a6da57a4087b075599ee32aef9a5c8ac8dc6a80e2b",
+      "size": 146054
+    },
+    {
+      "id": "blender",
+      "descriptor": "Desc_Blender_C",
+      "assetPath": "/Game/FactoryGame/Buildable/Factory/Blender/UI/IconDesc_Blender_512",
+      "sha256": "bde388461d0c342ac66e8a9d5e581dbb60e44945a4bc92cbdb23847bd70afc20",
+      "size": 175239
+    },
+    {
+      "id": "accelerator",
+      "descriptor": "Desc_HadronCollider_C",
+      "assetPath": "/Game/FactoryGame/Buildable/Factory/HadronCollider/UI/IconDesc_HadronCollider_512",
+      "sha256": "cb68d49dfd15c85a729936bfa840397ed528a885f1c6d13bdddf1f539978414b",
+      "size": 145225
+    },
+    {
+      "id": "converter",
+      "descriptor": "Desc_Converter_C",
+      "assetPath": "/Game/FactoryGame/Buildable/Factory/Converter/UI/IconDesc_Converter_512",
+      "sha256": "5b5cc8aec2eb4e1e321af9edd54665f29ea22325cbfd02a49e1d7ab146a58960",
+      "size": 314281
+    },
+    {
+      "id": "quantum-encoder",
+      "descriptor": "Desc_QuantumEncoder_C",
+      "assetPath": "/Game/FactoryGame/Buildable/Factory/QuantumEncoder/UI/IconDesc_QuantumEncoder_512",
+      "sha256": "dcf6e99a5f4ea636236a8e045b326e0c65243b928aab43c6768dd200db24832c",
+      "size": 206037
+    },
+    {
+      "id": "coal-generator",
+      "descriptor": "Desc_GeneratorCoal_C",
+      "assetPath": "/Game/FactoryGame/Buildable/Factory/GeneratorCoal/UI/IconDesc_CoalGenerator_512",
+      "sha256": "b409ca23dd120d085f183463063ada4028c01a413d2a3a2b7ae3bc7616c2f590",
+      "size": 139664
+    },
+    {
+      "id": "fuel-generator",
+      "descriptor": "Desc_GeneratorFuel_C",
+      "assetPath": "/Game/FactoryGame/Buildable/Factory/GeneratorFuel/UI/FuelGenerator_512",
+      "sha256": "bf17675f8549f892c431698981be45c96a4bfbdd17975237a527923ba059b3f6",
+      "size": 138204
+    },
+    {
+      "id": "nuclear-power-plant",
+      "descriptor": "Desc_GeneratorNuclear_C",
+      "assetPath": "/Game/FactoryGame/Buildable/Factory/GeneratorNuclear/UI/NuclearPowerplant_512",
+      "sha256": "8142da4e2881d1bc68f02c8c0ebdbeeb981bf353f4de0572c2c54bf6ebb69885",
+      "size": 168462
+    },
+    {
+      "id": "awesome-sink",
+      "descriptor": "Desc_ResourceSink_C",
+      "assetPath": "/Game/FactoryGame/Buildable/Factory/ResourceSink/UI/ResourceSink_512",
+      "sha256": "f5e8ca804cebd4b996b4e9e32b9f22797011cab27f9d5a91bb3d818d1fdad10c",
+      "size": 117528
+    },
+    {
+      "id": "resource-well-pressurizer",
+      "descriptor": "Desc_FrackingSmasher_C",
+      "assetPath": "/Game/FactoryGame/Buildable/Factory/FrackingSmasher/UI/IconDesc_Smasher_512",
+      "sha256": "0068ea97f0de10baeea3b7d27fc79c2182ca922b45e4b48f4d70786970233ecc",
+      "size": 139559
+    },
+    {
+      "id": "resource-well-extractor",
+      "descriptor": "Desc_FrackingExtractor_C",
+      "assetPath": "/Game/FactoryGame/Buildable/Factory/FrackingExtractor/UI/IconDesc_Extractor_512",
+      "sha256": "b169cb9bf431dbb2080f95aff09643b67a7c9aa1b9350b8eacd27fde1a536e52",
+      "size": 130100
+    },
+    {
+      "id": "oil-pump",
+      "descriptor": "Desc_OilPump_C",
+      "assetPath": "/Game/FactoryGame/Buildable/Factory/OilPump/UI/OilPump_512",
+      "sha256": "6cf176f2eef7cfd27435c6a90b5c3deb2c895970c9733666af25c0f57e1d6d3c",
+      "size": 129111
+    },
+    {
+      "id": "water-extractor",
+      "descriptor": "Desc_WaterPump_C",
+      "assetPath": "/Game/FactoryGame/Buildable/Factory/WaterPump/UI/Waterpump_512",
+      "sha256": "12eadae579487387a162fcad07879f2e38d2e34a2e8dca2514aeac47a7c7b1e9",
+      "size": 149129
+    },
+    {
+      "id": "miner-mk1",
+      "descriptor": "Desc_MinerMk1_C",
+      "assetPath": "/Game/FactoryGame/Buildable/Factory/MinerMK1/UI/IconDesc_MinerMk1_512",
+      "sha256": "65f723cce75869ddaefa2ea492f78d0649b3c0b98b70150c0168df5de66e348a",
+      "size": 124840
+    },
+    {
+      "id": "miner-mk2",
+      "descriptor": "Desc_MinerMk2_C",
+      "assetPath": "/Game/FactoryGame/Buildable/Factory/MinerMk2/UI/IconDesc_MinerMk2_512",
+      "sha256": "c0ea1afc5e0c5751a2ac1abeb571e78da4604336787fc8586b505a075c79bfab",
+      "size": 131323
+    },
+    {
+      "id": "miner-mk3",
+      "descriptor": "Desc_MinerMk3_C",
+      "assetPath": "/Game/FactoryGame/Buildable/Factory/MinerMk3/UI/IconDesc_MinerMk3_512",
+      "sha256": "92fa04965f364971b74c7d4a85b5f0c96f5629736064c76a5eb93e085f7ad1f2",
+      "size": 137834
+    }
+  ]
+}

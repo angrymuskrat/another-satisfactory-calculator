@@ -2,10 +2,10 @@
   "provenance": {
     "catalogVersion": "steam-24656030-v1",
     "source": "source/Docs-en-US.json.gz",
-    "sha256": "2078bd29376d8cbc8e30451aa27a76146fb1c64760af4ef4e7cfe7d76065f30d",
+    "sha256": "a0d41cbb9019171f7308283815c128d017086c7bcde3d3966750d0e61489ffab",
     "ruSource": "source/Docs-ru.json.gz",
-    "ruSha256": "a01af8a764f9116a8474c09def2cb9b58f3172c8cd039718d59568154e6d326e",
-    "importedAt": "2026-10-22",
+    "ruSha256": "76c9d62b28155d0d607ed462dc56b328df4f3da10bea54c6c087f707bab9e598",
+    "importedAt": "2026-12-25",
     "verification": "Генераторы и энергоёмкость топлива из закреплённых Docs. Жидкости: mEnergyValue на 1/1000 м³. Сверено с игрой: угольный 15 угля и 45 м³ воды, топливный 20 м³ топлива в минуту."
   },
   "generators": [

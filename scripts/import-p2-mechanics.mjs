@@ -52,8 +52,8 @@ const allowed = new Set(references.map(ref => itemIds.get(ref.match(/\.([A-Za-z0
 if (!allowed.size || allowed.has(undefined)) throw new Error('Не сопоставлены ресурсы скважины из Docs.');
 const resourceIds = catalog.items.filter(item => allowed.has(item.id)).map(item => item.id);
 if (resourceIds.length !== allowed.size) throw new Error('Неполный список ресурсов скважины в каталоге.');
-const icons = JSON.parse(readFileSync(new URL('packages/game-data/source/icon-manifest.json', root), 'utf8'));
-const wellIcons = Object.fromEntries(icons.filter(icon => Object.hasOwn(buildCosts, icon.id)).map(icon => [icon.id, `/icons/${icon.id}.png`]));
-const data = { provenance: { catalogVersion: catalog.version, source: 'source/Docs-en-US.json.gz', sha256, defaultsSource: 'source/buildable-defaults.json', defaultsSha256: defaultsHash, importedAt: '2026-09-06', verification: 'Механики из закреплённых Docs и assets. Без индивидуального override используется mDefaultProductionShardSlotSize подсистемы зданий. Эффективное число слотов Smelter — 1; исходный ноль Docs не является размером действующего слота.' },
+const manifest = JSON.parse(readFileSync(new URL('packages/game-data/source/icon-manifest.json', root), 'utf8'));
+const wellIcons = Object.fromEntries(manifest.icons.filter(icon => Object.hasOwn(buildCosts, icon.id)).map(icon => [icon.id, `/icons/${icon.id}.png`]));
+const data = { provenance: { catalogVersion: catalog.version, source: 'source/Docs-en-US.json.gz', sha256, defaultsSource: 'source/buildable-defaults.json', defaultsSha256: defaultsHash, importedAt: pinned.importedAt, verification: 'Механики из закреплённых Docs и assets. Без индивидуального override используется mDefaultProductionShardSlotSize подсистемы зданий. Эффективное число слотов Smelter — 1; исходный ноль Docs не является размером действующего слота.' },
   slots, well: { resourceIds, power: Number(pressurizer.mPowerConsumption), rate: Number(extractor.mItemsPerCycle) / 1000 * 60 / Number(extractor.mExtractCycleTime), buildCosts, costEvidence, icons: wellIcons }, evidence };
 writeFileSync(new URL('packages/game-data/p2-mechanics.json', root), JSON.stringify(data, null, 2) + '\n');

@@ -1,17 +1,18 @@
 {
   "schemaVersion": 1,
-  "gameVersion": "Steam build 24656030",
-  "steamBuildId": "24656030",
+  "gameVersion": "Steam build 27395895",
+  "steamBuildId": "27395895",
   "hashes": {
     "upstream.json": "0543ab8cde0d154246c1d26b1e630a5514e6ae79960620918b80b833924ecd82",
     "LICENSE.upstream": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
     "upstream-tree.json": "1f82d8e6a11959dfc9da3687048dc53b4a9c0e49eba2fc4eb2a88595317ec3f4",
-    "Docs-en-US.json.gz": "2078bd29376d8cbc8e30451aa27a76146fb1c64760af4ef4e7cfe7d76065f30d",
-    "Docs-ru.json.gz": "a01af8a764f9116a8474c09def2cb9b58f3172c8cd039718d59568154e6d326e",
-    "menu-assets.json": "c3fdac0cfaa5c102c36985cf09d7385bb8d9fbb460f06e3893dc95d44d72d689",
-    "research-assets.json": "ad944cebf4620af9761e03f0f9fcd883762885def04ebc1356bd2ba5bd7a76c2",
-    "buildable-defaults.json": "8129a8e71e340b1d10c396c71a9700d8a75f673a9d2ef7ae02773168d9a691e3",
-    "power-evidence.json": "56757fc758211507d48cac91114862600ad9cbbea5a0cd9ee9f7964fded583ed"
+    "Docs-en-US.json.gz": "a0d41cbb9019171f7308283815c128d017086c7bcde3d3966750d0e61489ffab",
+    "Docs-ru.json.gz": "76c9d62b28155d0d607ed462dc56b328df4f3da10bea54c6c087f707bab9e598",
+    "menu-assets.json": "2941da43bbf4552caa69e05ca7d0c0357eccdaba46fd3386c16ddb79b9d5f08a",
+    "research-assets.json": "a464f55e5686a10672ced4dfa733511cbbfe800002e416db01086e36dc5ed1ae",
+    "buildable-defaults.json": "4b53d78cab690d9b70da1c315dac4aa4100cb0e03f029a72180e003c723364e1",
+    "power-evidence.json": "56757fc758211507d48cac91114862600ad9cbbea5a0cd9ee9f7964fded583ed",
+    "icon-manifest.json": "4b355601654d111d4b9642136750c47517fb80fef58b1701d31598a456f8765d"
   },
   "counts": {
     "upstreamRecipes": 272,
@@ -21,7 +22,7 @@
     "recipes": 286,
     "alternates": 110,
     "excluded": 596,
-    "icons": 169
+    "icons": 174
   },
   "recipeClasses": {
     "iron-plate": "Recipe_IronPlate_C",
@@ -3510,13 +3511,7 @@
       "reason": "generation-excluded"
     }
   ],
-  "missingIcons": [
-    "biochemical-sculptor",
-    "awesome-sink",
-    "coal-generator",
-    "fuel-generator",
-    "resource-well-pressurizer"
-  ],
+  "missingIcons": [],
   "variablePower": [
     {
       "id": "plutonium-pellet",
@@ -3864,7 +3859,7 @@
     }
   ],
   "notes": [
-    "Количества, длительности, здания, названия RU/EN, утилизация и параметры добычи получены из CommunityResources установленной игры Steam build 24656030; это не утверждение о последней публичной версии.",
+    "Количества, длительности, здания, названия RU/EN, утилизация и параметры добычи получены из CommunityResources установленной игры Steam build 27395895; это не утверждение о последней публичной версии.",
     "Переменная мощность: минимум и максимум взяты из constant/factor рецепта; средняя подтверждена описаниями предметов в Docs (ускоритель: 500/1000 МВт, квантовый кодировщик: 1000 МВт) и Official Satisfactory Wiki (конвертер: 250 МВт). Сама кривая UCurveFloat из сборки не извлечена; расчёт использует документированную среднюю модель.",
     "Скважины описываются общим нагнетателем и группами спутников в дополнении p2-mechanics; в основном каталоге они не выдаются за независимые добывающие узлы. Азот доступен через скважину или внешний поток; неизвестная энергия внешней поставки не принимается за ноль.",
     "Строительные и ручные рецепты, автоматический верстак и сезонные рецепты FICSMAS исключены из производственных цепочек. В режиме самообеспечения учтены угольные, топливные и атомные электростанции. У отходов реактора должно быть назначение.",
@@ -4478,19 +4473,19 @@
   "buildCosts": {
     "provenance": {
       "source": "Local installed Satisfactory/CommunityResources/Docs",
-      "steamBuildId": "24656030",
-      "versionLabel": null,
-      "importedAt": "2026-09-06",
-      "docsFileDate": "2026-08-15",
+      "steamBuildId": "27395895",
+      "versionLabel": "1.2.6 (CL 588266)",
+      "importedAt": "2026-12-25",
+      "docsFileDate": "2026-11-18",
       "sha256": {
-        "Docs-en-US.json.gz": "2078bd29376d8cbc8e30451aa27a76146fb1c64760af4ef4e7cfe7d76065f30d",
-        "Docs-ru.json.gz": "a01af8a764f9116a8474c09def2cb9b58f3172c8cd039718d59568154e6d326e"
+        "Docs-en-US.json.gz": "a0d41cbb9019171f7308283815c128d017086c7bcde3d3966750d0e61489ffab",
+        "Docs-ru.json.gz": "76c9d62b28155d0d607ed462dc56b328df4f3da10bea54c6c087f707bab9e598"
       },
       "verification": "pinned-local-game-docs; no-new-external-source",
       "researchAssets": {
-        "steamBuildId": "24656030",
-        "gameCL": 502094,
-        "extractedAt": "2026-09-06",
+        "steamBuildId": "27395895",
+        "gameCL": 588266,
+        "extractedAt": "2026-12-25",
         "source": "Installed Satisfactory FactoryGame-Windows.pak and FactoryGame-Windows.utoc",
         "parser": {
           "name": "CUE4Parse",
@@ -4646,7 +4641,7 @@
           },
           {
             "path": "FactoryGame/Content/FactoryGame/Schematics/Research/BPD_ResearchTree_AlienTech.uasset",
-            "sha256": "5b5644cbdb0328c57b44d62a2aa5fd17f38e4ccc2440a74de66e41fdebbc571c",
+            "sha256": "cca17c789538a8beb08b01a24056bda41964e462dc84fd2a1eb49c41984d3274",
             "exports": 23
           },
           {
@@ -4696,23 +4691,23 @@
           },
           {
             "path": "FactoryGame/Content/Localization/AllStringTables/en-US/AllStringTables.locres",
-            "sha256": "816091d2c1cd0feb14592f7c377bf9d6e5fc8fa1f893ee7f8347e9b99751b336"
+            "sha256": "324bfae49be7d5d56e23775d8d372b4cd896bf541ca105d6e9700babbbecff13"
           },
           {
             "path": "FactoryGame/Content/Localization/AllStringTables/ru/AllStringTables.locres",
-            "sha256": "13f5c26133eaff81bca40c33afc3c0bab159ec13584f6fe7ab17922ad0bf6a08"
+            "sha256": "8dcda29b058a7848ee7ec4227c7d1d154a1adaecc38ab6943686df870b7f5353"
           },
           {
             "path": "FactoryGame/Content/FactoryGame/Interface/UI/InGame/MAMTree/Widget_MAMTree_Grid.uasset",
             "sha256": "6104b3a5ba5d0a194ecda94b893e48fcbe90adbea3c56838b90329ebe7659e64"
           }
         ],
-        "usmapSha256": "b0e9179d1af4663cc06e54d6cbfe2ce834f3960d50891ef28a90e936978e4b35",
+        "usmapSha256": "1e39cda8aea8fd75db470a53c0172fcc7d9af7ff89fbc87379d0151b493f0393",
         "mappingVerification": {
           "verified": true,
           "exportedPackagesChecked": 496,
-          "referencedTypesChecked": 658,
-          "nativeMappingsChecked": 150,
+          "referencedTypesChecked": 659,
+          "nativeMappingsChecked": 151,
           "optionalPropertiesPatched": 44,
           "affectedSelectedTypes": [],
           "method": "Transitive closure of every exported object type, Blueprint/native superclass, and embedded StructProperty (including array/set/map value structures). Object references are not loaded as property payloads. No selected type reaches a changed OptionalProperty.",
@@ -4721,15 +4716,15 @@
         "containerHashes": [
           {
             "path": "E:\\SteamLibrary\\steamapps\\common\\Satisfactory\\CommunityResources\\Headers.zip",
-            "sha256": "f4d96098afb214ee73d73365425db69c839e07a07fe498ff5c8334af0c0f2a5f"
+            "sha256": "ca6a05157eb2e7f1eec6359de9c99c7cf878e7fb0e4c08d1da524b68302eaeec"
           },
           {
             "path": "E:\\SteamLibrary\\steamapps\\common\\Satisfactory\\FactoryGame\\Content\\Paks\\FactoryGame-Windows.utoc",
-            "sha256": "310534fff8ebdf87c6a6441916e1b5fce2b3fe8e4ca009bb415fa56b5558ee49"
+            "sha256": "065a870dd2da0959f155f6d54d19423c7e456d9014532313d107caa773ef5ee3"
           },
           {
             "path": "E:\\SteamLibrary\\steamapps\\common\\Satisfactory\\CommunityResources\\CustomVersions.json",
-            "sha256": "39fc6d2585ad5fa2df07060d630d67403e319ba2e35a7e09f9497fbdfa8b69aa"
+            "sha256": "44822ce10f8084be05f3ee20b27e098b3f5b9ddde59480f9d34d5fa8ba95f408"
           }
         ]
       }
@@ -5557,19 +5552,19 @@
   "progression": {
     "provenance": {
       "source": "Local installed Satisfactory/CommunityResources/Docs",
-      "steamBuildId": "24656030",
-      "versionLabel": null,
-      "importedAt": "2026-09-06",
-      "docsFileDate": "2026-08-15",
+      "steamBuildId": "27395895",
+      "versionLabel": "1.2.6 (CL 588266)",
+      "importedAt": "2026-12-25",
+      "docsFileDate": "2026-11-18",
       "sha256": {
-        "Docs-en-US.json.gz": "2078bd29376d8cbc8e30451aa27a76146fb1c64760af4ef4e7cfe7d76065f30d",
-        "Docs-ru.json.gz": "a01af8a764f9116a8474c09def2cb9b58f3172c8cd039718d59568154e6d326e"
+        "Docs-en-US.json.gz": "a0d41cbb9019171f7308283815c128d017086c7bcde3d3966750d0e61489ffab",
+        "Docs-ru.json.gz": "76c9d62b28155d0d607ed462dc56b328df4f3da10bea54c6c087f707bab9e598"
       },
       "verification": "pinned-local-game-docs; no-new-external-source",
       "researchAssets": {
-        "steamBuildId": "24656030",
-        "gameCL": 502094,
-        "extractedAt": "2026-09-06",
+        "steamBuildId": "27395895",
+        "gameCL": 588266,
+        "extractedAt": "2026-12-25",
         "source": "Installed Satisfactory FactoryGame-Windows.pak and FactoryGame-Windows.utoc",
         "parser": {
           "name": "CUE4Parse",
@@ -5725,7 +5720,7 @@
           },
           {
             "path": "FactoryGame/Content/FactoryGame/Schematics/Research/BPD_ResearchTree_AlienTech.uasset",
-            "sha256": "5b5644cbdb0328c57b44d62a2aa5fd17f38e4ccc2440a74de66e41fdebbc571c",
+            "sha256": "cca17c789538a8beb08b01a24056bda41964e462dc84fd2a1eb49c41984d3274",
             "exports": 23
           },
           {
@@ -5775,23 +5770,23 @@
           },
           {
             "path": "FactoryGame/Content/Localization/AllStringTables/en-US/AllStringTables.locres",
-            "sha256": "816091d2c1cd0feb14592f7c377bf9d6e5fc8fa1f893ee7f8347e9b99751b336"
+            "sha256": "324bfae49be7d5d56e23775d8d372b4cd896bf541ca105d6e9700babbbecff13"
           },
           {
             "path": "FactoryGame/Content/Localization/AllStringTables/ru/AllStringTables.locres",
-            "sha256": "13f5c26133eaff81bca40c33afc3c0bab159ec13584f6fe7ab17922ad0bf6a08"
+            "sha256": "8dcda29b058a7848ee7ec4227c7d1d154a1adaecc38ab6943686df870b7f5353"
           },
           {
             "path": "FactoryGame/Content/FactoryGame/Interface/UI/InGame/MAMTree/Widget_MAMTree_Grid.uasset",
             "sha256": "6104b3a5ba5d0a194ecda94b893e48fcbe90adbea3c56838b90329ebe7659e64"
           }
         ],
-        "usmapSha256": "b0e9179d1af4663cc06e54d6cbfe2ce834f3960d50891ef28a90e936978e4b35",
+        "usmapSha256": "1e39cda8aea8fd75db470a53c0172fcc7d9af7ff89fbc87379d0151b493f0393",
         "mappingVerification": {
           "verified": true,
           "exportedPackagesChecked": 496,
-          "referencedTypesChecked": 658,
-          "nativeMappingsChecked": 150,
+          "referencedTypesChecked": 659,
+          "nativeMappingsChecked": 151,
           "optionalPropertiesPatched": 44,
           "affectedSelectedTypes": [],
           "method": "Transitive closure of every exported object type, Blueprint/native superclass, and embedded StructProperty (including array/set/map value structures). Object references are not loaded as property payloads. No selected type reaches a changed OptionalProperty.",
@@ -5800,15 +5795,15 @@
         "containerHashes": [
           {
             "path": "E:\\SteamLibrary\\steamapps\\common\\Satisfactory\\CommunityResources\\Headers.zip",
-            "sha256": "f4d96098afb214ee73d73365425db69c839e07a07fe498ff5c8334af0c0f2a5f"
+            "sha256": "ca6a05157eb2e7f1eec6359de9c99c7cf878e7fb0e4c08d1da524b68302eaeec"
           },
           {
             "path": "E:\\SteamLibrary\\steamapps\\common\\Satisfactory\\FactoryGame\\Content\\Paks\\FactoryGame-Windows.utoc",
-            "sha256": "310534fff8ebdf87c6a6441916e1b5fce2b3fe8e4ca009bb415fa56b5558ee49"
+            "sha256": "065a870dd2da0959f155f6d54d19423c7e456d9014532313d107caa773ef5ee3"
           },
           {
             "path": "E:\\SteamLibrary\\steamapps\\common\\Satisfactory\\CommunityResources\\CustomVersions.json",
-            "sha256": "39fc6d2585ad5fa2df07060d630d67403e319ba2e35a7e09f9497fbdfa8b69aa"
+            "sha256": "44822ce10f8084be05f3ee20b27e098b3f5b9ddde59480f9d34d5fa8ba95f408"
           }
         ]
       }
@@ -7066,9 +7061,9 @@
   },
   "researchAssets": {
     "provenance": {
-      "steamBuildId": "24656030",
-      "gameCL": 502094,
-      "extractedAt": "2026-09-06",
+      "steamBuildId": "27395895",
+      "gameCL": 588266,
+      "extractedAt": "2026-12-25",
       "source": "Installed Satisfactory FactoryGame-Windows.pak and FactoryGame-Windows.utoc",
       "parser": {
         "name": "CUE4Parse",
@@ -7224,7 +7219,7 @@
         },
         {
           "path": "FactoryGame/Content/FactoryGame/Schematics/Research/BPD_ResearchTree_AlienTech.uasset",
-          "sha256": "5b5644cbdb0328c57b44d62a2aa5fd17f38e4ccc2440a74de66e41fdebbc571c",
+          "sha256": "cca17c789538a8beb08b01a24056bda41964e462dc84fd2a1eb49c41984d3274",
           "exports": 23
         },
         {
@@ -7274,23 +7269,23 @@
         },
         {
           "path": "FactoryGame/Content/Localization/AllStringTables/en-US/AllStringTables.locres",
-          "sha256": "816091d2c1cd0feb14592f7c377bf9d6e5fc8fa1f893ee7f8347e9b99751b336"
+          "sha256": "324bfae49be7d5d56e23775d8d372b4cd896bf541ca105d6e9700babbbecff13"
         },
         {
           "path": "FactoryGame/Content/Localization/AllStringTables/ru/AllStringTables.locres",
-          "sha256": "13f5c26133eaff81bca40c33afc3c0bab159ec13584f6fe7ab17922ad0bf6a08"
+          "sha256": "8dcda29b058a7848ee7ec4227c7d1d154a1adaecc38ab6943686df870b7f5353"
         },
         {
           "path": "FactoryGame/Content/FactoryGame/Interface/UI/InGame/MAMTree/Widget_MAMTree_Grid.uasset",
           "sha256": "6104b3a5ba5d0a194ecda94b893e48fcbe90adbea3c56838b90329ebe7659e64"
         }
       ],
-      "usmapSha256": "b0e9179d1af4663cc06e54d6cbfe2ce834f3960d50891ef28a90e936978e4b35",
+      "usmapSha256": "1e39cda8aea8fd75db470a53c0172fcc7d9af7ff89fbc87379d0151b493f0393",
       "mappingVerification": {
         "verified": true,
         "exportedPackagesChecked": 496,
-        "referencedTypesChecked": 658,
-        "nativeMappingsChecked": 150,
+        "referencedTypesChecked": 659,
+        "nativeMappingsChecked": 151,
         "optionalPropertiesPatched": 44,
         "affectedSelectedTypes": [],
         "method": "Transitive closure of every exported object type, Blueprint/native superclass, and embedded StructProperty (including array/set/map value structures). Object references are not loaded as property payloads. No selected type reaches a changed OptionalProperty.",
@@ -7299,15 +7294,15 @@
       "containerHashes": [
         {
           "path": "E:\\SteamLibrary\\steamapps\\common\\Satisfactory\\CommunityResources\\Headers.zip",
-          "sha256": "f4d96098afb214ee73d73365425db69c839e07a07fe498ff5c8334af0c0f2a5f"
+          "sha256": "ca6a05157eb2e7f1eec6359de9c99c7cf878e7fb0e4c08d1da524b68302eaeec"
         },
         {
           "path": "E:\\SteamLibrary\\steamapps\\common\\Satisfactory\\FactoryGame\\Content\\Paks\\FactoryGame-Windows.utoc",
-          "sha256": "310534fff8ebdf87c6a6441916e1b5fce2b3fe8e4ca009bb415fa56b5558ee49"
+          "sha256": "065a870dd2da0959f155f6d54d19423c7e456d9014532313d107caa773ef5ee3"
         },
         {
           "path": "E:\\SteamLibrary\\steamapps\\common\\Satisfactory\\CommunityResources\\CustomVersions.json",
-          "sha256": "39fc6d2585ad5fa2df07060d630d67403e319ba2e35a7e09f9497fbdfa8b69aa"
+          "sha256": "44822ce10f8084be05f3ee20b27e098b3f5b9ddde59480f9d34d5fa8ba95f408"
         }
       ]
     },

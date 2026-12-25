@@ -1,6 +1,6 @@
 # Происхождение данных и изображений
 
-Начальные стабильные идентификаторы, исходный `data.json` и изображения взяты из
+Начальные стабильные идентификаторы и исходный `data.json` взяты из
 [KirkMcDonald/satisfactory-calculator](https://github.com/KirkMcDonald/satisfactory-calculator),
 автор Kirk McDonald и участники проекта, commit
 `c5664fc8fba4ff7dcb3f29f84f74278f497e9bb6`.
@@ -18,21 +18,19 @@ Coffee Stain Studios / соответствующим правообладате
 инструмент; он не связан с Coffee Stain Studios.
 
 Снимки `menu-assets.json`, `research-assets.json` и `buildable-defaults.json`
-получены из assets и RU/EN локализации установленной сборки 24656030 (CL 502094).
+получены из assets и RU/EN локализации установленной сборки 27395895 (CL 588266).
 Это компактные производные игровых данных, а не заимствованный код интерфейса.
 Для извлечения использован CUE4Parse 1.2.2.202609 (Apache-2.0); его DLL,
 зависимости и полные игровые пакеты в проект не включаются. Источники и SHA-256
 сохранены в самих снимках и `packages/game-data/source/provenance.json`.
 
 Дампы `Docs-en-US.json.gz` и `Docs-ru.json.gz` — побайтовые gzip-копии файлов
-CommunityResources из локально установленного Satisfactory, Steam build `24656030`.
+CommunityResources из локально установленного Satisfactory, Steam build `27395895`.
 Исходная кодировка UTF-16LE с BOM сохранена. Данные игры не объявляются Apache-2.0.
 SHA256, дата и происхождение хранятся в `packages/game-data/source/provenance.json`.
-169 иконок в `apps/web/public/icons/` (предметы, здания и добытчики) скопированы
-без изменения из каталога `images/` репозитория
-[KirkMcDonald/satisfactory-calculator](https://github.com/KirkMcDonald/satisfactory-calculator)
-на commit `c5664fc8fba4ff7dcb3f29f84f74278f497e9bb6`; их оригинальные пути и Git blob SHA
-записаны в `packages/game-data/source/icon-manifest.json`.
+174 иконки в `apps/web/public/icons/` извлечены из текстур этой же сборки
+25 декабря 2026 года. Пути игровых текстур, классы дескрипторов, размеры
+и SHA-256 файлов PNG указаны в `packages/game-data/source/icon-manifest.json`.
 
 Дополнительная проверка мощности проведена по
 [Converter](https://satisfactory.wiki.gg/wiki/Converter),

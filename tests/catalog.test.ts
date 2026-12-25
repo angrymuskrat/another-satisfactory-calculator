@@ -36,18 +36,26 @@ describe('официальный каталог', () => {
     const pure = c.recipes.find(r => r.id === 'alt-pure-iron-ingot')!;
     expect(pure.inputs.find(i => i.itemId === 'water')?.amount).toBe(4);
   });
-  it('иконка есть у каждого добытчика и её файл совпадает с манифестом', () => {
-    const c = read(), manifest = JSON.parse(readFileSync('packages/game-data/source/icon-manifest.json', 'utf8'));
-    for (const id of ['miner-mk1', 'miner-mk2', 'miner-mk3', 'oil-pump', 'water-extractor']) expect(c.miners.find(m => m.id === id)!.icon).toBe(`/icons/${id}.png`);
-    expect(c.buildings.find(b => b.id === 'nuclear-power-plant')!.icon).toBe('/icons/nuclear-power-plant.png');
-    expect(c.buildings.filter(b => !b.icon).map(b => b.id)).toEqual(['awesome-sink', 'coal-generator', 'fuel-generator']);
+  it('все иконки соответствуют сборке игры и контрольным суммам манифеста', () => {
+    const c = read();
+    const manifest = JSON.parse(readFileSync('packages/game-data/source/icon-manifest.json', 'utf8'));
     const mechanics = JSON.parse(readFileSync('packages/game-data/p2-mechanics.json', 'utf8'));
-    expect(mechanics.well.icons).toEqual({ 'resource-well-extractor': '/icons/resource-well-extractor.png' });
     const audit = JSON.parse(readFileSync('packages/game-data/audit-report.json', 'utf8'));
-    expect(audit.missingIcons).toEqual(expect.arrayContaining(['awesome-sink', 'coal-generator', 'fuel-generator', 'resource-well-pressurizer']));
-    for (const entry of manifest) {
+    expect(c.provenance.steamBuildId).toBe('27395895');
+    expect(manifest.steamBuildId).toBe(c.provenance.steamBuildId);
+    expect(audit.missingIcons).toEqual([]);
+    const entries = [...c.items, ...c.buildings, ...c.miners];
+    for (const entry of entries) expect(entry.icon).toBe(`/icons/${entry.id}.png`);
+    expect(mechanics.well.icons).toEqual({
+      'resource-well-extractor': '/icons/resource-well-extractor.png',
+      'resource-well-pressurizer': '/icons/resource-well-pressurizer.png',
+    });
+    const ids = [...entries.map(entry => entry.id), ...Object.keys(mechanics.well.icons)];
+    expect(manifest.icons.map((icon: { id: string }) => icon.id).sort()).toEqual(ids.sort());
+    for (const entry of manifest.icons) {
       const data = readFileSync(`apps/web/public/icons/${entry.id}.png`);
-      expect(createHash('sha1').update(`blob ${data.length}\0`).update(data).digest('hex'), entry.id).toBe(entry.gitBlobSha);
+      expect(data.length).toBe(entry.size);
+      expect(createHash('sha256').update(data).digest('hex'), entry.id).toBe(entry.sha256);
     }
   });
   it('не разрешает утилизировать жидкости и радиоактивные отходы', () => {

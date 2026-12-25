@@ -2,10 +2,10 @@
   "provenance": {
     "catalogVersion": "steam-24656030-v1",
     "source": "source/Docs-en-US.json.gz",
-    "sha256": "2078bd29376d8cbc8e30451aa27a76146fb1c64760af4ef4e7cfe7d76065f30d",
+    "sha256": "a0d41cbb9019171f7308283815c128d017086c7bcde3d3966750d0e61489ffab",
     "defaultsSource": "source/buildable-defaults.json",
-    "defaultsSha256": "8129a8e71e340b1d10c396c71a9700d8a75f673a9d2ef7ae02773168d9a691e3",
-    "importedAt": "2026-09-06",
+    "defaultsSha256": "4b53d78cab690d9b70da1c315dac4aa4100cb0e03f029a72180e003c723364e1",
+    "importedAt": "2026-12-25",
     "verification": "Механики из закреплённых Docs и assets. Без индивидуального override используется mDefaultProductionShardSlotSize подсистемы зданий. Эффективное число слотов Smelter — 1; исходный ноль Docs не является размером действующего слота."
   },
   "slots": {
@@ -114,6 +114,7 @@
       }
     },
     "icons": {
+      "resource-well-pressurizer": "/icons/resource-well-pressurizer.png",
       "resource-well-extractor": "/icons/resource-well-extractor.png"
     }
   },

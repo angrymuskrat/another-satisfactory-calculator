@@ -50,7 +50,7 @@ export interface Catalog {
   categorySource?: 'game-assets';
   unlocks?: Unlock[];
   version: string;
-  provenance: { source: string; commit: string; importedAt: string; verified: boolean; notes: string[] };
+  provenance: { steamBuildId?: string; versionLabel?: string; source: string; commit: string; importedAt: string; verified: boolean; notes: string[] };
   items: Item[];
   buildings: Building[];
   recipes: Recipe[];

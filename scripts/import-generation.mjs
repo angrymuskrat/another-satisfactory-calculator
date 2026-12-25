@@ -65,5 +65,5 @@ export function importGeneration({ en, ru, catalog, report, progression, pinned,
   progression.coverage.buildings = unlockCoverage(catalog.unlocks, catalog.buildings, 'buildingIds');
   report.counts.buildings = catalog.buildings.length; report.counts.recipes = catalog.recipes.length;
   catalog.provenance.notes.push('Генерация: закреплённые Docs той же сборки; 100% частоты, полный расход топлива. «Генерация (расчёт)» — служебная группа, не меню игры.');
-  return { catalogVersion: catalog.version, steamBuildId: pinned.game.steamBuildId, importedAt: '2026-11-05', source: 'Satisfactory CommunityResources Docs', hashes, verified: true, evidence, excluded, paths: catalog.generationPaths };
+  return { catalogVersion: catalog.version, steamBuildId: pinned.game.steamBuildId, importedAt: pinned.importedAt, source: 'Satisfactory CommunityResources Docs', hashes, verified: true, evidence, excluded, paths: catalog.generationPaths };
 }
