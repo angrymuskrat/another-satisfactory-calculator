@@ -71,12 +71,14 @@ export type FactorySaveOutcome = Exclude<SaveOutcome, { kind: 'saved' }> | { kin
 const rejected = (error: unknown) => error instanceof DomainError || error instanceof ZodError
   || error instanceof ApiError && (error.status === 400 || error.status === 413);
 
-export async function saveFactoryOver(io: WorkspaceIo, base: Factory, mine: Factory, sent?: Plan[]): Promise<FactorySaveOutcome> {
+/** `onSend` — перед самой отправкой, с фабрикой, поверх которой пишется план: до неё в хранилище ничего уйти не могло. */
+export async function saveFactoryOver(io: WorkspaceIo, base: Factory, mine: Factory, sent?: Plan[], onSend?: (over: Factory) => void): Promise<FactorySaveOutcome> {
   let conflict: { remote: Factory | null } | null = null;
   try {
     // Прошла ли прежняя отправка, известно только хранилищу: по устаревшей `latest` отмена правки выглядела бы уже сохранённой.
     if (sent?.some(plan => !samePlan(plan, mine.plan))) await io.reread();
-    await writeOverLatest(io, latest => {
+    const saved = () => io.latest().factories.find(f => f.id === base.id)!;
+    await writeOverLatest({ ...io, write: checked => { onSend?.(saved()); return io.write(checked); } }, latest => {
       const result = rebaseFactory(latest, base, mine, sent);
       if (result.kind === 'conflict') conflict = result;
       return result.kind === 'apply' ? result.workspace : null;

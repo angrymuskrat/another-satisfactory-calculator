@@ -25,7 +25,8 @@
 }
 .save-status-who {
   display: flex;
-  min-width: 0;
+  flex: 1 1 0;
+  min-width: 4em;
   color: var(--text-2);
   font-weight: 500;
   white-space: nowrap;
@@ -48,13 +49,12 @@
 .save-status-what {
   display: inline-flex;
   align-items: center;
-  flex-shrink: 0;
   gap: var(--space-2);
   color: var(--text-3);
-  white-space: nowrap;
 }
 .save-status-what::before {
   content: "";
+  flex-shrink: 0;
   width: 7px;
   height: 7px;
   border: 1px solid var(--green);
@@ -144,6 +144,12 @@
 }
 main[inert] {
   opacity: 0.55;
+}
+/* Крошки повторяют заголовок страницы, а имя открытой фабрики больше нигде не видно. */
+@media (max-width: 1000px) {
+  .topbar .breadcrumbs {
+    display: none;
+  }
 }
 @media (max-width: 720px) {
   /* Полоса сбоя прокручивается вместе со страницей: вместе с липкими строками она закрыла бы половину экрана. */

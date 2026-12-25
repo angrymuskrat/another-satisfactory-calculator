@@ -134,7 +134,7 @@ saveFactory(base: Factory, mine: Factory): Promise<SaveOutcome>;
   - `createQueue`: вторая задача начинается после первой, отказ первой не отменяет вторую.
 - [x] **Step 2:** падение.
   - пробелы: `mine.name = 'Сталь '` сохраняется как «Сталь» и в `Factory.name`, и в `Plan.name`; пустое имя — под именем `base`.
-- [x] **Step 3:** реализовать. `saveFactory` всегда начинает с `rebaseFactory(последняя версия, base, mine)`: после чужой записи языка или мира хранилище уже могло перечитать чужую правку этой фабрики. `request` передаёт код ошибки API. `saveFactory` не ставит `busy`, чтобы кнопки и поля не мигали. При `409 api.workspaceConflict` или несовпадении гостевой записи читает свежую версию без сброса `ready` и повторяет один раз через `rebaseFactory`; второй отказ — `failed`. `DomainError`/`ZodError` проверки — `invalid`. Прежний `save(workspace)` остаётся для вызывающих до задачи 7 и проходит через ту же очередь.
+- [x] **Step 3:** реализовать. `saveFactory` всегда начинает с `rebaseFactory(последняя версия, base, mine)`: после чужой записи языка или мира хранилище уже могло перечитать чужую правку этой фабрики. `request` передаёт код ошибки API. `saveFactory` не ставит `busy`, чтобы кнопки и поля не мигали. При `409 api.workspaceConflict` или несовпадении гостевой записи читает свежую версию без сброса `ready` и повторяет один раз через `rebaseFactory`; второй отказ — `failed`. `DomainError`/`ZodError` проверки — `invalid`. Прежний `save(workspace)` остаётся для вызывающих до задачи 7 и проходит через ту же очередь (по факту удалён сразу, причина — в STATUS).
 - [x] **Step 4:** тесты, `tests/worlds.test.ts`, `tests/planner-storage.test.ts`, `pnpm typecheck`.
 
 ### Task 3: Копия в браузере и открытая фабрика
@@ -153,7 +153,7 @@ export function rememberedFactory(owner: string | null): string | null;
 ```
 
 - [x] **Step 1: тесты:** запись и чтение; чужой `scope` не читается; мусор, `null`, план другой версии каталога → `null` без исключения и без удаления записи; бросающее хранилище → `writeUnsaved` возвращает `false`; `sessionStorage` важнее `localStorage`; фабрика другого владельца не возвращается.
-- [x] **Step 2–4:** падение, реализация поверх `scopedStorage.ts` и `setUserItem`, зелёные тесты.
+- [x] **Step 2–4:** падение, реализация поверх `scopedStorage.ts` и `setUserItem` (по факту — только `setUserItem`), зелёные тесты.
 
 ### Task 4: Строка состояния и открытая фабрика в `App`
 

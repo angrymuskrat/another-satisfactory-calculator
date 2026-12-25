@@ -5,10 +5,10 @@ import { samePlan } from './workspaceSave';
 
 export const UNSAVED_KEY = 'planovy-otdel:unsaved-factory:v1';
 /** `sent` — планы, запись которых началась, а ответ не получен: после перезагрузки они не должны выглядеть чужой правкой. */
-export interface UnsavedPlan { base: Plan; plan: Plan; at: string; sent?: Plan[] }
+interface UnsavedPlan { base: Plan; plan: Plan; at: string; sent?: Plan[] }
 type StoredEntry = Record<string, unknown> & { scope: string };
 
-/** Нечитаемые планы остаются в списке: это единственная копия чужой правки. */
+/** Нечитаемые планы остаются в списке: это единственная копия несохранённой правки. */
 function entries(storage: Storage): StoredEntry[] {
   let stored: unknown;
   try { stored = JSON.parse(storage.getItem(UNSAVED_KEY) ?? 'null'); } catch { return []; }

@@ -8,12 +8,12 @@ import type { SaveState } from '../apps/web/src/factoryAutosave';
 import { SaveProblem, SaveStatus } from '../apps/web/src/SaveStatus';
 
 const at = new Date(2026, 11, 25, 14, 32).toISOString(), earlier = new Date(2026, 11, 25, 14, 28).toISOString();
-const nothing = () => {};
+const nothing = () => {}, retried = () => Promise.resolve();
 const text = (html: string) => html.replace(/<[^>]+>/g, '');
 const line = (state: SaveState, props: Partial<Parameters<typeof SaveStatus>[0]> = {}) =>
   renderToStaticMarkup(createElement(SaveStatus, { open: { name: 'Сталь', world: 'Основной мир' }, state, account: true, loading: false, ...props }));
 const problem = (state: SaveState, props: Partial<Parameters<typeof SaveProblem>[0]> = {}) =>
-  renderToStaticMarkup(createElement(SaveProblem, { state, account: true, copyKept: true, busy: false, onRetry: nothing, onCopy: nothing, onFresh: nothing, ...props }));
+  renderToStaticMarkup(createElement(SaveProblem, { state, account: true, copyKept: true, busy: false, onRetry: retried, onCopy: nothing, onFresh: nothing, ...props }));
 const offline = (lastSavedAt: string | null): SaveState => ({ kind: 'failed', error: new TypeError('Failed to fetch'), lastSavedAt });
 
 describe('строка сохранения', () => {

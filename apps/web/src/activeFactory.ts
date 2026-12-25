@@ -26,7 +26,7 @@ export function rememberedFactory(owner: string | null): string | null {
   return PLACES.map(read).find(active => active?.owner === owner)?.factoryId ?? null;
 }
 
-/** `null` — последним здесь работал гость или никто. */
+/** `null` — ни вкладка, ни браузер не помнят аккаунт. */
 export function lastOwner(): string | null {
   return PLACES.map(read).find(active => active?.owner)?.owner ?? null;
 }

@@ -20,12 +20,12 @@ const guestNames = async (page: Page) => (await guestWorkspace(page)).factories.
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
 /** Начальные данные кладутся один раз: перезагрузка и вторая вкладка видят то, что записало приложение. */
-async function seedGuest(page: Page, { open = 'steel', draft }: { open?: string | null; draft?: Plan } = {}) {
+async function seedGuest(page: Page, { open = 'steel', draft, workspace = seedWorkspace() }: { open?: string | null; draft?: Plan; workspace?: Workspace } = {}) {
   await page.addInitScript(({ values }) => {
     if (localStorage.getItem('test-seeded')) return;
     localStorage.setItem('test-seeded', '1');
     for (const [key, value] of Object.entries(values)) localStorage.setItem(key, value);
-  }, { values: { [WORKSPACE]: JSON.stringify(seedWorkspace()), [ACTIVE]: JSON.stringify({ owner: null, factoryId: open }), ...(draft && { [DRAFT]: JSON.stringify(draft) }) } });
+  }, { values: { [WORKSPACE]: JSON.stringify(workspace), [ACTIVE]: JSON.stringify({ owner: null, factoryId: open }), ...(draft && { [DRAFT]: JSON.stringify(draft) }) } });
 }
 
 let accounts = 0;
@@ -189,17 +189,19 @@ test('запомненной фабрики больше нет: открыт п
 });
 
 test('«Новая фабрика» создаётся в мире открытой и включает его рецепты', async ({ page }) => {
-  await seedGuest(page); await page.goto('/');
+  const workspace = seedWorkspace(), coop = { ...workspace.worlds[1]!, unlockedRecipeIds: workspace.worlds[1]!.unlockedRecipeIds.slice(0, 40) };
+  workspace.worlds[1] = coop; workspace.factories[0] = createFactory(named('Сталь'), 'steel', coop);
+  await seedGuest(page, { workspace }); await page.goto('/');
   await expect(planName(page)).toHaveValue('Сталь');
   await nav(page, 'Миры и фабрики');
-  await expect(page.getByLabel('Мир для новой фабрики', { exact: true })).toHaveValue('main');
+  await expect(page.getByLabel('Мир для новой фабрики', { exact: true })).toHaveValue('coop');
   await button(page, 'Новая фабрика').click();
   await expect.poll(async () => (await guestWorkspace(page)).factories.length).toBe(3);
   const created = (await guestWorkspace(page)).factories[2]!;
-  expect(created.worldId).toBe('main');
-  expect(world.unlockedRecipeIds.every(id => created.plan.settings.enabledRecipeIds.includes(id))).toBe(true);
-  expect(created.plan.world?.unlockedRecipeIds).toEqual(world.unlockedRecipeIds);
-  await expect(status(page)).toContainText(`Основной мир / ${created.name}`);
+  expect(created.worldId).toBe('coop');
+  expect(coop.unlockedRecipeIds.every(id => created.plan.settings.enabledRecipeIds.includes(id))).toBe(true);
+  expect(created.plan.world?.unlockedRecipeIds).toEqual(coop.unlockedRecipeIds);
+  await expect(status(page)).toContainText(`Кооператив / ${created.name}`);
 });
 
 test('план без фабрики в аккаунте: строка на расчёте и «Сохранить как фабрику» в выбранном мире', async ({ page }) => {
@@ -285,7 +287,7 @@ test('быстрая настройка сразу после правки: пр
   await expect(problem(page)).toHaveCount(0);
 });
 
-test('быстрая настройка не дожидается паузы автосохранения', async ({ page }) => {
+test('быстрая настройка записывает и правку, сделанную прямо перед ней', async ({ page }) => {
   await seedGuest(page); await page.goto('/');
   await expect(planName(page)).toHaveValue('Сталь');
   await nav(page, 'Рецепты');
@@ -431,7 +433,7 @@ test('390 px: состояние и полоса сбоя видны, переп
 const OWNER = '11111111-1111-4111-8111-111111111111';
 /** Сервер с проверкой ревизии, у которого можно задержать запись, потерять ответ или уронить её. */
 async function fakeAccount(page: Page) {
-  const server = { workspace: seedWorkspace(), revision: 1, delay: 0, mode: 'ok' as 'ok' | 'down' | 'lose', names: () => server.workspace.factories.map(f => f.name) };
+  const server = { workspace: seedWorkspace(), revision: 1, delay: 0, mode: 'ok' as 'ok' | 'down' | 'lose' | 'hang', names: () => server.workspace.factories.map(f => f.name) };
   const elsewhere = (name: string, rate: number) => {
     const next = structuredClone(server.workspace), factory = next.factories[0]!;
     factory.name = factory.plan.name = name; factory.plan.targets[0]!.rate = rate;
@@ -443,6 +445,7 @@ async function fakeAccount(page: Page) {
   await page.route('**/api/workspace', async route => {
     if (server.mode === 'down') return route.fulfill({ status: 500, json: { code: 'api.internalError' } });
     if (route.request().method() === 'GET') return route.fulfill(answer());
+    if (server.mode === 'hang') return;
     const body = route.request().postDataJSON() as { revision: number; workspace: Workspace };
     if (server.delay) await new Promise(resolve => setTimeout(resolve, server.delay));
     if (body.revision !== server.revision) return route.fulfill({ status: 409, json: { code: 'api.workspaceConflict' } });
@@ -474,12 +477,12 @@ test('быстрая настройка не перезаписывает чуж
   expect(server.workspace.factories[0]!.plan.targets[0]!.rate).toBe(777);
 });
 
-test('ответ на быструю настройку потерян: следующая правка не конфликтует сама с собой', async ({ page }) => {
+test('ответ на быструю настройку потерян: запись находится в хранилище, и следующая правка не конфликтует', async ({ page }) => {
   const { server } = await fakeAccount(page);
-  await page.waitForTimeout(100);
   server.mode = 'lose';
   await applySetup(page);
-  await expect(page.locator('.recipe-setup').getByRole('alert')).toBeVisible();
+  await expect(page.locator('.recipe-setup').getByRole('status')).toBeVisible();
+  await expect(page.locator('.recipe-setup').getByRole('alert')).toHaveCount(0);
   await planName(page).fill('После');
   await expect.poll(server.names).toEqual(['После', 'Моторы']);
   await expect(problem(page)).toHaveCount(0);
@@ -506,8 +509,8 @@ test('две записи без ответа и обновление стран
   await expect(problem(page)).toBeVisible();
   server.mode = 'down';
   await planName(page).fill('В');
-  await expect(problem(page)).toHaveCount(0);
-  await expect(problem(page)).toBeVisible();
+  await expect(status(page)).toContainText('Сохраняется');
+  await expect(status(page)).toContainText('Не сохранено');
   server.mode = 'ok';
   await page.reload();
   await expect.poll(server.names).toEqual(['В', 'Моторы']);
@@ -575,7 +578,7 @@ test('правки только на странице: заказ, ссылка 
   expect(await focusedTag(page)).toBe('MAIN');
 });
 
-test('конфликт и недоступный сервер: ошибка загрузки остаётся, экран не блокируется', async ({ page }) => {
+test('конфликт и недоступный сервер: пока загрузка не удалась, выбора нет, потом он возвращается вместе с правкой', async ({ page }) => {
   const { server, elsewhere } = await fakeAccount(page);
   elsewhere('Чужая', 5);
   await planName(page).fill('Моя');
@@ -585,7 +588,202 @@ test('конфликт и недоступный сервер: ошибка за
   await button(page, 'Загрузить рабочее пространство заново').click();
   const alert = page.locator('.worlds-view').getByRole('alert').first();
   await expect(alert).toBeVisible();
-  await button(page, 'Сохранить мои правки копией').click();
-  await expect(alert).toBeVisible();
+  await expect(problem(page)).toHaveCount(0);
   await expect(page.locator('main')).not.toHaveAttribute('inert');
+  server.mode = 'ok';
+  await button(page, 'Загрузить рабочее пространство заново').click();
+  await expect(planName(page)).toHaveValue('Моя');
+  await button(page, 'Сохранить мои правки копией').click();
+  await expect.poll(server.names).toEqual(['Чужая', 'Моторы', 'Моя (копия)']);
+});
+
+test('быстрая настройка: цель и включённые рецепты сохранены, пока она пишется, экран не принимает правок', async ({ page }) => {
+  const { server } = await fakeAccount(page), recipes = () => server.workspace.factories[0]!.plan.settings.enabledRecipeIds.length, before = recipes();
+  await page.getByLabel('Минимум продукта 1', { exact: true }).fill('7');
+  server.delay = 1000;
+  await applySetup(page);
+  await expect(page.locator('main')).toHaveAttribute('inert');
+  await expect.poll(recipes).toBeGreaterThan(before);
+  const applied = recipes();
+  await expect(page.locator('main')).not.toHaveAttribute('inert');
+  await planName(page).fill('После настройки');
+  await expect.poll(server.names).toEqual(['После настройки', 'Моторы']);
+  expect(recipes()).toBe(applied);
+  expect(server.workspace.factories[0]!.plan.targets[0]!.minRate).toBe(7);
+});
+
+test('сервер недоступен: полоса сбоя не мигает от правок, копия в браузере не растёт', async ({ page }) => {
+  const { server } = await fakeAccount(page);
+  server.mode = 'down';
+  await planName(page).fill('Правка 0');
+  await expect(problem(page)).toBeVisible();
+  await page.evaluate(() => {
+    const strip = document.querySelector('.save-problem')!;
+    new MutationObserver(() => { if (!strip.isConnected) document.body.dataset.blinked = '1'; }).observe(document.body, { childList: true, subtree: true });
+  });
+  const size = () => page.evaluate(key => localStorage.getItem(key)!.length, UNSAVED);
+  const failures = async (from: number, to: number) => {
+    for (let i = from; i <= to; i++) {
+      await planName(page).fill(`Правка ${i}`);
+      await expect(status(page)).toContainText('Сохраняется');
+      await button(page, 'Повторить').click();
+      await expect(status(page)).toContainText('Не сохранено');
+    }
+  };
+  await failures(1, 2);
+  const small = await size();
+  await failures(3, 6);
+  expect(await size()).toBeLessThan(small * 1.2);
+  expect(await page.evaluate(() => document.body.dataset.blinked)).toBeUndefined();
+  expect(await focusedTag(page)).toBe('BUTTON');
+});
+
+test('копия не поместилась, затем правка сохранилась: прежняя копия не возвращается ложным конфликтом', async ({ page }) => {
+  const { server } = await fakeAccount(page);
+  server.mode = 'down';
+  await planName(page).fill('Раньше');
+  await expect(problem(page)).toBeVisible();
+  await page.evaluate(key => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (name, value) { if (name === key) throw new DOMException('full', 'QuotaExceededError'); write.call(this, name, value); };
+  }, UNSAVED);
+  await planName(page).fill('Не поместилась');
+  await expect(problem(page)).toContainText('есть только на этой странице');
+  server.mode = 'ok';
+  await planName(page).fill('Итог');
+  await settled(page);
+  await page.reload();
+  await expect(planName(page)).toHaveValue('Итог');
+  await settled(page);
+  await expect(problem(page)).toHaveCount(0);
+});
+
+test('зависший сервер: выход предлагает выбор, а не ждёт', async ({ page }) => {
+  const { server } = await fakeAccount(page);
+  server.mode = 'hang';
+  await planName(page).fill('Висит');
+  await nav(page, 'Профили');
+  await button(page, 'Выйти').click();
+  await expect(page.getByRole('group', { name: 'Выход без сохранения' })).toBeVisible({ timeout: 8000 });
+});
+
+test('отброшенные во время записи правки не возвращаются', async ({ page }) => {
+  const { server } = await fakeAccount(page);
+  await nav(page, 'Миры и фабрики');
+  server.mode = 'down';
+  await planName(page).fill('Х');
+  await button(page, 'Открыть Моторы').click();
+  const ask = page.getByRole('region', { name: 'Несохранённые правки' }), discard = ask.getByRole('button', { name: 'Продолжить без моих правок' });
+  await expect(discard).toBeVisible();
+  server.mode = 'ok'; server.delay = 2500;
+  await planName(page).fill('Х2');
+  await button(page, 'Повторить').click();
+  await planName(page).fill('Х3');
+  await discard.click();
+  await expect(planName(page)).toHaveValue('Моторы');
+  await expect.poll(server.names).toEqual(['Х2', 'Моторы']);
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(key => localStorage.getItem(key), UNSAVED)).toBeNull();
+});
+
+test('вопрос о правках исчезает, когда сбой решён в полосе; Escape его отменяет', async ({ page }) => {
+  const { server } = await fakeAccount(page);
+  await nav(page, 'Миры и фабрики');
+  server.mode = 'down';
+  await planName(page).fill('Х');
+  const ask = page.getByRole('region', { name: 'Несохранённые правки' });
+  await button(page, 'Открыть Моторы').click();
+  await expect(ask).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(ask).toHaveCount(0);
+  await expect(button(page, 'Открыть Моторы')).toBeFocused();
+  await button(page, 'Открыть Моторы').click();
+  await expect(ask).toBeVisible();
+  server.mode = 'ok';
+  await button(page, 'Повторить').click();
+  await settled(page);
+  await expect(ask).toHaveCount(0);
+});
+
+test('гость без миров: «Сохранить как фабрику» из вопроса приводит к сохранению', async ({ page }) => {
+  const draft = named('Черновик'); draft.targets[0]!.rate = 77;
+  await seedGuest(page, { open: null, draft, workspace: emptyWorkspace(catalog.version) }); await page.goto('/');
+  await expect(planName(page)).toHaveValue('Черновик');
+  await expect(page.locator('.draft-notice')).toHaveCount(0);
+  await nav(page, 'Миры и фабрики');
+  await button(page, 'Новая фабрика').click();
+  await page.getByRole('region', { name: 'Несохранённые правки' }).getByRole('button', { name: 'Сохранить как фабрику' }).click();
+  await page.locator('.draft-notice').getByRole('button', { name: 'Сохранить как фабрику' }).click();
+  await expect.poll(() => guestNames(page)).toEqual(['Черновик']);
+});
+
+test('сбой перечитывания: одна полоса, её «Повторить» возвращает правку, фокус не теряется', async ({ page }) => {
+  const { server } = await fakeAccount(page);
+  await nav(page, 'Миры и фабрики');
+  const refuse = (route: Route) => route.fulfill({ status: 502, body: 'Bad Gateway' });
+  await page.route('**/api/workspace', refuse);
+  await button(page, 'Загрузить рабочее пространство заново').click();
+  await expect(page.locator('.worlds-view').getByRole('alert')).toContainText('Ошибка загрузки');
+  await nav(page, 'Цели и ограничения');
+  await planName(page).fill('Во время сбоя');
+  await expect(problem(page)).toHaveCount(1);
+  await page.waitForTimeout(1800);
+  await expect(problem(page)).toHaveCount(1);
+  await expect(problem(page)).toContainText('Ошибка загрузки');
+  await page.unroute('**/api/workspace', refuse);
+  await button(page, 'Повторить').click();
+  await expect.poll(server.names).toEqual(['Во время сбоя', 'Моторы']);
+  await expect(problem(page)).toHaveCount(0);
+  expect(await focusedTag(page)).toBe('MAIN');
+});
+
+test('800 px: имя открытой фабрики видно, крупный текст не выходит за край', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 800 });
+  await fakeAccount(page);
+  await planName(page).fill('Тяжёлые модульные каркасы на северном плато у водопада');
+  await settled(page);
+  expect((await page.locator('.save-status-name').boundingBox())!.width).toBeGreaterThan(120);
+  await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+  const right = await page.locator('.save-status').evaluate(node => node.getBoundingClientRect().right);
+  expect(right).toBeLessThanOrEqual((await page.locator('.language-trigger').boundingBox())!.x);
+  expect((await page.locator('.topbar-line').evaluate(node => node.scrollWidth - node.clientWidth))).toBeLessThanOrEqual(0);
+});
+
+test('1440 px: длинное имя не переносит строку сохранения под крошки', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await fakeAccount(page);
+  await planName(page).fill('Тяжёлые модульные каркасы '.repeat(4).slice(0, 99));
+  await settled(page);
+  const middle = async (selector: string) => { const box = (await page.locator(selector).boundingBox())!; return box.y + box.height / 2; };
+  expect(Math.abs(await middle('.save-status') - await middle('.breadcrumbs'))).toBeLessThan(2);
+});
+
+test('план без фабрики: с другого экрана к нему ведёт кнопка', async ({ page }) => {
+  await seedGuest(page, { open: null }); await page.goto('/');
+  await nav(page, 'Рецепты');
+  await status(page).getByRole('button', { name: 'Перейти к плану' }).click();
+  await expect(page.locator('.draft-notice')).toBeVisible();
+  await expect(status(page).getByRole('button')).toHaveCount(0);
+});
+
+test('сервер не отвечает вовсе: через 30 с запись считается неудавшейся, экран не остаётся заблокированным', async ({ page }) => {
+  await page.clock.install();
+  const { server } = await fakeAccount(page);
+  server.mode = 'hang';
+  await planName(page).fill('Без ответа');
+  await page.clock.fastForward(1600);
+  await expect(status(page)).toContainText('Сохраняется');
+  await page.clock.fastForward(31_000);
+  await expect(problem(page)).toContainText('Сервер не ответил');
+});
+
+test('«Сохранить копию» не принимает правок уже во время записи: в копию они не попали бы', async ({ page }) => {
+  const { server } = await fakeAccount(page);
+  await nav(page, 'Миры и фабрики');
+  server.delay = 1000;
+  await planName(page).fill('Раз');
+  await button(page, 'Сохранить копию текущего плана').click();
+  await expect(page.locator('main')).toHaveAttribute('inert');
+  expect(server.names()).toEqual(['Сталь', 'Моторы']);
+  await expect.poll(server.names).toEqual(['Раз', 'Моторы', 'Раз']);
 });
