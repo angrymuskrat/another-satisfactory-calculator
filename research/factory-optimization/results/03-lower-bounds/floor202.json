@@ -1,0 +1,1 @@
+{"limit": 202, "source": "dg", "solver": "scip", "random": 0, "tag": "floor202", "status": "timelimit", "elapsed": 179.6568534001708, "solve": 180.0, "dual": 197.06428649158926, "nodes": 39443, "m": null}

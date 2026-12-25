@@ -1,0 +1,1 @@
+{"limit": 202, "source": "plain", "solver": "highs", "random": 0, "tag": "plain202", "status": "Time limit reached", "elapsed": 180.0420654998161, "solve": 180.03448660019785, "dual": 197.0, "nodes": 13808, "m": null}
