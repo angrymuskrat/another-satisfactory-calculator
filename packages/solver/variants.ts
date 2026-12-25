@@ -2,7 +2,7 @@ import { usesPareto } from '../domain/searchDuration';
 import type { Catalog, Plan, ProductionVariant, ProductionVariants, Result } from '../domain/types';
 import { canRefine, hasSolution } from '../domain/types';
 import { parsePlan } from '../domain/validation';
-import { emptyResult, solve } from './solve';
+import { confirmFirstTier, emptyResult, solve } from './solve';
 import { solvePareto } from './pareto';
 import { findWorkingPlans } from './workingPlans';
 import { memoizedHighs } from './memoizedHighs';
@@ -86,7 +86,7 @@ export function solveVariants(catalog: Catalog, input: Plan, rawHighs: Parameter
       // Эти варианты начинают с одной модели, минимума машин. «Экономия энергии» и «Проще построить»
       // без её оптимума не имеют бюджета машин, а значит и плана. Ответ они берут из кеша highs.
       const now = performance.now();
-      solve(catalog, variant.plan, highs, now + (deadline - now) * SHARED_TIER_FRACTION, { firstTierOnly: true });
+      confirmFirstTier(catalog, variant.plan, highs, now + (deadline - now) * SHARED_TIER_FRACTION);
       queueStart = performance.now(); queued = 0;
     }
     const span = Math.max(0, deadline - queueStart);

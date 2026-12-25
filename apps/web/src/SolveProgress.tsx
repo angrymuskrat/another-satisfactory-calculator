@@ -4,8 +4,8 @@ import type { ProductionVariants } from '../../../packages/solver/variants';
 
 export function currentVariant(report: ProductionVariants | null, pending: string[]): { index: number; total: number } | null {
   if (!report || report.pareto || !report.variants.length || !pending.length) return null;
-  const index = report.variants.findIndex(variant => variant.id === pending[0]) + 1;
-  return index ? { index, total: report.variants.length } : null;
+  const total = report.variants.length;
+  return pending.every(id => report.variants.some(variant => variant.id === id)) ? { index: total - pending.length + 1, total } : null;
 }
 
 export const isParetoView = (plan: Plan, report: ProductionVariants | null | undefined) =>

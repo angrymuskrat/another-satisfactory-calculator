@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createHighs } from '../packages/solver/highs';
-import { solve } from '../packages/solver/solve';
+import { confirmFirstTier, solve } from '../packages/solver/solve';
 import { parsePlan } from '../packages/domain/validation';
 import { validateResult } from '../packages/solver/validate';
 import { createDefaultPlan } from '../packages/domain/defaults';
@@ -235,7 +235,7 @@ function ironPlates(): Plan {
   return plan;
 }
 
-/** Первая целочисленная модель «Компактного»: минимум машин. */
+/** Только для заказа и партии: при максимизации первая целочисленная модель ищет выпуск, а не минимум машин. */
 function machineMinimumModel(plan: Plan): string {
   const integerModels: string[] = [];
   solve(catalog, { ...plan, settings: { ...plan.settings, objective: 'smooth-power' } }, { ...highs, solve: (lp, options, start) => {
@@ -286,7 +286,6 @@ describe('повторные модели вариантов', () => {
 });
 
 describe('общая первая ступень заказа', () => {
-  /** Минимум машин закрывается, только если HiGHS получил на него не меньше seconds секунд. */
   function slowMachineMinimum(seconds: number): typeof highs {
     const machineMinimum = machineMinimumModel(ironPlates());
     return { ...highs, solve: (lp, options, start) => {
@@ -301,6 +300,10 @@ describe('общая первая ступень заказа', () => {
       expect(hasSolution(v.result), v.id).toBe(true);
       expect(validateResult(catalog, v.plan, v.result).errors).toEqual([]);
     }
+  });
+  it('подтверждение отличается от исчерпанного срока', () => {
+    expect(confirmFirstTier(catalog, ironPlates(), highs, performance.now() + 20000)).toBe(true);
+    expect(confirmFirstTier(catalog, ironPlates(), highs, performance.now() - 1)).toBe(false);
   });
   it('не закрылась — «Компактный» сохраняет найденный план, а сырьё досчитано', () => {
     const report = solveVariants(catalog, ironPlates(), slowMachineMinimum(Infinity), performance.now() + 20000);

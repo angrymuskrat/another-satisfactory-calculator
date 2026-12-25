@@ -18,8 +18,8 @@ const physicalCount = (equivalent: number) => Math.max(1, Math.ceil(equivalent -
 export function emptyResult(status: Result['status'], message: Message): Result {
   return { status, message, products: [], steps: [], resources: [], surplus: [], power: 0, productionPower: 0, extractionPower: 0, sinkPower: 0, installedPower: 0, objectiveValue: 0, warnings: [], diagnostics: [], maxBalanceError: 0 };
 }
-export interface SolveOptions { primary?: string; inputCaps?: Record<string, number>; powerCap?: number; routingAttempt?: RoutingAttempt; retainConfirmed?: boolean; firstTierOnly?: boolean }
-export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadline = performance.now() + 20000, options: SolveOptions = {}): Result {
+export interface SolveOptions { primary?: string; inputCaps?: Record<string, number>; powerCap?: number; routingAttempt?: RoutingAttempt; retainConfirmed?: boolean }
+export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadline = performance.now() + 20000, options: SolveOptions & { firstTierOnly?: boolean } = {}): Result {
   const { routingAttempt } = options;
   let requested = input;
   let approximatePower = false;
@@ -57,8 +57,8 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
       try { return highs.solve(...args); }
       catch (error) { throw new SolveFailure('error', messageOf(error, msg('solve.unknownError'))); }
     }
-    // Before the first confirmed tier a start only slows HiGHS down: on the large order the
-    // machine minimum closes in 14 s cold and stays open after 40 s even from the optimum.
+    // The first tier runs cold on purpose: on a large order a start plan slowed down
+    // the proof of the machine minimum.
     function warmStart(): HighsStart | undefined {
       if (!confirmed || ![...model.variables.values()].some(v => v.integer)) return undefined;
       return Object.fromEntries([...model.variables.keys()].map(id => [id, values[id]
@@ -125,7 +125,7 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
       confirmed = true;
       completedTiers++;
       if (retain) lastConfirmed = values;
-      if (options.firstTierOnly) throw new SolveFailure('timeout');
+      if (options.firstTierOnly) throw new FirstTierConfirmed();
       return optimum;
     }
     const locksStart = model.constraints.length;
@@ -349,6 +349,7 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
       return result;
     }
   } catch (error) {
+    if (error instanceof FirstTierConfirmed) throw error;
     if (error instanceof SolveFailure) {
       // A confirmed solution stays feasible for every later tier and costs are never negative,
       // so any later refusal except a timeout is numerical, whatever status HiGHS reports.
@@ -379,6 +380,16 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
     return emptyResult('error', messageOf(error, msg('solve.unknownError')));
   }
 }
+/** Решает только первую ступень; false — она не подтверждена к сроку или решатель отказал. */
+export function confirmFirstTier(catalog: Catalog, input: Plan, highs: HighsSolver, deadline: number): boolean {
+  try { solve(catalog, input, highs, deadline, { firstTierOnly: true }); }
+  catch (error) {
+    if (error instanceof FirstTierConfirmed) return true;
+    throw error;
+  }
+  return false;
+}
+class FirstTierConfirmed extends Error {}
 class SolveFailure extends Error { constructor(public status: Result['status'], public detail?: Message) { super(detail?.code ?? status); } }
 function statusOf(status: string): Result['status'] {
   if (status.toLowerCase().includes('unbounded')) return 'unbounded';

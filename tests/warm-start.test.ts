@@ -92,7 +92,8 @@ describe('ступени после подтверждённого плана', 
       starts.length = 0;
       plan.settings.recipesFirst = recipesFirst;
       expect(hasSolution(solve(catalog, plan, engine, performance.now() + 25000))).toBe(true);
-      expect(starts[0]).toBeUndefined();
+      expect(starts.length).toBeGreaterThan(2);
+      expect(starts.slice(0, 2)).toEqual([undefined, undefined]);
       expect(starts.slice(2).every(Boolean)).toBe(true);
     }
   });
