@@ -89,7 +89,7 @@ export function solveVariants(catalog: Catalog, input: Plan, rawHighs: Parameter
       confirmFirstTier(catalog, variant.plan, highs, now + (deadline - now) * SHARED_TIER_FRACTION);
       queueStart = performance.now(); queued = 0;
     }
-    // Доли считаются от всех вариантов и после общей ступени: доля уже решённого сырья достаётся последнему.
+    // Доли считаются от всей очереди прохода и после общей ступени: доля уже решённого сырья достаётся последнему.
     const span = Math.max(0, deadline - queueStart);
     const until = index === remaining.length - 1 ? deadline : queueStart + span * ++queued / remaining.length;
     const result = solve(catalog, variant.plan, highs, until, { retainConfirmed: true });
