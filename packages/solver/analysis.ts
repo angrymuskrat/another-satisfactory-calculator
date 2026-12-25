@@ -1,6 +1,7 @@
 import type { Catalog, Plan, Result } from '../domain/types';
 import { hasSolution } from '../domain/types';
 import { effectivePlan } from '../domain/availability';
+import { extractorDisabled, setExtractorEnabled, WELL_BUILDING_IDS } from '../domain/extractors';
 import { emptyResult, solve } from './solve';
 import { DomainError, msg, type Message, type MessageRef } from '../domain/messages';
 import { applyBatch } from '../domain/batch';
@@ -9,7 +10,7 @@ import { buildComplexity } from '../domain/complexity';
 import { sourceLabel } from '../domain/sourceLabel';
 import { compareResidueRoutes, sinkAvailable, type ResidueRequest, type ResidueReport } from './residues';
 
-export type AnalysisRequest = { kind: 'objectives' } | { kind: 'expansion' } | { kind: 'recipes'; recipeIds: string[] } | { kind: 'constraints'; candidateIds?: string[] } | { kind: 'alternates' } | ResidueRequest;
+export type AnalysisRequest = { kind: 'objectives' } | { kind: 'expansion' } | { kind: 'recipes'; recipeIds: string[] } | { kind: 'constraints'; candidateIds?: string[] } | { kind: 'alternates'; candidates?: AlternateCandidates } | ResidueRequest;
 export type Benefit = 'output' | 'feasibility' | 'reachable-output' | 'cost' | 'none' | 'unknown';
 type Change =
   | { kind: 'source-limit' | 'source-node'; id: string; value: number }
@@ -17,6 +18,7 @@ type Change =
   | { kind: 'powerLimit' | 'peakPowerLimit'; value: number }
   | { kind: 'building-limit'; id: string; value: number }
   | { kind: 'recipe' | 'building' | 'unlock-recipe' | 'unlock-building'; id: string }
+  | { kind: 'extractor'; ids: readonly string[] }
   | { kind: 'sink' };
 export interface ConstraintCandidate { id: string; label: Message; change: Change }
 export interface Delta { before: number; after: number; delta: number }
@@ -55,8 +57,9 @@ function limitedBuilding(catalog: Catalog, id: string): MessageRef | string {
 }
 
 export const ALTERNATE_LIMIT = 24;
+export interface AlternateCandidates { ids: string[]; omitted: number }
 /** Disabled alternates the world allows that produce an item of the solved chain; a recipe without such an output cannot change the plan alone. */
-export function alternateCandidates(catalog: Catalog, input: Plan, baseline: Result): { ids: string[]; omitted: number } {
+export function alternateCandidates(catalog: Catalog, input: Plan, baseline: Result): AlternateCandidates {
   const plan = effectivePlan(catalog, input);
   const items = new Set([...plan.targets.map(t => t.itemId), ...baseline.steps.flatMap(s => [...s.inputs, ...s.outputs].map(f => f.itemId))]);
   const ids = catalog.recipes.filter(r => r.alternate && !input.settings.enabledRecipeIds.includes(r.id)
@@ -68,6 +71,11 @@ export function alternateCandidates(catalog: Catalog, input: Plan, baseline: Res
 /** Each proposal changes one named restriction. Node count and its optional cap are independent. */
 export function constraintCandidates(catalog: Catalog, plan: Plan): ConstraintCandidate[] {
   const candidates: ConstraintCandidate[] = [];
+  const stopped = plan.sources.filter(s => extractorDisabled(plan.settings, s));
+  for (const id of new Set(stopped.filter(s => s.kind === 'node').map(s => s.minerId))) {
+    candidates.push({ id: `extractor:${id}`, label: msg('analysis.enableExtractor', { extractor: { ref: 'miner', id } }), change: { kind: 'extractor', ids: [id] } });
+  }
+  if (stopped.some(s => s.kind === 'well')) candidates.push({ id: 'extractor:well', label: msg('analysis.enableWell'), change: { kind: 'extractor', ids: WELL_BUILDING_IDS } });
   for (const source of plan.sources) {
     const label = sourceLabel(catalog, plan, source.id, source.itemId);
     if (source.limit !== null && source.limit < 1e9) {
@@ -121,6 +129,7 @@ function applyChanges(input: Plan, changes: Change[]): Plan {
       case 'building': plan.settings.enabledBuildingIds.push(change.id); break;
       case 'unlock-recipe': plan.world!.unlockedRecipeIds.push(change.id); break;
       case 'unlock-building': plan.world!.unlockedBuildingIds.push(change.id); break;
+      case 'extractor': plan.settings = change.ids.reduce((settings, id) => setExtractorEnabled(settings, id, true), plan.settings); break;
       case 'sink': plan.settings.allowSink = true; break;
     }
   }
@@ -231,7 +240,12 @@ export function analyze(catalog: Catalog, input: Plan, highs: Parameters<typeof 
     for (const objective of ['power', 'smooth-power', 'resources', 'buildings'] as const) add(objective, objectiveLabels[objective], { ...structuredClone(plan), settings: { ...structuredClone(plan.settings), objective } });
     report.notes.push(msg('analysis.noteObjectives'));
   } else if (request.kind === 'alternates') {
-    const { ids, omitted } = alternateCandidates(catalog, plan, baseline);
+    const { ids, omitted } = request.candidates ?? alternateCandidates(catalog, plan, baseline);
+    if (baseline.status === 'timeout' || baseline.status === 'error') {
+      report.omittedCandidates = ids.length + omitted;
+      report.notes = baseline.status === 'timeout' ? [msg('analysis.noteAlternatesTooLarge')] : [msg('analysis.noteAlternatesFailed'), baseline.message];
+      return report;
+    }
     report.omittedCandidates = omitted;
     for (const id of ids) {
       const variant = structuredClone(plan);

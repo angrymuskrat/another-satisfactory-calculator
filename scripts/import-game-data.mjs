@@ -1,7 +1,6 @@
 // Нормализованный каталог — изменённое производное от Kirk McDonald (Apache-2.0)
 // и CommunityResources © Coffee Stain Studios. См. THIRD_PARTY_NOTICES.md.
-// Офлайн: node scripts/import-game-data.mjs. Иконки: добавить --download-icons.
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { decodeDocs, parseIngredients } from './gameDocs.mjs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -19,25 +18,22 @@ const output = (p, value) => writeFileSync(path(p), JSON.stringify(value, null, 
 const sourcePath = 'packages/game-data/source/';
 const up = json(sourcePath + 'upstream.json');
 const overrides = json('packages/game-data/overrides.json');
-const tree = json(sourcePath + 'upstream-tree.json').tree;
 const readDocs = lang => decodeDocs(readFileSync(path(sourcePath + 'Docs-' + lang + '.json.gz')));
 const en = readDocs('en-US'), ru = new Map(readDocs('ru').map(c => [c.ClassName, c]));
 const byClass = new Map(en.map(c => [c.ClassName, c]));
 const norm = s => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 const localized = c => ru.get(c.ClassName)?.mDisplayName || c.mDisplayName;
-const sourceFiles = ['upstream.json', 'LICENSE.upstream', 'upstream-tree.json', 'Docs-en-US.json.gz', 'Docs-ru.json.gz', 'menu-assets.json', 'research-assets.json', 'buildable-defaults.json', 'power-evidence.json'];
+const sourceFiles = ['upstream.json', 'LICENSE.upstream', 'upstream-tree.json', 'Docs-en-US.json.gz', 'Docs-ru.json.gz', 'menu-assets.json', 'research-assets.json', 'buildable-defaults.json', 'power-evidence.json', 'icon-manifest.json'];
 const hashes = Object.fromEntries(sourceFiles.map(f => [f, createHash('sha256').update(readFileSync(path(sourcePath + f))).digest('hex')]));
 const pinned = json(sourcePath + 'provenance.json');
 for (const [file, hash] of Object.entries(pinned.sha256)) if (hashes[file] !== hash) throw new Error(`Исходный файл изменён: ${file}`);
 const report = { schemaVersion: 1, gameVersion: overrides.gameVersion, steamBuildId: overrides.steamBuildId, hashes, counts: {}, recipeClasses: {}, changes: [], excluded: [], unmatchedUpstream: [], missingIcons: [], variablePower: [], notes: overrides.notes };
 const itemData = en.filter(c => c.mForm && c.mDisplayName && !c.nativeClass.includes('FGBuildingDescriptor'));
 const mappedItems = new Map();
-const upstreamItems = new Map();
 for (const u of [...up.items, ...up.fluids]) {
   const game = overrides.itemAliases[u.key_name] ? byClass.get(overrides.itemAliases[u.key_name]) : itemData.find(c => norm(c.mDisplayName) === norm(u.name));
   if (!game) throw new Error(`Предмет upstream не сопоставлен: ${u.key_name}`);
   mappedItems.set(game.ClassName, u.key_name);
-  upstreamItems.set(u.key_name, u);
 }
 const gameBuildings = new Map(), buildingData = new Map();
 for (const u of up.buildings.filter(b => b.key_name !== 'nuclear-power-plant')) {
@@ -126,33 +122,8 @@ const miners = up.miners.map(u => {
 const belts = up.belts.map((u, i) => { const game = byClass.get(beltClass(i)); return {id:u.key_name, name:localized(game), rate:Number(game.mSpeed)/2}; });
 const pipes = up.pipes.map((u,i) => {const game = byClass.get(pipeClass(i)); return {id:u.key_name, name:localized(game), rate:Number(game.mFlowLimit)*60}; });
 
-const iconTasks = [];
-for (const entry of [...items, ...buildings]) {
-  const u = upstreamItems.get(entry.id) || up.buildings.find(b => b.key_name === entry.id);
-  const asset = tree.find(f => f.path === `images/${u?.name || entry.nameEn}.png`);
-  if (!asset) {report.missingIcons.push(entry.id); continue;}
-  entry.icon = `/icons/${entry.id}.png`;
-  iconTasks.push({id:entry.id, upstreamPath:asset.path, gitBlobSha:asset.sha, size:asset.size});
-}
-if (process.argv.includes('--download-icons')) {
-  mkdirSync(path('apps/web/public/icons'), {recursive:true});
-  const queue = [...iconTasks];
-  await Promise.all(Array.from({length:8}, async () => {
-    while(queue.length) {
-      const asset = queue.shift(), dest = path(`apps/web/public/icons/${asset.id}.png`);
-      if (existsSync(dest)) continue;
-      const url = `https://raw.githubusercontent.com/KirkMcDonald/satisfactory-calculator/c5664fc8fba4ff7dcb3f29f84f74278f497e9bb6/${asset.upstreamPath.split('/').map(encodeURIComponent).join('/')}`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`Icon HTTP ${res.status}: ${url}`);
-      const data = Buffer.from(await res.arrayBuffer());
-      const sha = createHash('sha1').update(`blob ${data.length}\0`).update(data).digest('hex');
-      if (sha !== asset.gitBlobSha) throw new Error(`Icon checksum: ${asset.id}`);
-      writeFileSync(dest, data);
-    }
-  }));
-}
-const catalog = { version: `steam-${overrides.steamBuildId}-v1`, provenance: {source: 'Satisfactory CommunityResources Docs en-US/ru; https://github.com/KirkMcDonald/satisfactory-calculator', commit: pinned.upstream.commit, importedAt: overrides.importedAt, verified: false, notes: overrides.notes}, items, buildings, recipes, miners, belts, pipes, categories: [] };
-report.counts = { upstreamRecipes:up.recipes.length, gameRecipes:en.filter(c=>c.nativeClass.endsWith(".FGRecipe'")).length, items:items.length, buildings:buildings.length, recipes:recipes.length, alternates:recipes.filter(r=>r.alternate).length, excluded:report.excluded.length, icons:iconTasks.length };
+const catalog = { version: overrides.catalogVersion, provenance: {steamBuildId: pinned.game.steamBuildId, versionLabel: pinned.game.versionLabel, source: 'Satisfactory CommunityResources Docs en-US/ru; https://github.com/KirkMcDonald/satisfactory-calculator', commit: pinned.upstream.commit, importedAt: overrides.importedAt, verified: false, notes: overrides.notes}, items, buildings, recipes, miners, belts, pipes, categories: [] };
+report.counts = { upstreamRecipes:up.recipes.length, gameRecipes:en.filter(c=>c.nativeClass.endsWith(".FGRecipe'")).length, items:items.length, buildings:buildings.length, recipes:recipes.length, alternates:recipes.filter(r=>r.alternate).length, excluded:report.excluded.length };
 report.itemClasses = Object.fromEntries([...mappedItems].map(([className,id])=>[id,className]));
 report.buildingClasses = Object.fromEntries([...gameBuildings].map(([className,id])=>[id,className]));
 report.verification = { quantitiesAndDuration:'game-docs', buildingPower:'game-docs', recipePowerRanges:'game-docs', averagePower:'game-description-and-official-wiki', itemLocalization:'game-ru-docs', menuCategories:'approximate-manual', mineralsOilWater:'game-docs', transport:'game-docs; belt mSpeed/2, pipe mFlowLimit*60', resourceWellNodes:'unsupported' };
@@ -174,11 +145,32 @@ const progression = importP1Data({ en, ru, catalog, report, hashes, pinned, pars
 importMenuAssets({ source: json(sourcePath + 'menu-assets.json'), catalog, report, pinned });
 importResearchAssets({ source: json(sourcePath + 'research-assets.json'), catalog, progression, report, en, ru, pinned });
 const generation = importGeneration({ en, ru, catalog, report, progression, pinned, hashes, parseIngredients, generationRules: overrides.generation });
+const manifest = json(sourcePath + 'icon-manifest.json');
+if (manifest.steamBuildId !== pinned.game.steamBuildId || overrides.steamBuildId !== pinned.game.steamBuildId
+  || !pinned.sha256['icon-manifest.json']) throw new Error('Не подтверждена сборка иконок.');
+const icons = new Map(manifest.icons.map(icon => [icon.id, icon]));
+const buildingClasses = { ...report.buildingClasses, ...minerClasses, 'awesome-sink': 'Build_ResourceSink_C',
+  'resource-well-pressurizer': 'Build_FrackingSmasher_C', 'resource-well-extractor': 'Build_FrackingExtractor_C' };
+const iconEntries = [...items, ...buildings, ...miners, { id: 'resource-well-pressurizer' }, { id: 'resource-well-extractor' }];
+for (const entry of iconEntries) {
+  const { id } = entry;
+  const descriptor = Object.hasOwn(report.itemClasses, id) ? report.itemClasses[id] : buildingClasses[id].replace(/^Build_/, 'Desc_');
+  const icon = icons.get(id);
+  const texture = byClass.get(descriptor)?.mPersistentBigIcon;
+  if (!icon || icon.descriptor !== descriptor || texture !== `Texture2D ${icon.assetPath}.${icon.assetPath.split('/').at(-1)}`) {
+    throw new Error(`Иконка не соответствует Docs: ${id}`);
+  }
+  const data = readFileSync(path(`apps/web/public/icons/${id}.png`));
+  if (data.length !== icon.size || createHash('sha256').update(data).digest('hex') !== icon.sha256) throw new Error(`Повреждена иконка: ${id}`);
+  entry.icon = `/icons/${id}.png`;
+  icons.delete(id);
+}
+report.counts.icons = iconEntries.length;
+if (icons.size || manifest.icons.length !== report.counts.icons) throw new Error('Лишние или повторяющиеся иконки.');
 output('packages/game-data/generation.json', generation);
 output('packages/game-data/catalog.json', catalog);
 output('packages/game-data/audit-report.json', report);
 output('packages/game-data/progression.json', progression);
-output('packages/game-data/source/icon-manifest.json', iconTasks);
 console.log(JSON.stringify(report.counts));
 await import('./import-p2-mechanics.mjs');
 await import('./import-power-generators.mjs');

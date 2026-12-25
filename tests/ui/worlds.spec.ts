@@ -115,3 +115,20 @@ test('миры на ширине 390: русские подписи и отсу�
   await checkWidth();
   await page.screenshot({ path: 'output/playwright/worlds-mobile-390.png', fullPage: true });
 });
+
+test('выключенный добытчик сохраняется вместе с фабрикой, и она не числится изменённой', async ({ page }) => {
+  await page.goto('/'); await openWorlds(page);
+  await page.getByRole('textbox', { name: 'Название мира', exact: true }).fill('Мир');
+  await page.getByRole('button', { name: 'Создать мир из настроек плана', exact: true }).click();
+  await page.getByRole('button', { name: 'Сохранить копию текущего плана', exact: true }).click();
+  await expect.poll(async () => (await workspace(page))?.factories.length).toBe(1);
+  await page.getByRole('button', { name: /^Открыть / }).click();
+  await page.getByRole('button', { name: 'Технологии', exact: true }).click();
+  await page.getByRole('checkbox', { name: /Буровая установка ур\. 2/ }).uncheck();
+  await page.getByRole('button', { name: 'Миры и фабрики', exact: true }).click();
+  const unsaved = page.getByRole('status').filter({ hasText: 'несохранённые изменения' });
+  await expect(unsaved).toBeVisible();
+  await page.getByRole('button', { name: /^Сохранить фабрику «/ }).click();
+  await expect.poll(async () => (await workspace(page)).factories[0].plan.settings.disabledExtractorIds).toEqual(['miner-mk2']);
+  await expect(unsaved).toHaveCount(0);
+});

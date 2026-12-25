@@ -58,6 +58,61 @@ describe('файл настройки рецептов', () => {
     const target = configuredPlan();
     expect(applyRecipeSetup(target, prepareRecipeSettingsImport(catalog, target, file)).settings.buildingLimits).toBeUndefined();
   });
+  it('переносит выключенные добытчики и лимит компенсатора, а файл без них снимает выключения', () => {
+    const source = configuredPlan();
+    source.settings.disabledExtractorIds = ['miner-mk1', 'resource-well-extractor'];
+    source.settings.buildingLimits = { 'miner-mk2': 3, 'resource-well-pressurizer': 2 };
+    const file = parseRecipeSettings(roundTrip(exportRecipeSettings(catalog, source)), catalog);
+    expect(file.version).toBe(1);
+    expect(file.technologies.disabledExtractorIds).toEqual(['miner-mk1', 'resource-well-extractor']);
+    const target = createDefaultPlan(catalog);
+    const next = applyRecipeSetup(target, prepareRecipeSettingsImport(catalog, target, file));
+    expect(next.settings.disabledExtractorIds).toEqual(['miner-mk1', 'resource-well-extractor']);
+    expect(next.settings.buildingLimits).toEqual({ 'miner-mk2': 3, 'resource-well-pressurizer': 2 });
+    expect(parsePlan(roundTrip(next))).toEqual(next);
+
+    const plain = roundTrip(exportRecipeSettings(catalog, configuredPlan()));
+    expect('disabledExtractorIds' in plain.technologies).toBe(false);
+    for (const technologies of [plain.technologies, { ...plain.technologies, disabledExtractorIds: [] }]) {
+      const cleared = applyRecipeSetup(source, prepareRecipeSettingsImport(catalog, source, parseRecipeSettings({ ...plain, technologies }, catalog)));
+      expect('disabledExtractorIds' in cleared.settings).toBe(false);
+    }
+    expect(rendered(() => parseRecipeSettings({ ...plain, technologies: { ...plain.technologies, disabledExtractorIds: ['smelter'] } }, catalog))).toMatch(/добытчики \(smelter\)/);
+    expect(rendered(() => parseRecipeSettings({ ...plain, technologies: { ...plain.technologies, disabledExtractorIds: ['oil-pump', 'oil-pump'] } }, catalog))).toMatch(/Некорректный файл/);
+  });
+  it('импорт в мире сохраняет выключенные добытчики в активной фабрике и снимает прежние', () => {
+    const world = createWorld(catalog, 'Мир', 'w1');
+    const file = (disabled?: string[]) => {
+      const source = configuredPlan();
+      if (disabled) source.settings.disabledExtractorIds = disabled;
+      return parseRecipeSettings(roundTrip(exportRecipeSettings(catalog, source)), catalog);
+    };
+    const factory = createFactory(configuredPlan(), 'f1', world);
+    const workspace = { ...emptyWorkspace(catalog.version), worlds: [world], factories: [factory] };
+    const first = prepareWorkspaceRecipeSetup(workspace, factory.plan, prepareRecipeSettingsImport(catalog, factory.plan, file(['miner-mk1'])), 'f1');
+    expect(first.workspace.factories[0].plan.settings.disabledExtractorIds).toEqual(['miner-mk1']);
+    const second = prepareWorkspaceRecipeSetup(first.workspace, first.plan, prepareRecipeSettingsImport(catalog, first.plan, file()), 'f1');
+    expect('disabledExtractorIds' in second.workspace.factories[0].plan.settings).toBe(false);
+  });
+  it('импорт в мире сохраняет в фабрике частоту и лимиты файла, а этап HUB не трогает её собственные', () => {
+    const world = createWorld(catalog, 'Мир', 'w1'), own = configuredPlan();
+    own.settings.clock = 100; own.settings.buildingLimits = { smelter: 1 }; own.settings.disabledExtractorIds = ['miner-mk1'];
+    const factory = createFactory(own, 'f1', world);
+    const workspace = { ...emptyWorkspace(catalog.version), worlds: [world], factories: [factory] };
+    const source = configuredPlan(); source.settings.buildingLimits = { 'miner-mk2': 3 };
+    const importing = (value: typeof source) => prepareWorkspaceRecipeSetup(workspace, factory.plan,
+      prepareRecipeSettingsImport(catalog, factory.plan, parseRecipeSettings(roundTrip(exportRecipeSettings(catalog, value)), catalog)), 'f1');
+    const { workspace: next, plan } = importing(source);
+    expect(next.factories[0].plan.settings).toEqual(plan.settings);
+    expect(next.factories[0].plan.settings).toMatchObject({ clock: 150, buildingLimits: { 'miner-mk2': 3 } });
+    delete source.settings.buildingLimits;
+    expect('buildingLimits' in importing(source).workspace.factories[0].plan.settings).toBe(false);
+
+    const draft = structuredClone(factory.plan);
+    draft.settings.clock = 120; delete draft.settings.buildingLimits; delete draft.settings.disabledExtractorIds;
+    const milestone = prepareWorkspaceRecipeSetup(workspace, draft, prepareRecipeSetup(catalog, draft, ['Schematic_1-1_C'], 'add', 'none'), 'f1');
+    expect(milestone.workspace.factories[0].plan.settings).toMatchObject({ clock: 100, buildingLimits: { smelter: 1 }, disabledExtractorIds: ['miner-mk1'] });
+  });
   it('отклоняет чужие форматы, неизвестные ID и не-HUB/MAM прогресс', () => {
     const file = roundTrip(exportRecipeSettings(catalog, configuredPlan()));
     expect(rendered(() => parseRecipeSettings(roundTrip(createDefaultPlan(catalog)), catalog))).toMatch(/не файл настройки рецептов/);

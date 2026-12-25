@@ -18,7 +18,7 @@ const missingFrom = (ids: string[], other: string[]) => { const known = new Set(
 const reordered = (a: string[], b: string[]) => a.filter(id => b.includes(id)).join('\n') !== b.filter(id => a.includes(id)).join('\n');
 
 function unnamedSettings({ name, targets, sources, settings, batch, ...rest }: Plan, named: Set<string>) {
-  const { enabledRecipeIds, enabledBuildingIds, beltId, pipeId, clock, ...other } = settings;
+  const { enabledRecipeIds, enabledBuildingIds, beltId, pipeId, clock, disabledExtractorIds, ...other } = settings;
   return { ...rest, settings: other, batch: batch && { ...batch, items: batch.items.map(row => named.has(row.itemId) ? { itemId: row.itemId } : row) } };
 }
 
@@ -65,10 +65,11 @@ export function planChanges(catalog: Catalog, before: Plan, after: Plan, t: Mess
   }
 
   const was = before.settings, now = after.settings;
-  for (const [phrase, old, current] of [[text.recipes, was.enabledRecipeIds, now.enabledRecipeIds], [text.buildings, was.enabledBuildingIds, now.enabledBuildingIds]] as const) {
-    const on = missingFrom(current, old).length, off = missingFrom(old, current).length;
-    if (on || off) changes.push(phrase(on, off));
-  }
+  const switched = (old: string[] = [], current: string[] = []) => ({ added: missingFrom(current, old).length, removed: missingFrom(old, current).length });
+  const recipes = switched(was.enabledRecipeIds, now.enabledRecipeIds), buildings = switched(was.enabledBuildingIds, now.enabledBuildingIds);
+  const disabledExtractors = switched(was.disabledExtractorIds, now.disabledExtractorIds);
+  for (const [phrase, on, off] of [[text.recipes, recipes.added, recipes.removed],
+    [text.buildings, buildings.added + disabledExtractors.removed, buildings.removed + disabledExtractors.added]] as const) if (on || off) changes.push(phrase(on, off));
   for (const [kind, list, old, current] of [['belt', catalog.belts, was.beltId, now.beltId], ['pipe', catalog.pipes, was.pipeId, now.pipeId]] as const) {
     const name = (id: string) => gameName(kind, id, list.find(x => x.id === id)?.name ?? id);
     if (old !== current) changes.push(text.transport(name(old), name(current)));

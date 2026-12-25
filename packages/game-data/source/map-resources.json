@@ -4,7 +4,7 @@
     "nodes": { "url": "https://satisfactory.wiki.gg/wiki/Resource_node", "lastEdited": "2026-06-02" },
     "wells": { "url": "https://satisfactory.wiki.gg/wiki/Resource_Well", "lastEdited": "2026-05-10" },
     "accessed": "2026-10-03",
-    "verification": "Количества узлов и спутников скважин по чистоте из документации сообщества. Не сверено с картой сборки steam-24656030; используется только для условных весов редкости и справочной доли запаса карты.",
+    "verification": "Количества узлов и спутников скважин по чистоте из документации сообщества. Не сверено с картой сборки steam-27395895; используется только для условных весов редкости и справочной доли запаса карты.",
     "checkTotals": { "iron-ore": 92100, "limestone": 69300, "crude-oil": 12600, "nitrogen-gas": 12000, "water-wells": 13125 }
   },
   "nodes": {

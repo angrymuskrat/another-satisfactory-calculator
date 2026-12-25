@@ -31,6 +31,7 @@ it('сжимает заказ на 14 продуктов и сохраняет �
   plan.settings.inputLimits = { 'iron-ore': 100, 'copper-ore': 0 };
   plan.settings.beltRouting = { enabled: true, maxDepth: 2 };
   plan.settings.buildingLimits = { smelter: 12 };
+  plan.settings.disabledExtractorIds = ['miner-mk3', 'resource-well-pressurizer'];
   plan.settings.peakPowerLimit = 450;
   plan.settings.pareto = true;
   plan.recipeProgress = { unlockIds: [catalog.unlocks![0].id] };

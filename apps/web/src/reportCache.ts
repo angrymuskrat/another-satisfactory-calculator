@@ -1,4 +1,4 @@
-import type { ProductionVariants, Result } from '../../../packages/domain/types';
+import type { Catalog, ProductionVariants, Result } from '../../../packages/domain/types';
 
 export const REPORT_CACHE_KEY = 'planovy-otdel:report-cache:v1';
 export interface ReportIdentity { scope: string; planJson: string; catalogVersion: string; solverBuild: string }
@@ -16,6 +16,9 @@ interface StoredEntry {
   scope: string; planHash: string; catalogVersion: string; solverBuild: string;
   accepted?: { id: string; planHash: string }; report: unknown; savedAt: string;
 }
+
+/** `catalog.version` не меняется, пока планы совместимы, и сама по себе не отличает отчёт по данным прежней сборки игры. */
+export const reportCatalogVersion = ({ version, provenance }: Pick<Catalog, 'version' | 'provenance'>) => `${version}@${provenance.steamBuildId ?? ''}`;
 
 export function reportCacheScope(owner: string | null, factoryId: string | null): string {
   const place = factoryId === null ? 'draft' : `factory:${encodeURIComponent(factoryId)}`;

@@ -3,6 +3,8 @@ import type { Catalog, Plan } from '../../../packages/domain/types';
 import { applyRecipeSetup, prepareRecipeSetup, prepareDiskSetup, prepareWorkspaceRecipeSetup, unlockOrigin, type AlternativeMode, type RecipeSetup as Setup, type SetupOperation } from '../../../packages/domain/recipeProgress';
 import { phaseForTier } from '../../../packages/domain/research';
 import { exportRecipeSettings, parseRecipeSettings, prepareRecipeSettingsImport } from '../../../packages/domain/recipeSettingsFile';
+import { extractors } from '../../../packages/domain/extractors';
+import { extractorName } from './extractorName';
 import { downloadJson } from './controls';
 import type { useWorldWorkspace } from './useWorldWorkspace';
 import { HubBoard, MamBoard, type HubPhase } from './ProgressBoard';
@@ -96,15 +98,14 @@ export function RecipeSetup({ catalog, plan, setPlan, store, activeFactoryId }: 
   const recipeName = (id: string) => { const found = catalog.recipes.find(r => r.id === id); return found ? gameName('recipe', found.id, found.name) : id; };
   const buildingName = (id: string) => {
     const building = catalog.buildings.find(b => b.id === id);
-    if (building) return gameName('building', building.id, building.name);
-    const miner = catalog.miners.find(b => b.id === id);
-    return miner ? gameName('miner', miner.id, miner.name) : id;
+    return building ? gameName('building', building.id, building.name) : extractorName(catalog, id, t);
   };
   const diff = (before: string[], after: string[], name: (id: string) => string, title: string) => {
     const added = after.filter(id => !before.includes(id)), removed = before.filter(id => !after.includes(id));
     return <details><summary>{t.recipeSetup.diffSummary(title, added.length, removed.length)}</summary>
       <p>{t.recipeSetup.diffAdd(added.map(name).join(', ') || '—')}</p><p>{t.recipeSetup.diffRemove(removed.map(name).join(', ') || '—')}</p></details>;
   };
+  const enabledExtractors = ({ settings }: Plan) => extractors(catalog).map(e => e.id).filter(id => !settings.disabledExtractorIds?.includes(id));
   const transportName = (kind: 'belt' | 'pipe', id: string) => {
     const found = (kind === 'belt' ? catalog.belts : catalog.pipes).find(entry => entry.id === id);
     return found ? gameName(kind, found.id, found.name) : '';
@@ -145,6 +146,7 @@ export function RecipeSetup({ catalog, plan, setPlan, store, activeFactoryId }: 
       {preview.importedFrom && plan.world && <p className="hint">{t.recipeSetup.importWorldHint}</p>}
       {diff(plan.settings.enabledRecipeIds, preview.plan.settings.enabledRecipeIds, recipeName, t.recipeSetup.diffRecipes)}
       {diff(plan.settings.enabledBuildingIds, preview.plan.settings.enabledBuildingIds, buildingName, t.recipeSetup.diffBuildings)}
+      {preview.importedFrom && diff(enabledExtractors(plan), enabledExtractors(preview.plan), buildingName, t.recipeSetup.diffExtractors)}
       <p>{t.recipeSetup.transport(transportName('belt', preview.plan.settings.beltId), transportName('pipe', preview.plan.settings.pipeId))}</p>
       {preview.plan.world && plan.world && <>
         {diff(plan.world.unlockedRecipeIds, preview.plan.world.unlockedRecipeIds, recipeName, t.recipeSetup.diffWorldRecipes)}

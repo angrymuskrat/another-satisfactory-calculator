@@ -6,7 +6,7 @@ import catalogJson from '../packages/game-data/catalog.json';
 import { ru } from '../apps/web/src/i18n/ru';
 import { WORKSPACE_KEY, parseCatalogPlan, saveGuestWorkspace } from '../apps/web/src/planStorage';
 import {
-  REPORT_CACHE_KEY, canonicalJson, clearOwnerReports, readCachedReport, reportCacheScope, setUserItem, writeCachedReport,
+  REPORT_CACHE_KEY, canonicalJson, clearOwnerReports, readCachedReport, reportCacheScope, reportCatalogVersion, setUserItem, writeCachedReport,
   type ReportIdentity,
 } from '../apps/web/src/reportCache';
 import { largeOrder } from './largeOrderFixture';
@@ -102,6 +102,14 @@ describe('кеш отчёта', () => {
     expect(await readCachedReport(storage, { ...id, catalogVersion: 'cat-2' })).toEqual({ kind: 'miss' });
     expect(await readCachedReport(storage, { ...id, solverBuild: 'build-2' })).toEqual({ kind: 'miss' });
     expect(await readCachedReport(storage, { ...id, scope: 'guest:f1' })).toEqual({ kind: 'miss' });
+  });
+
+  it('отчёт по данным прежней сборки игры не подходит, хотя версия каталога та же', async () => {
+    const storage = memory(), older = { ...catalog, provenance: { ...catalog.provenance, steamBuildId: '1' } };
+    const id = { ...identity(), catalogVersion: reportCatalogVersion(older) };
+    await writeCachedReport(storage, entry(id, '2026-11-30T10:00:00Z'));
+    expect(await readCachedReport(storage, id)).toMatchObject({ kind: 'hit' });
+    expect(await readCachedReport(storage, { ...id, catalogVersion: reportCatalogVersion(catalog) })).toEqual({ kind: 'miss' });
   });
 
   it('ошибка чтения хранилища → miss, а не corrupt', async () => {

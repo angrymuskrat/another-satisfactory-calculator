@@ -9,6 +9,7 @@ import { createDefaultPlan } from '../packages/domain/defaults';
 import { hasSolution, type Catalog, type Plan, type ProductionVariants } from '../packages/domain/types';
 import gameCatalog from '../packages/game-data/catalog.json';
 import { PlanResults } from '../apps/web/src/PlanResults';
+import { AlternatesProvider } from '../apps/web/src/AlternatesProvider';
 import { readCachedReport, writeCachedReport } from '../apps/web/src/reportCache';
 import type { useSolver } from '../apps/web/src/useSolver';
 
@@ -38,7 +39,7 @@ function render(plan: Plan, report = calculate(plan), edited?: Plan) {
     error: null, startedAt: 0, result: first.result,
     calculate: () => undefined, choose: () => null, preview: () => undefined, showChoices: () => undefined,
   } as unknown as ReturnType<typeof useSolver>;
-  return { html: renderToStaticMarkup(createElement(PlanResults, { catalog, plan: edited ?? plan, setPlan: () => undefined, solver, constructionScope: 'test' })), output: first.result.products[0]?.rate };
+  return { html: renderToStaticMarkup(createElement(AlternatesProvider, { catalog, solver, scope: '', children: createElement(PlanResults, { catalog, plan: edited ?? plan, setPlan: () => undefined, solver, constructionScope: 'test' }) })), output: first.result.products[0]?.rate };
 }
 
 describe('экран результата при остатке без назначения', () => {
@@ -136,15 +137,15 @@ describe('план изменён после расчёта', () => {
     expect(none.html).not.toContain('Изменено:');
   }, 60000);
 
-  it('принять вариант и проверить альтернативы по старому расчёту нельзя', () => {
+  it('принять вариант по старому расчёту нельзя, а проверка альтернатив ждёт пересчёта', () => {
     const plan = ironPlates(), report = calculate(plan);
     const fresh = render(plan, report).html, stale = render(plan, report, edit(plan, p => { p.sources[0].limit = 300; })).html;
-    for (const name of ['Принять вариант', 'Проверить альтернативы']) {
-      expect(button(fresh, name)).not.toContain('disabled');
-      expect(button(stale, name)).toContain('disabled');
-    }
-    expect(fresh).not.toContain('После пересчёта здесь');
-    expect(stale).toContain('После пересчёта здесь можно проверить альтернативы');
+    expect(button(fresh, 'Принять вариант')).not.toContain('disabled');
+    expect(button(stale, 'Принять вариант')).toContain('disabled');
+    expect(fresh).toContain('Проверка альтернатив начнётся сама');
+    expect(fresh).not.toContain('После пересчёта альтернативы');
+    expect(stale).toContain('После пересчёта альтернативы проверятся заново');
+    expect(stale).not.toContain('Проверка альтернатив начнётся сама');
   }, 60000);
 
   it('помощь с побочными продуктами и ссылки на неё скрыты', () => {

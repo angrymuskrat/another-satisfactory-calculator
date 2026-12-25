@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Catalog, Plan } from '../../../packages/domain/types';
 import { effectivePlan } from '../../../packages/domain/availability';
 import { format } from './controls';
+import { extractorName } from './extractorName';
 import { useT } from './i18n';
 import { errorText } from './i18n/errorText';
 import { gameName } from './i18n/gameNames';
@@ -19,9 +20,7 @@ export function ConstraintSummary({ catalog, plan }: { catalog: Catalog; plan: P
   };
   const buildingName = (id: string) => {
     const building = catalog.buildings.find(b => b.id === id);
-    if (building) return gameName('building', building.id, building.name);
-    const miner = catalog.miners.find(m => m.id === id);
-    return miner ? gameName('miner', miner.id, miner.name) : id;
+    return building ? gameName('building', building.id, building.name) : extractorName(catalog, id, t);
   };
   const recipes = catalog.recipes.filter(r => s.enabledRecipeIds.includes(r.id) && s.enabledBuildingIds.includes(r.buildingId)).length;
   const order = s.pareto && (plan.mode === 'target' || plan.batch) ? t.constraintSummary.orderPareto : s.objective === 'smooth-power' ? s.recipesFirst ? t.constraintSummary.orderRecipesFirst(s.recipesFirst.extraPercent) : s.resourcesFirst ? t.constraintSummary.orderResourcesFirst : s.smoothPowerExtraMachines !== undefined ? t.constraintSummary.orderSmoothBudget(s.smoothPowerExtraMachines) : t.constraintSummary.orderSmooth : s.objective === 'buildings' ? t.constraintSummary.orderBuildings : s.objective === 'power' ? t.constraintSummary.orderPower : t.constraintSummary.orderResources;
@@ -31,6 +30,7 @@ export function ConstraintSummary({ catalog, plan }: { catalog: Catalog; plan: P
     <p>{t.constraintSummary.power(s.powerLimit === null ? t.constraintSummary.noLimit : t.constraintSummary.mw(format(s.powerLimit)), s.peakPowerLimit == null ? t.constraintSummary.noLimit : t.constraintSummary.mw(format(s.peakPowerLimit)), format(s.powerReserve ?? 0))}</p>
     {(plan.lines?.length || plan.somersloopBudget) ? <p>{t.constraintSummary.lines(plan.lines?.length ?? 0, plan.somersloopBudget ?? 0, plan.expansion === 'keep' ? t.constraintSummary.expansionKeep : plan.expansion === 'rebuild' ? t.constraintSummary.expansionRebuild : t.constraintSummary.expansionAdd)}</p> : null}
     {Object.keys(s.buildingLimits ?? {}).length > 0 && <p>{t.constraintSummary.buildingLimits(Object.entries(s.buildingLimits!).map(([id, count]) => `${buildingName(id)}: ${count}`).join(' · '))}</p>}
+    {!!s.disabledExtractorIds?.length && <p>{t.constraintSummary.disabledExtractors(s.disabledExtractorIds.map(id => extractorName(catalog, id, t)).join(' · '))}</p>}
     {!plan.batch && plan.mode === 'maximize' && s.outputSlack > 0 && <p>{t.constraintSummary.outputLoss(format(s.outputSlack))}</p>}
   </details></aside>;
 }

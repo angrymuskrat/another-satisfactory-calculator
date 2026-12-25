@@ -114,6 +114,7 @@ table th {
   font-weight: 600;
 }
 .table-scroll {
+  position: relative;
   overflow-x: auto;
 }
 .construction-panel details > summary {

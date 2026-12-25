@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Catalog, Plan } from './types';
 import { firstIssueParams, planSchema } from './validation';
+import { extractors, WELL_BUILDING_IDS } from './extractors';
 import { DomainError, msg } from './messages';
 import { prepareRecipeSetup, unlockOrigin, type RecipeSetup } from './recipeProgress';
 
@@ -15,7 +16,7 @@ const recipeSettingsSchema = z.strictObject({
   recipes: z.strictObject({ enabledRecipeIds: settings.enabledRecipeIds }),
   /** Доступное оборудование, транспорт и предел частоты. */
   technologies: z.strictObject({ enabledBuildingIds: settings.enabledBuildingIds, beltId: settings.beltId, pipeId: settings.pipeId,
-    clock: settings.clock, buildingLimits: settings.buildingLimits }),
+    clock: settings.clock, buildingLimits: settings.buildingLimits, disabledExtractorIds: settings.disabledExtractorIds }),
 });
 export type RecipeSettingsFile = z.infer<typeof recipeSettingsSchema>;
 
@@ -26,14 +27,15 @@ const selectableProgress = (catalog: Catalog) => new Set(catalog.unlocks?.filter
 export function exportRecipeSettings(catalog: Catalog, plan: Plan, exportedAt = new Date()): RecipeSettingsFile {
   const selectable = selectableProgress(catalog);
   const opened = (ids: string[], world?: string[]) => world ? ids.filter(id => world.includes(id)) : [...ids];
-  const { buildingLimits } = plan.settings;
+  const { buildingLimits, disabledExtractorIds } = plan.settings;
   return {
     format: RECIPE_SETTINGS_FORMAT, version: 1, catalogVersion: catalog.version, name: plan.name, exportedAt: exportedAt.toISOString(),
     progress: { unlockIds: (plan.world?.unlockedMilestoneIds ?? plan.recipeProgress?.unlockIds ?? []).filter(id => selectable.has(id)) },
     recipes: { enabledRecipeIds: opened(plan.settings.enabledRecipeIds, plan.world?.unlockedRecipeIds) },
     technologies: { enabledBuildingIds: opened(plan.settings.enabledBuildingIds, plan.world?.unlockedBuildingIds),
       beltId: plan.settings.beltId, pipeId: plan.settings.pipeId, clock: plan.settings.clock,
-      ...(buildingLimits ? { buildingLimits: { ...buildingLimits } } : {}) },
+      ...(buildingLimits ? { buildingLimits: { ...buildingLimits } } : {}),
+      ...(disabledExtractorIds?.length ? { disabledExtractorIds: [...disabledExtractorIds] } : {}) },
   };
 }
 
@@ -47,12 +49,14 @@ export function parseRecipeSettings(value: unknown, catalog: Catalog): RecipeSet
   const file = parsed.data;
   const unknown = (ids: string[], known: Set<string>) => ids.filter(id => !known.has(id));
   const recipes = new Set(catalog.recipes.map(r => r.id)), buildings = new Set(catalog.buildings.map(b => b.id));
-  const limited = new Set([...buildings, ...catalog.miners.map(m => m.id)]);
+  const extractorIds = new Set(extractors(catalog).map(e => e.id));
+  const limited = new Set([...buildings, ...catalog.miners.map(m => m.id), WELL_BUILDING_IDS[0]]);
   const problems = [
     [unknown(file.progress.unlockIds, selectableProgress(catalog)), 'recipeSettingsFile.kindProgress'],
     [unknown(file.recipes.enabledRecipeIds, recipes), 'recipeSettingsFile.kindRecipes'],
     [unknown(file.technologies.enabledBuildingIds, buildings), 'recipeSettingsFile.kindBuildings'],
     [unknown(Object.keys(file.technologies.buildingLimits ?? {}), limited), 'recipeSettingsFile.kindBuildingLimits'],
+    [unknown(file.technologies.disabledExtractorIds ?? [], extractorIds), 'recipeSettingsFile.kindExtractors'],
     [unknown([file.technologies.beltId], new Set(catalog.belts.map(t => t.id))), 'recipeSettingsFile.kindBelt'],
     [unknown([file.technologies.pipeId], new Set(catalog.pipes.map(t => t.id))), 'recipeSettingsFile.kindPipe'],
   ] as const;
@@ -67,8 +71,8 @@ export function parseRecipeSettings(value: unknown, catalog: Catalog): RecipeSet
 }
 
 /**
- * Импорт заменяет набор как «Заменить набор»: прогресс раскрывается теми же правилами,
- * затем рецепты, здания, транспорт, частота и лимиты берутся из файла. В мире включённые
+ * Импорт заменяет набор как «Заменить набор»: прогресс раскрывается теми же правилами, остальное
+ * берётся из файла, а лимиты и выключения, которых в файле нет, снимаются. В мире включённые
  * в файле рецепты и здания считаются открытыми; изменения мира применяются после просмотра.
  */
 export function prepareRecipeSettingsImport(catalog: Catalog, plan: Plan, file: RecipeSettingsFile): RecipeSetup {
@@ -79,6 +83,8 @@ export function prepareRecipeSettingsImport(catalog: Catalog, plan: Plan, file: 
   next.settings.beltId = t.beltId; next.settings.pipeId = t.pipeId; next.settings.clock = t.clock;
   if (t.buildingLimits) next.settings.buildingLimits = { ...t.buildingLimits };
   else delete next.settings.buildingLimits;
+  if (t.disabledExtractorIds?.length) next.settings.disabledExtractorIds = [...t.disabledExtractorIds];
+  else delete next.settings.disabledExtractorIds;
   if (next.world) {
     const best = (kind: 'belts' | 'pipes', ids: string[]) => catalog[kind].filter(x => ids.includes(x.id)).sort((a, b) => b.rate - a.rate)[0].id;
     next.world.unlockedRecipeIds = unique([...next.world.unlockedRecipeIds, ...file.recipes.enabledRecipeIds]);

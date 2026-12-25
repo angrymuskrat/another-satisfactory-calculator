@@ -39,6 +39,7 @@ export interface Recipe {
 export interface Miner {
   buildCost?: Ingredient[];
   id: string; name: string; rate: number; power: number; resourceIds: string[];
+  icon?: string;
 }
 export interface Transport { id: string; name: string; rate: number }
 export interface Catalog {
@@ -49,7 +50,7 @@ export interface Catalog {
   categorySource?: 'game-assets';
   unlocks?: Unlock[];
   version: string;
-  provenance: { source: string; commit: string; importedAt: string; verified: boolean; notes: string[] };
+  provenance: { steamBuildId?: string; versionLabel?: string; source: string; commit: string; importedAt: string; verified: boolean; notes: string[] };
   items: Item[];
   buildings: Building[];
   recipes: Recipe[];
@@ -128,6 +129,7 @@ export interface Settings {
   peakPowerLimit?: number | null;
   powerReserve?: number;
   buildingLimits?: Record<string, number>;
+  disabledExtractorIds?: string[];
   powerLimit: number | null;
   outputSlack: number;
   allowSink: boolean;

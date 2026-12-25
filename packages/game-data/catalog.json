@@ -1,14 +1,16 @@
 {
   "version": "steam-24656030-v1",
   "provenance": {
+    "steamBuildId": "27395895",
+    "versionLabel": "1.2.6 (CL 588266)",
     "source": "Satisfactory CommunityResources Docs en-US/ru; https://github.com/KirkMcDonald/satisfactory-calculator; pinned game assets and AllStringTables localization",
     "commit": "c5664fc8fba4ff7dcb3f29f84f74278f497e9bb6",
-    "importedAt": "2026-09-06",
+    "importedAt": "2026-12-25",
     "verified": false,
     "notes": [
-      "Количества, длительности, здания, названия RU/EN, утилизация и параметры добычи получены из CommunityResources установленной игры Steam build 24656030; это не утверждение о последней публичной версии.",
+      "Количества, длительности, здания, названия RU/EN, утилизация и параметры добычи получены из CommunityResources установленной игры Steam build 27395895; это не утверждение о последней публичной версии.",
       "Переменная мощность: минимум и максимум взяты из constant/factor рецепта; средняя подтверждена описаниями предметов в Docs (ускоритель: 500/1000 МВт, квантовый кодировщик: 1000 МВт) и Official Satisfactory Wiki (конвертер: 250 МВт). Сама кривая UCurveFloat из сборки не извлечена; расчёт использует документированную среднюю модель.",
-      "Скважины описываются общим компенсатором и группами спутников в дополнении p2-mechanics; в основном каталоге они не выдаются за независимые добывающие узлы. Азот доступен через скважину или внешний поток; неизвестная энергия внешней поставки не принимается за ноль.",
+      "Скважины описываются общим нагнетателем и группами спутников в дополнении p2-mechanics; в основном каталоге они не выдаются за независимые добывающие узлы. Азот доступен через скважину или внешний поток; неизвестная энергия внешней поставки не принимается за ноль.",
       "Строительные и ручные рецепты, автоматический верстак и сезонные рецепты FICSMAS исключены из производственных цепочек. В режиме самообеспечения учтены угольные, топливные и атомные электростанции. У отходов реактора должно быть назначение.",
       "Названия и принадлежность категорий подтверждены assets и русской игровой локализацией той же сборки; учитываются mCategory и mOverriddenCategory. Приоритеты рецептов из Docs; для категорий без сериализованного приоритета и равных приоритетов используется русский алфавит. Полное совпадение порядка меню не заявляется.",
       "Прямые открытия схем сверены с Docs, граф MAM и фазы HUB — с assets той же сборки. Внешние события и завершение отмечаются пользователем; пять узлов сохраняют неизвестные координатные связи. prerequisitesKnown=false: справочные связи не являются полным автоматическим условием доступа.",
@@ -1533,7 +1535,8 @@
       "category": "Космический лифт",
       "fluid": false,
       "raw": false,
-      "sinkable": true
+      "sinkable": true,
+      "icon": "/icons/biochemical-sculptor.png"
     }
   ],
   "buildings": [
@@ -1542,7 +1545,6 @@
       "name": "Конструктор",
       "nameEn": "Constructor",
       "power": 4,
-      "icon": "/icons/constructor.png",
       "buildCost": [
         {
           "itemId": "reinforced-iron-plate",
@@ -1552,14 +1554,14 @@
           "itemId": "cable",
           "amount": 8
         }
-      ]
+      ],
+      "icon": "/icons/constructor.png"
     },
     {
       "id": "assembler",
       "name": "Сборщик",
       "nameEn": "Assembler",
       "power": 15,
-      "icon": "/icons/assembler.png",
       "buildCost": [
         {
           "itemId": "reinforced-iron-plate",
@@ -1573,14 +1575,14 @@
           "itemId": "cable",
           "amount": 10
         }
-      ]
+      ],
+      "icon": "/icons/assembler.png"
     },
     {
       "id": "manufacturer",
       "name": "Изготовитель",
       "nameEn": "Manufacturer",
       "power": 55,
-      "icon": "/icons/manufacturer.png",
       "buildCost": [
         {
           "itemId": "motor",
@@ -1598,14 +1600,14 @@
           "itemId": "cable",
           "amount": 50
         }
-      ]
+      ],
+      "icon": "/icons/manufacturer.png"
     },
     {
       "id": "smelter",
       "name": "Плавильня",
       "nameEn": "Smelter",
       "power": 4,
-      "icon": "/icons/smelter.png",
       "buildCost": [
         {
           "itemId": "iron-rod",
@@ -1615,14 +1617,14 @@
           "itemId": "wire",
           "amount": 8
         }
-      ]
+      ],
+      "icon": "/icons/smelter.png"
     },
     {
       "id": "foundry",
       "name": "Литейная",
       "nameEn": "Foundry",
       "power": 16,
-      "icon": "/icons/foundry.png",
       "buildCost": [
         {
           "itemId": "modular-frame",
@@ -1636,14 +1638,14 @@
           "itemId": "concrete",
           "amount": 20
         }
-      ]
+      ],
+      "icon": "/icons/foundry.png"
     },
     {
       "id": "oil-refinery",
       "name": "Очистительный завод",
       "nameEn": "Refinery",
       "power": 30,
-      "icon": "/icons/oil-refinery.png",
       "buildCost": [
         {
           "itemId": "motor",
@@ -1661,14 +1663,14 @@
           "itemId": "copper-sheet",
           "amount": 20
         }
-      ]
+      ],
+      "icon": "/icons/oil-refinery.png"
     },
     {
       "id": "packager",
       "name": "Упаковщик",
       "nameEn": "Packager",
       "power": 10,
-      "icon": "/icons/packager.png",
       "buildCost": [
         {
           "itemId": "steel-beam",
@@ -1682,14 +1684,14 @@
           "itemId": "plastic",
           "amount": 10
         }
-      ]
+      ],
+      "icon": "/icons/packager.png"
     },
     {
       "id": "blender",
       "name": "Смеситель",
       "nameEn": "Blender",
       "power": 75,
-      "icon": "/icons/blender.png",
       "buildCost": [
         {
           "itemId": "computer",
@@ -1707,7 +1709,8 @@
           "itemId": "aluminum-casing",
           "amount": 50
         }
-      ]
+      ],
+      "icon": "/icons/blender.png"
     },
     {
       "id": "accelerator",
@@ -1715,7 +1718,6 @@
       "nameEn": "Particle Accelerator",
       "power": 1000,
       "powerMax": 1500,
-      "icon": "/icons/accelerator.png",
       "buildCost": [
         {
           "itemId": "turbo-motor",
@@ -1737,7 +1739,8 @@
           "itemId": "quickwire",
           "amount": 500
         }
-      ]
+      ],
+      "icon": "/icons/accelerator.png"
     },
     {
       "id": "converter",
@@ -1745,7 +1748,6 @@
       "nameEn": "Converter",
       "power": 250,
       "powerMax": 400,
-      "icon": "/icons/converter.png",
       "buildCost": [
         {
           "itemId": "fused-modular-frame",
@@ -1763,7 +1765,8 @@
           "itemId": "sam-fluctuator",
           "amount": 100
         }
-      ]
+      ],
+      "icon": "/icons/converter.png"
     },
     {
       "id": "quantum-encoder",
@@ -1771,7 +1774,6 @@
       "nameEn": "Quantum Encoder",
       "power": 1000,
       "powerMax": 2000,
-      "icon": "/icons/quantum-encoder.png",
       "buildCost": [
         {
           "itemId": "turbo-motor",
@@ -1793,7 +1795,8 @@
           "itemId": "ficsite-trigon",
           "amount": 100
         }
-      ]
+      ],
+      "icon": "/icons/quantum-encoder.png"
     },
     {
       "id": "awesome-sink",
@@ -1813,7 +1816,8 @@
           "itemId": "concrete",
           "amount": 45
         }
-      ]
+      ],
+      "icon": "/icons/awesome-sink.png"
     },
     {
       "id": "coal-generator",
@@ -1833,7 +1837,8 @@
           "itemId": "cable",
           "amount": 30
         }
-      ]
+      ],
+      "icon": "/icons/coal-generator.png"
     },
     {
       "id": "fuel-generator",
@@ -1861,7 +1866,8 @@
           "itemId": "quickwire",
           "amount": 50
         }
-      ]
+      ],
+      "icon": "/icons/fuel-generator.png"
     },
     {
       "id": "nuclear-power-plant",
@@ -1889,7 +1895,8 @@
           "itemId": "concrete",
           "amount": 250
         }
-      ]
+      ],
+      "icon": "/icons/nuclear-power-plant.png"
     }
   ],
   "recipes": [
@@ -9366,7 +9373,8 @@
           "itemId": "concrete",
           "amount": 10
         }
-      ]
+      ],
+      "icon": "/icons/miner-mk1.png"
     },
     {
       "id": "miner-mk2",
@@ -9402,7 +9410,8 @@
           "itemId": "modular-frame",
           "amount": 10
         }
-      ]
+      ],
+      "icon": "/icons/miner-mk2.png"
     },
     {
       "id": "miner-mk3",
@@ -9442,7 +9451,8 @@
           "itemId": "turbo-motor",
           "amount": 3
         }
-      ]
+      ],
+      "icon": "/icons/miner-mk3.png"
     },
     {
       "id": "oil-pump",
@@ -9465,7 +9475,8 @@
           "itemId": "cable",
           "amount": 60
         }
-      ]
+      ],
+      "icon": "/icons/oil-pump.png"
     },
     {
       "id": "water-extractor",
@@ -9488,7 +9499,8 @@
           "itemId": "rotor",
           "amount": 10
         }
-      ]
+      ],
+      "icon": "/icons/water-extractor.png"
     }
   ],
   "belts": [
@@ -16732,7 +16744,7 @@
             "Research_Alien_ActiveSAM_C"
           ],
           "unhiddenBy": [
-            "Research_Alien_SAM_C"
+            "Research_Alien_ActiveSAM_C"
           ],
           "unresolvedCoordinates": [],
           "prerequisiteGroups": [],
@@ -16768,7 +16780,7 @@
             "Research_Alien_CentralUploadBoost_03_C"
           ],
           "unhiddenBy": [
-            "Research_Alien_CentralStorage_C"
+            "Research_Alien_CentralUploadBoost_03_C"
           ],
           "unresolvedCoordinates": [],
           "prerequisiteGroups": [],
@@ -16802,7 +16814,7 @@
             "Research_Alien_CentralStackExpansion_01_C"
           ],
           "unhiddenBy": [
-            "Research_Alien_CentralStorage_C"
+            "Research_Alien_CentralStackExpansion_01_C"
           ],
           "unresolvedCoordinates": [],
           "prerequisiteGroups": [],
@@ -16819,7 +16831,7 @@
             "Research_Alien_CentralStackExpansion_02_C"
           ],
           "unhiddenBy": [
-            "Research_Alien_CentralStorage_C"
+            "Research_Alien_CentralStackExpansion_02_C"
           ],
           "unresolvedCoordinates": [],
           "prerequisiteGroups": [],
@@ -16836,7 +16848,7 @@
             "Research_Alien_CentralStackExpansion_03_C"
           ],
           "unhiddenBy": [
-            "Research_Alien_CentralStorage_C"
+            "Research_Alien_CentralStackExpansion_03_C"
           ],
           "unresolvedCoordinates": [],
           "prerequisiteGroups": [],
@@ -16853,7 +16865,7 @@
             "Research_Alien_CentralUploadBoost_02_C"
           ],
           "unhiddenBy": [
-            "Research_Alien_CentralStorage_C"
+            "Research_Alien_CentralUploadBoost_02_C"
           ],
           "unresolvedCoordinates": [],
           "prerequisiteGroups": [],
@@ -16870,7 +16882,7 @@
             "Research_Alien_CentralUploadBoost_01_C"
           ],
           "unhiddenBy": [
-            "Research_Alien_CentralStorage_C"
+            "Research_Alien_CentralUploadBoost_01_C"
           ],
           "unresolvedCoordinates": [],
           "prerequisiteGroups": [],
@@ -16948,8 +16960,7 @@
             "Research_Alien_BoosterBlocker_C"
           ],
           "unhiddenBy": [
-            "Research_Alien_Somersloop_C",
-            "Research_Alien_SAMFluctuator_C"
+            "Research_Alien_BoosterBlocker_C"
           ],
           "unresolvedCoordinates": [],
           "prerequisiteGroups": [],
@@ -16967,8 +16978,7 @@
             "Research_Alien_BoosterBlocker_C"
           ],
           "unhiddenBy": [
-            "Research_Alien_Somersloop_C",
-            "Research_Alien_SAMFluctuator_C"
+            "Research_Alien_BoosterBlocker_C"
           ],
           "unresolvedCoordinates": [],
           "prerequisiteGroups": [],

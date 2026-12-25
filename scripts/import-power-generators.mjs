@@ -40,6 +40,6 @@ const generators = Object.entries({ 'coal-generator': 'Build_GeneratorCoal_C', '
   }
   return { id, className, name, nameEn: c.mDisplayName, power, fuels, supplemental };
 });
-const data = { provenance: { catalogVersion: catalog.version, source: 'source/Docs-en-US.json.gz', sha256: en.sha256, ruSource: 'source/Docs-ru.json.gz', ruSha256: ru.sha256, importedAt: '2026-10-22',
+const data = { provenance: { catalogVersion: catalog.version, source: 'source/Docs-en-US.json.gz', sha256: en.sha256, ruSource: 'source/Docs-ru.json.gz', ruSha256: ru.sha256, importedAt: pinned.importedAt,
   verification: 'Генераторы и энергоёмкость топлива из закреплённых Docs. Жидкости: mEnergyValue на 1/1000 м³. Сверено с игрой: угольный 15 угля и 45 м³ воды, топливный 20 м³ топлива в минуту.' }, generators };
 writeFileSync(new URL('packages/game-data/power-generators.json', root), JSON.stringify(data, null, 2) + '\n');

@@ -289,7 +289,7 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
       })),
       scrollsX: document.documentElement.scrollWidth > document.documentElement.clientWidth,
     }));
-    await page.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished)));
+    await page.evaluate(() => Promise.allSettled(document.getAnimations().map(a => a.finished)));
     await expect(next.getByRole('button', { name: /: частота$/ })).toHaveText(/\d%$/);
     const before = await rects();
     for (const name of [/: частота$/, /: число машин$/, /: Вход, /, /: Выход, /]) {
@@ -339,7 +339,7 @@ test('отказ буфера на табло: плашка с полем чис
   await solve(page, order());
   const next = page.locator('.board-next');
   await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => { throw new DOMException('Denied', 'NotAllowedError'); } } }));
-  await page.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished)));
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().map(a => a.finished)));
   const rows = () => next.evaluate(el => ({ height: el.getBoundingClientRect().height, rows: [...el.querySelectorAll('.board-specs > div, .board-flows li')].map(r => r.getBoundingClientRect().height) }));
   const before = await rows();
   await next.getByRole('button', { name: /: частота$/ }).click();

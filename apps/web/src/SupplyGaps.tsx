@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { ArrowRight, Drill } from 'lucide-react';
 import { hasSolution, type Catalog, type Plan, type Source } from '../../../packages/domain/types';
 import { supplyChange, type SupplyGap } from '../../../packages/domain/supplyGap';
+import { minerAvailable } from '../../../packages/domain/extractors';
 import { effectivePlan } from '../../../packages/domain/availability';
 import { format, ItemIcon, NumberField, unit } from './controls';
 import { useSolver } from './useSolver';
@@ -14,7 +15,7 @@ import './supplyGaps.css';
 interface Choice { rate: number; minerId: string | null; purity: Source['purity']; sourceId: string }
 export function SupplyGaps({ catalog, plan, gaps, setPlan }: { catalog: Catalog; plan: Plan; gaps: SupplyGap[]; setPlan: (value: Plan) => void }) {
   const text = useT().supplyGaps;
-  const miners = (id: string) => catalog.miners.filter(m => m.resourceIds.includes(id) && (!plan.world || plan.world.unlockedBuildingIds.includes(m.id)));
+  const miners = (id: string) => catalog.miners.filter(m => m.resourceIds.includes(id) && minerAvailable(plan, m.id));
   const [editing, setEditing] = useState(false);
   const [choices, setChoices] = useState<Record<string, Choice>>(() => Object.fromEntries(gaps.map(g => [g.itemId, {
     rate: Math.ceil(g.extra * 1e6) / 1e6, minerId: miners(g.itemId)[0]?.id ?? null, purity: 1, sourceId: randomId(),

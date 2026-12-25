@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { randomId } from './randomId';
 import { flushSync } from 'react-dom';
 import { BookOpen, ChevronRight, Download, Factory, FolderHeart, HardHat, Info, LayoutDashboard, Play, RotateCcw, Square, Upload, X } from 'lucide-react';
@@ -13,6 +13,7 @@ import { Planner } from './Planner';
 import { PlanResults } from './PlanResults';
 import { ReportCacheNote, RestoredReportBoundary } from './ReportCacheNote';
 import { useSolver } from './useSolver';
+import { AlternatesProvider } from './AlternatesProvider';
 import { isApplePlatform, useCalculateShortcut } from './useCalculateShortcut';
 import { useWorldWorkspace } from './useWorldWorkspace';
 import { ConstraintSummary } from './ConstraintSummary';
@@ -27,7 +28,8 @@ import { errorText } from './i18n/errorText';
 import { registerCatalogNames } from './i18n/gameNames';
 import { renderMessage } from './i18n/renderMessage';
 import { lazyScreen } from './lazyScreen';
-import { ConstructionViewContext, readScreenUrl, screenHref, type ScreenState } from './screenUrl';
+import { ConstructionViewContext, ItemPageContext, readScreenUrl, screenHref, type OpenItem, type ScreenState } from './screenUrl';
+import { focusMainIfLost, placeIn, placeOf, restorePlace, withPlace, type ScreenPlace } from './screenPlace';
 import type { ConstructionView } from './Construction';
 const Recipes = lazyScreen(() => import('./Recipes').then(m => m.Recipes));
 const Technologies = lazyScreen(() => import('./Technologies').then(m => m.Technologies));
@@ -54,15 +56,21 @@ export function App() {
   const locale = useLocale();
   const [activeFactoryId, setActiveFactoryId] = useState<string | null>(null);
   const [orderHash, setOrderHash] = useState(() => location.hash.startsWith('#order=') ? location.hash : '');
-  const [personalSession, setPersonalSession] = useState<{ plan: Plan; tab: Tab; factoryId: string | null; hash: string; scope: string } | null>(null);
+  const [personalSession, setPersonalSession] = useState<{ plan: Plan; tab: Tab; item?: string; factoryId: string | null; hash: string; scope: string } | null>(null);
   const preview = !!orderHash && personalSession?.hash !== orderHash;
   const isolated = !!personalSession || preview;
   const worldStore = useWorldWorkspace(catalog, !isolated);
   const [draftIssue, setDraftIssue] = useState<LazyText | null>(null);
   const enteredViaLink = useRef(!!orderHash);
   const [plan, setPlan] = useState<Plan>(() => orderHash ? createDefaultPlan(catalog, t.app.firstPlanName) : loadPersonalDraft());
-  const [{ screen: tab, view }, setScreen] = useState<ScreenState>(() => orderHash ? { screen: 'planner', view: 'instruction' } : readScreenUrl(location.search));
-  const setTab = (screen: Tab) => setScreen(state => ({ ...state, screen }));
+  const [{ screen: tab, view, item, place, fromHistory }, setScreen] = useState<ScreenState & { place?: ScreenPlace; fromHistory?: boolean }>(() => orderHash ? { screen: 'planner', view: 'instruction' } : readScreenUrl(location.search));
+  const setTab = (screen: Tab, itemId?: string) => setScreen(state => ({ screen, view: state.view, ...(itemId && { item: itemId }) }));
+  const openItem = useCallback<OpenItem>((itemId, from) => {
+    // До смены экрана: с `pushState` браузер запоминает прокрутку покинутой записи и на «Назад» возвращает её сам, поверх нашей.
+    history.replaceState(withPlace(history.state, placeOf(from)), '');
+    history.pushState(withPlace(history.state, undefined), '', screenHref({ ...readScreenUrl(location.search), screen: 'recipes', item: itemId }, location));
+    setTab('recipes', itemId);
+  }, []);
   const setView = (next: ConstructionView) => setScreen(state => ({ ...state, view: next }));
   const constructionView = useMemo(() => ({ view, onView: setView }), [view]);
   const [quickOpen, setQuickOpen] = useState(false);
@@ -72,7 +80,7 @@ export function App() {
   const quickOnly = quickOpen && tab === 'planner' && !isolated;
   function openOrder(next: Plan) {
     setPersonalSession(previous => ({
-      plan: previous?.plan ?? plan, tab: previous?.tab ?? tab,
+      plan: previous?.plan ?? plan, tab: previous?.tab ?? tab, item: previous ? previous.item : item,
       factoryId: previous ? previous.factoryId : activeFactoryId, hash: orderHash, scope: randomId(),
     }));
     setActiveFactoryId(null);
@@ -89,7 +97,7 @@ export function App() {
     } else if (personalSession) {
       setActiveFactoryId(personalSession.factoryId);
       setPlan(personalSession.factoryId ? personalSession.plan : loadPersonalDraft(personalSession.plan));
-      setTab(personalSession.tab);
+      setTab(personalSession.tab, personalSession.item);
     } else if (!activeFactoryId) {
       setPlan(loadPersonalDraft(plan));
     }
@@ -109,13 +117,19 @@ export function App() {
     window.addEventListener('hashchange', navigate);
     return () => window.removeEventListener('hashchange', navigate);
   }, [orderHash, personalSession]);
-  useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }); }, [tab]);
+  useEffect(() => {
+    if (place) return restorePlace(place);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    if (fromHistory) focusMainIfLost();
+  }, [tab, item]);
   // Предпросмотр заказа изолирован от личной работы: его экраны не попадают ни в адрес, ни в историю.
   useEffect(() => {
     if (preview) return;
     const shown = readScreenUrl(location.search);
-    if (shown.screen !== tab || shown.view !== view) history.pushState(history.state, '', screenHref({ screen: tab, view }, location));
-  }, [tab, view, preview]);
+    if (shown.screen === tab && shown.view === view && shown.item === item) return;
+    history.replaceState(withPlace(history.state, undefined), '');
+    history.pushState(withPlace(history.state, undefined), '', screenHref({ screen: tab, view, item }, location));
+  }, [tab, view, item, preview]);
   useEffect(() => {
     if (preview) return;
     // Адрес заменяется, а не дописывается: новая запись вернула бы «Назад» на этот же личный экран.
@@ -125,7 +139,7 @@ export function App() {
         shown.screen = 'planner';
         history.replaceState(history.state, '', screenHref(shown, location));
       }
-      setScreen(shown);
+      setScreen({ ...shown, place: placeIn(history.state), fromHistory: true });
     };
     window.addEventListener('popstate', restore);
     return () => window.removeEventListener('popstate', restore);
@@ -217,9 +231,9 @@ export function App() {
     }
     if (inputRef.current) inputRef.current.value = '';
   };
-  if (preview) return <SharedOrderPreview key={orderHash} hash={orderHash} catalog={catalog} onAdvanced={openOrder} onClose={closeOrder} />;
+  if (preview) return <AlternatesProvider catalog={catalog} solver={{ ...solver, selected: null }} scope={constructionScope}><SharedOrderPreview key={orderHash} hash={orderHash} catalog={catalog} onAdvanced={openOrder} onClose={closeOrder} /></AlternatesProvider>;
   const visibleNav = isolated ? nav.filter(link => !personalOnly(link.id)) : nav;
-  return <div className="app-shell"><a className="skip-link" href="#main-content" inert={resetPending}>{t.app.skipLink}</a><aside className="sidebar" ref={sidebarRef} inert={resetPending}><a className="brand" href="#" onClick={e => { e.preventDefault(); setTab('planner'); }} aria-label={t.app.brandLabel}><span className="brand-mark" aria-hidden="true">{t.app.brandMark}</span><span>{t.app.brandName}<small>{t.app.brandTagline}</small></span></a><div className="workspace-label">{t.app.workspaceLabel}</div><nav aria-label={t.app.navLabel} ref={navRef} onScroll={updateNavEdges}>{visibleNav.map(link => <button key={link.id} className={tab === link.id ? 'nav-item active' : 'nav-item'} aria-label={t.app.nav[link.id].name} aria-current={tab === link.id ? 'page' : undefined} onClick={() => setTab(link.id)}><link.icon size={18} /><span className="nav-label">{t.app.nav[link.id].name}</span><span className="nav-label-short" aria-hidden="true">{t.app.nav[link.id].short}</span></button>)}</nav></aside><div className="main-shell" inert={resetPending}><header className="topbar"><div className="breadcrumbs">{t.app.breadcrumbRoot}<ChevronRight size={13} /><strong>{t.app.nav[tab].name}</strong></div><div className="topbar-actions">{activeFactoryId && <div className="local-status"><span />{t.app.factoryDraftStatus}</div>}<LanguageSwitch onChoose={rememberLocale} /></div></header><main id="main-content" tabIndex={-1} className={tab === 'results' ? 'results-page' : undefined}><div className="page-heading"><h1 aria-live="polite">{t.app.nav[tab].name}</h1></div>{!isolated && <div hidden={tab !== 'planner'} inert={tab !== 'planner'}><QuickOrder catalog={catalog} open={quickOpen} onToggle={setQuickOpen} onAdvanced={openOrder} /></div>}{personalSession && <aside className="order-session"><span>{t.app.orderSession}</span><button type="button" className="secondary-button" onClick={closeOrder}>{t.app.backToFactory}</button></aside>}
+  return <AlternatesProvider catalog={catalog} solver={solver} scope={constructionScope}><ItemPageContext.Provider value={openItem}><div className="app-shell"><a className="skip-link" href="#main-content" inert={resetPending}>{t.app.skipLink}</a><aside className="sidebar" ref={sidebarRef} inert={resetPending}><a className="brand" href="#" onClick={e => { e.preventDefault(); setTab('planner'); }} aria-label={t.app.brandLabel}><span className="brand-mark" aria-hidden="true">{t.app.brandMark}</span><span>{t.app.brandName}<small>{t.app.brandTagline}</small></span></a><div className="workspace-label">{t.app.workspaceLabel}</div><nav aria-label={t.app.navLabel} ref={navRef} onScroll={updateNavEdges}>{visibleNav.map(link => <button key={link.id} className={tab === link.id ? 'nav-item active' : 'nav-item'} aria-label={t.app.nav[link.id].name} aria-current={tab === link.id ? 'page' : undefined} onClick={() => setTab(link.id)}><link.icon size={18} /><span className="nav-label">{t.app.nav[link.id].name}</span><span className="nav-label-short" aria-hidden="true">{t.app.nav[link.id].short}</span></button>)}</nav></aside><div className="main-shell" inert={resetPending}><header className="topbar"><div className="breadcrumbs">{t.app.breadcrumbRoot}<ChevronRight size={13} /><strong>{t.app.nav[tab].name}</strong></div><div className="topbar-actions">{activeFactoryId && <div className="local-status"><span />{t.app.factoryDraftStatus}</div>}<LanguageSwitch onChoose={rememberLocale} /></div></header><main id="main-content" tabIndex={-1} className={tab === 'results' ? 'results-page' : undefined}><div className="page-heading"><h1 aria-live="polite">{t.app.nav[tab].name}</h1></div>{!isolated && <div hidden={tab !== 'planner'} inert={tab !== 'planner'}><QuickOrder catalog={catalog} open={quickOpen} onToggle={setQuickOpen} onAdvanced={openOrder} /></div>}{personalSession && <aside className="order-session"><span>{t.app.orderSession}</span><button type="button" className="secondary-button" onClick={closeOrder}>{t.app.backToFactory}</button></aside>}
     <div className="plan-toolbar" hidden={quickOnly} inert={quickOnly}><label className="plan-name"><Factory size={17} /><input aria-label={t.app.planNameLabel} value={plan.name} maxLength={100} onBlur={() => { if (!plan.name.trim()) setPlan({ ...plan, name: t.app.defaultPlanName }); }} onChange={e => setPlan({ ...plan, name: e.target.value })} /></label><div className="toolbar-actions">{planTabs && <ShareOrder plan={plan} />}<button className="icon-button" aria-label={t.app.importJson} title={t.app.importJson} onClick={() => inputRef.current?.click()}><Upload size={17} /></button><button className="icon-button" aria-label={t.app.exportJson} title={t.app.exportJson} onClick={exportPlan}><Download size={17} /></button><button className="icon-button" ref={resetTrigger} aria-label={t.app.resetPlan} title={t.app.resetPlan} onClick={() => setResetPending(true)}><RotateCcw size={16} /></button>{tab !== 'worlds' && tab !== 'profiles' && <><span className="toolbar-divider" />{solver.running ? <button className="primary-button" onClick={solver.cancel}><Square size={15} />{t.app.cancelCalculation}</button> : <button className="primary-button" aria-keyshortcuts={shortcutActive ? 'Control+Enter Meta+Enter' : undefined} onClick={startCalculation}><Play size={15} fill="currentColor" />{t.app.calculate}{shortcutActive && <kbd className="shortcut-hint" aria-hidden="true">{isApplePlatform() ? t.app.calculateShortcutApple : t.app.calculateShortcut}</kbd>}</button>}</>}</div><input hidden ref={inputRef} type="file" accept=".json,application/json" aria-label={t.app.planFileLabel} onChange={e => void importPlan(e.target.files?.[0])} /></div>{planTabs && !quickOnly && <ConstraintSummary catalog={catalog} plan={plan} />}{!isolated && draftIssue && <div role="alert" className="alert warning">{draftIssue.render(t)}</div>}{!isolated && worldStore.notice && worldStore.notice !== draftIssue?.render(t) && <div role="alert" className="alert warning">{worldStore.notice}</div>}<div className="planner-settings" hidden={tab !== 'planner' || quickOnly} inert={tab !== 'planner' || quickOnly}><Planner catalog={catalog} plan={plan} setPlan={setPlan} /></div><div hidden={tab !== 'results'} inert={tab !== 'results'}><ReportCacheNote solver={solver} />
-    <RestoredReportBoundary restored={solver.restored} onDrop={solver.dropRestored}><ConstructionViewContext.Provider value={constructionView}><PlanResults catalog={catalog} plan={plan} setPlan={setPlan} solver={solver} constructionScope={constructionScope} /></ConstructionViewContext.Provider></RestoredReportBoundary></div>{tab === 'splitters' ? <SplitterSchemes /> : tab === 'recipes' ? <Recipes catalog={catalog} plan={plan} setPlan={setPlan} store={worldStore} activeFactoryId={activeFactoryId} /> : tab === 'technologies' ? <Technologies catalog={catalog} plan={plan} setPlan={setPlan} /> : tab === 'profiles' && !isolated ? <Profiles catalog={catalog} plan={plan} setPlan={openLegacyPlan} onSessionChange={sessionChanged} onOpenWorlds={() => setTab('worlds')} /> : null}{!isolated && (worldsOpened || tab === 'worlds') && <div hidden={tab !== 'worlds'}><Worlds key={worldStore.ownerId ?? 'guest'} catalog={catalog} plan={plan} setPlan={setPlan} store={worldStore} activeFactoryId={activeFactoryId} setActiveFactoryId={setActiveFactoryId} /></div>}</main><footer className="page-footer"><span>{t.app.footerBrand} <b>·</b> {catalog.version} <b>·</b> {t.app.footerDisclaimer}<br />{t.app.footerMotto}</span><details><summary><Info size={14} aria-hidden="true" />{t.app.aboutData}</summary><p>{t.app.catalogStatus} {catalog.provenance.verified ? t.app.catalogVerified : t.app.catalogNeedsReview}<br />{t.app.catalogSource} {catalog.provenance.source}<br />{t.app.catalogVersion} {catalog.provenance.commit}<br />{t.app.catalogImported} {catalog.provenance.importedAt}</p>{locale.id !== NOTES_LANGUAGE && <p>{t.app.russianOnlyNotes}</p>}<div lang={NOTES_LANGUAGE}>{catalog.provenance.notes.map(note => <p key={note}>{note}</p>)}</div></details></footer></div>{toast && <div className="toast" role="status">{toast.render(t)}<button aria-label={t.app.closeNotice} onClick={() => setToast(null)}><X size={16} /></button></div>}{resetPending && <div className="modal-backdrop" onKeyDown={e => { if (e.key === 'Escape') setResetPending(false); if (e.key === 'Tab') { const buttons = e.currentTarget.querySelectorAll<HTMLButtonElement>('button'); const first = buttons[0]; const last = buttons[buttons.length - 1]; if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); } } }}><section role="dialog" aria-modal="true" aria-labelledby="reset-title" aria-describedby="reset-description" className="panel modal"><h2 id="reset-title">{t.app.resetTitle}</h2><p id="reset-description">{isolated ? t.app.resetOrderDescription : t.app.resetDraftDescription}</p><div><button autoFocus className="secondary-button" onClick={() => setResetPending(false)}>{t.app.cancel}</button><button className="danger-button" onClick={() => { openLegacyPlan(createDefaultPlan(catalog, t.app.firstPlanName)); if (!isolated) { setDraftReady(true); setDraftIssue(null); } setResetPending(false); }}>{t.app.reset}</button></div></section></div>}</div>;
+    <RestoredReportBoundary restored={solver.restored} onDrop={solver.dropRestored}><ConstructionViewContext.Provider value={constructionView}><PlanResults catalog={catalog} plan={plan} setPlan={setPlan} solver={solver} constructionScope={constructionScope} /></ConstructionViewContext.Provider></RestoredReportBoundary></div>{tab === 'splitters' ? <SplitterSchemes /> : tab === 'recipes' ? <Recipes catalog={catalog} plan={plan} setPlan={setPlan} store={worldStore} activeFactoryId={activeFactoryId} itemId={item} onList={() => setTab('recipes')} /> : tab === 'technologies' ? <Technologies catalog={catalog} plan={plan} setPlan={setPlan} /> : tab === 'profiles' && !isolated ? <Profiles catalog={catalog} plan={plan} setPlan={openLegacyPlan} onSessionChange={sessionChanged} onOpenWorlds={() => setTab('worlds')} /> : null}{!isolated && (worldsOpened || tab === 'worlds') && <div hidden={tab !== 'worlds'}><Worlds key={worldStore.ownerId ?? 'guest'} catalog={catalog} plan={plan} setPlan={setPlan} store={worldStore} activeFactoryId={activeFactoryId} setActiveFactoryId={setActiveFactoryId} /></div>}</main><footer className="page-footer"><span>{t.app.footerBrand} <b>·</b> {catalog.provenance.steamBuildId ? `Satisfactory ${catalog.provenance.versionLabel} · Steam ${catalog.provenance.steamBuildId}` : catalog.version} <b>·</b> {t.app.footerDisclaimer}<br />{t.app.footerMotto}</span><details><summary><Info size={14} aria-hidden="true" />{t.app.aboutData}</summary><p>{t.app.catalogStatus} {catalog.provenance.verified ? t.app.catalogVerified : t.app.catalogNeedsReview}<br />{t.app.catalogSource} {catalog.provenance.source}<br />{t.app.catalogVersion} {catalog.provenance.commit}<br />{t.app.catalogImported} {catalog.provenance.importedAt}</p>{locale.id !== NOTES_LANGUAGE && <p>{t.app.russianOnlyNotes}</p>}<div lang={NOTES_LANGUAGE}>{catalog.provenance.notes.map(note => <p key={note}>{note}</p>)}</div></details></footer></div>{toast && <div className="toast" role="status">{toast.render(t)}<button aria-label={t.app.closeNotice} onClick={() => setToast(null)}><X size={16} /></button></div>}{resetPending && <div className="modal-backdrop" onKeyDown={e => { if (e.key === 'Escape') setResetPending(false); if (e.key === 'Tab') { const buttons = e.currentTarget.querySelectorAll<HTMLButtonElement>('button'); const first = buttons[0]; const last = buttons[buttons.length - 1]; if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); } } }}><section role="dialog" aria-modal="true" aria-labelledby="reset-title" aria-describedby="reset-description" className="panel modal"><h2 id="reset-title">{t.app.resetTitle}</h2><p id="reset-description">{isolated ? t.app.resetOrderDescription : t.app.resetDraftDescription}</p><div><button autoFocus className="secondary-button" onClick={() => setResetPending(false)}>{t.app.cancel}</button><button className="danger-button" onClick={() => { openLegacyPlan(createDefaultPlan(catalog, t.app.firstPlanName)); if (!isolated) { setDraftReady(true); setDraftIssue(null); } setResetPending(false); }}>{t.app.reset}</button></div></section></div>}</div></ItemPageContext.Provider></AlternatesProvider>;
 }

@@ -2,6 +2,7 @@ import { MAX_CLOCK_PERCENT, MIN_CLOCK_PERCENT } from '../../../packages/domain/g
 import { Gauge, MoveRight } from 'lucide-react';
 import type { PlanProps } from './Planner';
 import { CatalogStatus } from './Construction';
+import { ExtractorTiles } from './ExtractorTiles';
 import { format, ItemIcon, NumberField } from './controls';
 import { useT } from './i18n';
 import { gameName } from './i18n/gameNames';
@@ -37,8 +38,5 @@ export function Technologies({ catalog, plan, setPlan }: PlanProps) {
         {limit !== undefined && <NumberField label={t.technologies.buildingLimitLabel(gameName('building', b.id, b.name))} value={limit} min={0} step={1} suffix={t.technologies.pcs} onChange={value => setLimit(b.id, value)} />}
       </div>;
     })}</div>
-  </section><section className="panel"><h2>{t.technologies.miners}</h2><p className="hint">{t.technologies.minersHint}{!plan.world && t.technologies.noWorldNote}</p><div className="building-grid">{catalog.miners.map(miner => {
-    const unlocked = !plan.world || plan.world.unlockedBuildingIds.includes(miner.id), limit = limitOf(miner.id);
-    return <div key={miner.id} className={'building-tile' + (unlocked ? '' : ' off') + (limit !== undefined ? ' limited' : '')}><div className="building-card"><ItemIcon item={{ name: gameName('miner', miner.id, miner.name) }} size={45} /><span><strong>{gameName('miner', miner.id, miner.name)}</strong><small>{t.technologies.powerAtFull(format(miner.power))}</small></span></div>{plan.world && <p className="hint">{unlocked ? t.technologies.minerOpened : t.technologies.minerNotOpened}</p>}<label className="inline-check"><input type="checkbox" aria-label={t.technologies.limitCountLabel(gameName('miner', miner.id, miner.name))} checked={limit !== undefined} onChange={e => setLimit(miner.id, e.target.checked ? 0 : null)} />{t.technologies.limitCount}</label>{limit !== undefined && <NumberField label={t.technologies.minerLimitLabel(gameName('miner', miner.id, miner.name))} value={limit} min={0} step={1} suffix={t.technologies.pcs} onChange={value => setLimit(miner.id, value)} />}</div>;
-  })}</div></section><CatalogStatus catalog={catalog} /></div>;
+  </section><ExtractorTiles catalog={catalog} plan={plan} setPlan={setPlan} /><CatalogStatus catalog={catalog} /></div>;
 }

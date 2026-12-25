@@ -36,6 +36,28 @@ describe('официальный каталог', () => {
     const pure = c.recipes.find(r => r.id === 'alt-pure-iron-ingot')!;
     expect(pure.inputs.find(i => i.itemId === 'water')?.amount).toBe(4);
   });
+  it('все иконки соответствуют сборке игры и контрольным суммам манифеста', () => {
+    const c = read();
+    const manifest = JSON.parse(readFileSync('packages/game-data/source/icon-manifest.json', 'utf8'));
+    const mechanics = JSON.parse(readFileSync('packages/game-data/p2-mechanics.json', 'utf8'));
+    const audit = JSON.parse(readFileSync('packages/game-data/audit-report.json', 'utf8'));
+    expect(c.provenance.steamBuildId).toBe('27395895');
+    expect(manifest.steamBuildId).toBe(c.provenance.steamBuildId);
+    expect(audit.missingIcons).toEqual([]);
+    const entries = [...c.items, ...c.buildings, ...c.miners];
+    for (const entry of entries) expect(entry.icon).toBe(`/icons/${entry.id}.png`);
+    expect(mechanics.well.icons).toEqual({
+      'resource-well-extractor': '/icons/resource-well-extractor.png',
+      'resource-well-pressurizer': '/icons/resource-well-pressurizer.png',
+    });
+    const ids = [...entries.map(entry => entry.id), ...Object.keys(mechanics.well.icons)];
+    expect(manifest.icons.map((icon: { id: string }) => icon.id).sort()).toEqual(ids.sort());
+    for (const entry of manifest.icons) {
+      const data = readFileSync(`apps/web/public/icons/${entry.id}.png`);
+      expect(data.length).toBe(entry.size);
+      expect(createHash('sha256').update(data).digest('hex'), entry.id).toBe(entry.sha256);
+    }
+  });
   it('не разрешает утилизировать жидкости и радиоактивные отходы', () => {
     const c = read();
     for (const id of ['water', 'uranium-waste', 'plutonium-waste']) expect(c.items.find(i => i.id === id)?.sinkable).toBe(false);

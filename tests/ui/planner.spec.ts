@@ -53,6 +53,84 @@ test('расчёт, русский поиск, политики и невыпо�
   await expect(page.getByRole('textbox', { name: 'Количество продукта 1', exact: true })).toHaveValue('1000000');
 });
 
+test('выключенный добытчик подписан, не даёт руды и не предлагается новому узлу', async ({ page }) => {
+  const plan = createDefaultPlan(catalog);
+  plan.mode = 'target'; plan.targets = [{ itemId: 'iron-ingot', rate: 30, weight: 1, scale: 1 }];
+  plan.sources = [{ ...plan.sources[0], minerId: 'miner-mk1' }];
+  plan.settings.disabledExtractorIds = ['miner-mk1', 'resource-well-pressurizer'];
+  const minerName = (id: string) => catalog.miners.find(m => m.id === id)!.name;
+  await page.addInitScript(value => { if (!localStorage.getItem('ficsit-plan-v1')) localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)); }, plan);
+  await page.goto('/');
+  await expect(page.getByRole('complementary', { name: 'Активные ограничения' })).toContainText(`Выключенные добытчики: ${minerName('miner-mk1')} · Нагнетатель давления скважины`);
+  const source = page.locator('.source-card').first();
+  await expect(source.getByLabel('Добытчик 1').locator('option:checked')).toHaveText(`${minerName('miner-mk1')} — выключен в технологиях`);
+  await expect(source.locator('.source-preview')).toContainText('Добытчик выключен в технологиях.');
+  await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+  const gap = page.getByRole('region', { name: 'Недостающее снабжение' });
+  await expect(gap).toContainText('Железная руда', { timeout: 30_000 });
+  await gap.getByRole('button', { name: 'Добавить источник…' }).click();
+  const offered = gap.getByRole('combobox', { name: /Источник/ });
+  await expect(offered).toHaveValue('miner-mk2');
+  await expect(offered.locator('option[value="miner-mk1"]')).toHaveCount(0);
+  await page.getByRole('navigation', { name: 'Основная навигация' }).getByRole('button', { name: 'Цели и ограничения', exact: true }).click();
+  const kind = source.getByLabel('Тип источника 1');
+  await kind.selectOption('flow'); await kind.selectOption('node');
+  await expect(source.getByLabel('Добытчик 1')).toHaveValue('miner-mk2');
+  await expect(source.locator('.source-preview')).toContainText('120');
+});
+
+test('флажок добытчика переживает перезагрузку и обнуляет поток источника на нём', async ({ page }) => {
+  const plan = createDefaultPlan(catalog);
+  plan.sources = [{ ...plan.sources[0], minerId: 'miner-mk1' }];
+  await page.addInitScript(value => { if (!localStorage.getItem('ficsit-plan-v1')) localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)); }, plan);
+  await page.goto('/');
+  const open = (name: string) => page.getByRole('navigation', { name: 'Основная навигация' }).getByRole('button', { name, exact: true }).click();
+  const available = page.getByRole('checkbox', { name: `Доступно: ${catalog.miners.find(m => m.id === 'miner-mk1')!.name}`, exact: true });
+  await open('Технологии');
+  await expect(available).toBeChecked();
+  await available.focus();
+  await page.keyboard.press('Space');
+  await expect(available).not.toBeChecked();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('ficsit-plan-v1')!).settings.disabledExtractorIds)).toEqual(['miner-mk1']);
+  await page.reload();
+  await open('Цели и ограничения');
+  const preview = page.locator('.source-card').first().locator('.source-preview');
+  await expect(preview).toContainText('Добытчик выключен в технологиях.');
+  await expect(preview.locator('strong')).toHaveText(/^0 /);
+  await open('Технологии');
+  await expect(available).not.toBeChecked();
+  await available.check();
+  await open('Цели и ограничения');
+  await expect(preview).not.toContainText('Добытчик выключен');
+  await expect(preview.locator('strong')).not.toHaveText(/^0 /);
+});
+
+for (const production of [{}, { smelter: 5 }] as Record<string, number>[]) test(`сохранённый лимит добытчика виден и снимается с клавиатуры, остальные лимиты остаются (зданий производства с лимитом: ${Object.keys(production).length})`, async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const plan = createDefaultPlan(catalog);
+  plan.settings.buildingLimits = { 'miner-mk1': 0, 'resource-well-pressurizer': 2, ...production };
+  await page.addInitScript(value => { if (!localStorage.getItem('ficsit-plan-v1')) localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)); }, plan);
+  await page.goto('/');
+  await page.getByRole('navigation', { name: 'Основная навигация' }).getByRole('button', { name: 'Технологии', exact: true }).click();
+  const savedLimits = () => page.evaluate(() => JSON.parse(localStorage.getItem('ficsit-plan-v1')!).settings.buildingLimits ?? null);
+  const removeLimit = async (name: string) => {
+    const tile = page.locator('.building-tile').filter({ has: page.getByText(name, { exact: true }) });
+    await expect(tile).toContainText('Лимит:');
+    await tile.getByRole('button', { name: `Снять ограничение: ${name}`, exact: true }).focus();
+    await page.keyboard.press('Enter');
+    await expect(tile).not.toContainText('Лимит:');
+    await expect(tile.getByRole('checkbox', { name: `Доступно: ${name}`, exact: true })).toBeFocused();
+    await expect(tile.getByRole('checkbox')).toBeChecked();
+  };
+  await expect(page.getByRole('button', { name: /^Снять ограничение: / })).toHaveCount(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await removeLimit(catalog.miners.find(m => m.id === 'miner-mk1')!.name);
+  await expect.poll(savedLimits).toEqual({ 'resource-well-pressurizer': 2, ...production });
+  await removeLimit('Нагнетатель давления скважины');
+  await expect.poll(savedLimits).toEqual(Object.keys(production).length ? production : null);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
 test('профиль хранит и восстанавливает план пользователя', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Профили', exact: true }).click();
@@ -144,6 +222,11 @@ test('отгрузка побочного продукта показана па
   const exportsPanel = await openSection(page, 'Отгрузки');
   await expect(exportsPanel).toContainText('1 труба');
   await expect(exportsPanel).toContainText('Соседняя фабрика');
+  const link = exportsPanel.getByRole('button', { name: catalog.items.find(i => i.id === 'heavy-oil-residue')!.name, exact: true });
+  await link.click();
+  await expect(page).toHaveURL(/item=heavy-oil-residue$/);
+  await page.goBack();
+  await expect(link).toBeFocused();
   await expect(page.getByText(/^Отгрузка:/)).toHaveCount(0);
 });
 

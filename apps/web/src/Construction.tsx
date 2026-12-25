@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import type { Catalog } from '../../../packages/domain/types';
 import type { ConstructionGroup, ConstructionModel } from '../../../packages/domain/construction';
 import { orderDependencies } from '../../../packages/domain/dependencies';
-import { format, ItemIcon, unit } from './controls';
+import { format, ItemIcon, machineForIcon, unit } from './controls';
 import { displayNumber } from './displayNumber';
 import { useLocale, useT } from './i18n';
 import { NOTES_LANGUAGE } from './i18n/localized';
@@ -12,6 +12,8 @@ import { renderMessage } from './i18n/renderMessage';
 import mechanics from '../../../packages/game-data/p2-mechanics.json' with { type: 'json' };
 import { Schematic } from './Schematic';
 import { CopyNumber } from './CopyNumber';
+import { ItemLink } from './ItemLink';
+import { AlternatesLink } from './AlternatesLink';
 import { BeltGroups } from './BeltGroups';
 import type { SchematicDestinations, SchematicMode } from '../../../packages/domain/schematic';
 import { builtCount, type constructionDependencies } from '../../../packages/domain/constructionProgress';
@@ -74,16 +76,17 @@ export const Construction = memo(function Construction({ catalog, model, destina
     const done = builtCount(saved.ranges, parts);
     const groupName = renderMessage(group.name, t);
     const progressId = `${progressIdBase}-${encodeURIComponent(group.id)}`;
+    const flowItem = item(group.averageOutputs[0]?.itemId ?? group.averageInputs[0]?.itemId ?? '');
     const machine = group.kind === 'extraction' ? catalog.miners.find(b => b.id === group.buildingId) : catalog.buildings.find(b => b.id === group.buildingId);
     return <details className="production-step" key={group.id} open>
-      <summary><span className="step-title"><span className="step-number">{index}</span><ItemIcon item={item(group.averageOutputs[0]?.itemId ?? group.averageInputs[0]?.itemId ?? '')} size={32} /><span><strong>{groupName}</strong><small>{machine ? gameName(group.kind === 'extraction' ? 'miner' : 'building', machine.id, machine.name) : undefined}</small></span></span><span>{group.count}</span><span>{format(group.averagePower)}</span></summary>
+      <summary><span className="step-title"><span className="step-number">{index}</span><ItemIcon item={flowItem ?? machineForIcon(catalog, group.buildingId)} size={32} /><span><strong>{groupName}</strong><small>{machine ? gameName(group.kind === 'extraction' ? 'miner' : 'building', machine.id, machine.name) : undefined}</small></span></span><span>{group.count}</span><span>{format(group.averagePower)}</span></summary>
       <div className="step-details">{group.generatedPower !== undefined && <p>{t.construction.generatedPower(format(group.generatedPower))}</p>}
         <div className="full-width"><p>{t.construction.machinesAndClock(<CopyNumber value={group.count} label={t.construction.machineCountLabel(groupName)} />, <CopyNumber value={group.clock} label={t.construction.clockLabel(groupName)} suffix="%" clockLimit={clockLimit} />)}</p>
           <p>{t.construction.existingLine(group.existing ?? 0, group.count - (group.existing ?? 0), group.somersloops ?? 0)}</p><p>{t.construction.dutyLine(<CopyNumber value={group.activeDuty * 100} label={t.construction.dutyLabel(groupName)} suffix="%" />)}</p>
           {group.kind === 'sink' && <p className="hint">{t.construction.sinkHint}</p>}
           <label><input type="checkbox" aria-label={t.construction.builtLabel(groupName)} aria-describedby={progressId} checked={done === group.count} ref={el => { if (el) el.indeterminate = done > 0 && done < group.count; }} onChange={e => markKeepingFocus(e.currentTarget, parts, e.target.checked ? group.count : 0)} /> {t.construction.builtLabel(groupName)} · <span id={progressId}>{t.construction.builtProgress(done, group.count)}</span></label>
         </div>
-        {([['inputs', group.activeInputs, group.averageInputs], ['outputs', group.activeOutputs, group.averageOutputs]] as const).map(([direction, active, average]) => { const title = direction === 'inputs' ? t.construction.input : t.construction.output; return <div key={direction}><h4>{title}</h4>{!active.length && <p className="hint">{group.kind === 'sink' && direction === 'outputs' ? t.construction.sinkNoOutputs : t.construction.noFlows}</p>}{active.map((flow, index) => <div key={flow.itemId}><strong>{name(flow.itemId)}</strong><p>{t.construction.oneMachine(<CopyNumber value={flow.rate} label={t.construction.oneMachineLabel(groupName, title, name(flow.itemId))} suffix={unit(item(flow.itemId))} />)}</p><p>{t.construction.groupAverage(<CopyNumber value={average[index].rate} label={t.construction.groupAverageLabel(groupName, title, name(flow.itemId))} suffix={unit(item(flow.itemId))} />)}</p></div>)}</div>; })}
+        {([['inputs', group.activeInputs, group.averageInputs], ['outputs', group.activeOutputs, group.averageOutputs]] as const).map(([direction, active, average]) => { const title = direction === 'inputs' ? t.construction.input : t.construction.output; return <div key={direction}><h4>{title}</h4>{!active.length && <p className="hint">{group.kind === 'sink' && direction === 'outputs' ? t.construction.sinkNoOutputs : t.construction.noFlows}</p>}{active.map((flow, index) => <div key={flow.itemId}><strong><ItemLink catalog={catalog} itemId={flow.itemId} /></strong>{direction === 'outputs' && <AlternatesLink catalog={catalog} itemId={flow.itemId} />}<p>{t.construction.oneMachine(<CopyNumber value={flow.rate} label={t.construction.oneMachineLabel(groupName, title, name(flow.itemId))} suffix={unit(item(flow.itemId))} />)}</p><p>{t.construction.groupAverage(<CopyNumber value={average[index].rate} label={t.construction.groupAverageLabel(groupName, title, name(flow.itemId))} suffix={unit(item(flow.itemId))} />)}</p></div>)}</div>; })}
         {!model.beltRouting && <BeltGroups catalog={catalog} group={group} transport={model.transport} />}
         <div className="full-width"><p>{t.construction.activePower(<CopyNumber value={group.activePower} label={t.construction.activePowerLabel(groupName)} suffix={t.construction.megawatt} />)}</p><p>{t.construction.averageAndPeak(<CopyNumber value={group.averagePower} label={t.construction.averagePowerLabel(groupName)} suffix={t.construction.megawatt} />, <CopyNumber value={group.peakPower} label={t.construction.peakPowerLabel(groupName)} suffix={t.construction.megawatt} />)}</p>{group.powerEstimated && <p className="hint">{t.construction.powerEstimated}</p>}</div>
       </div>

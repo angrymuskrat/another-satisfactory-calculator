@@ -1,6 +1,6 @@
 {
-  "checkedAt": "2026-09-06",
-  "steamBuildId": "24656030",
+  "checkedAt": "2026-12-25",
+  "steamBuildId": "27395895",
   "primarySource": "Installed Satisfactory/CommunityResources/Headers.zip and Docs/en-US.json, Docs/ru.json",
   "headerFindings": [
     {
@@ -33,7 +33,6 @@
   },
   "externalSource": "https://satisfactory.wiki.gg/wiki/Crafting_Bench",
   "externalFinding": "Страница описывает поиск/выбор рецептов и перечень изготовления, но не полный список русских категорий, принадлежность и порядок для установленного build. Алфавитная таблица Wiki не принята за порядок игрового меню.",
-  "implementation": "Применён mManufacturingMenuPriority внутри временных тематических групп; при равенстве используется русский алфавит. Заголовки, принадлежность и порядок групп остаются непроверенными.",
-  "completionRequirement": "Нужен экспорт assets FGItemCategory с ru-локализацией, mCategory предметов, mOverriddenCategory рецептов и правила tie-break из той же сборки либо полный проверяемый снимок игровых меню. Запуск/изменение игры не выполнялись.",
-  "iconFinding": "CommunityResources содержит только Docs, CustomVersions.json, DedicatedServerAPIDocs.md, FactoryGame.usmap и Headers.zip; отдельного каталога Icons нет. Ссылки mSmallIcon являются asset paths внутри игры, не самостоятельными PNG. Иконки biochemical-sculptor и awesome-sink оставлены fallback."
+  "implementation": "Категории взяты из menu-assets.json. При равном приоритете используется русский алфавит. Полное совпадение порядка с меню игры не проверено.",
+  "iconFinding": "Пути из mPersistentBigIcon ведут к текстурам в контейнере игры. Сопоставления и SHA-256 экспортированных PNG записаны в icon-manifest.json."
 }

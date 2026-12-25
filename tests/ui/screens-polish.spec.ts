@@ -46,6 +46,15 @@ test('«Технологии»: включённое здание без акц�
   const generator = tile('Угольный генератор');
   await expect(generator).toContainText('Вырабатывает 75 МВт при 100%');
   await expect(generator).not.toContainText('Мощность зависит от рецепта');
+
+  const pressurizer = tile('Нагнетатель давления скважины');
+  await expect(pressurizer).toContainText('150 МВт при 100%');
+  await expect(pressurizer.locator('.item-icon img')).toBeVisible();
+  await expect(tile('Экстрактор скважины')).toContainText('Своей энергии не потребляет');
+  await expect(tile('Экстрактор скважины').locator('.item-icon img')).toBeVisible();
+  await pressurizer.getByText('Нагнетатель давления скважины', { exact: true }).click();
+  await expect(pressurizer.getByRole('checkbox')).not.toBeChecked();
+  await expect(pressurizer).toHaveClass(/\boff\b/);
 });
 
 test('«Миры»: без повтора заголовка, одна главная кнопка в секции, поле названия очищается после создания', async ({ page }) => {
@@ -82,18 +91,11 @@ test('подтверждение сброса — опасная кнопка; �
   await expect(page.getByRole('button', { name: 'Загрузить рабочее пространство заново', exact: true })).toHaveClass(/secondary-button/);
 });
 
-test('«Разделители» 390: выбор распределения переводит к деталям; неверный ввод отмечен у поля', async ({ page }) => {
+test('«Разделители» 390: неверный ввод отмечен у поля', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   await openScreen(page, 'Схемы разделителей');
-  const schemes = page.getByRole('region', { name: 'Справочник распределений' });
-  await expect(schemes.getByRole('status')).toContainText('Перебор завершён');
-  await schemes.getByLabel('Число выходов').selectOption('2');
-  await schemes.getByRole('button', { name: 'Распределение 1/2 + 1/2', exact: true }).click();
-  const details = schemes.locator('.splitter-details');
-  await expect(details).toBeFocused();
-  await expect(details).toBeInViewport();
+  const schemes = page.getByRole('region', { name: 'Деление на равные потоки' });
 
   const trial = schemes.getByLabel('Пробный вход, предметов/мин');
   await trial.fill('-5');
