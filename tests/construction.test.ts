@@ -34,6 +34,7 @@ describe('инструкция строительства при заданны�
     const model = buildConstruction(catalog, plan, result);
     const oldFingerprint = JSON.stringify(JSON.parse(model.fingerprint), (key, value) => key === 'controllerId' ? undefined : value);
     const saved = [{ fingerprint: oldFingerprint, ids: ['source:well', 'satellites:well:0'] }];
+    expect(JSON.parse(model.fingerprint).groups.map((group: { name: string }) => group.name)).toEqual(['Вода · well · компенсатор', 'Вода · well · спутники ×1']);
     expect(model.extraction[1].controllerId).toBe('source:well');
     expect(saved.find(entry => entry.fingerprint === model.fingerprint)?.ids).toEqual(['source:well', 'satellites:well:0']);
   });

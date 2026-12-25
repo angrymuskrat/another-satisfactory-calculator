@@ -8,10 +8,9 @@ import { useSolverBusy } from './solverActivity';
 import { useAnalysis } from './useAnalysis';
 import type { useSolver } from './useSolver';
 
-export type AlternatesState =
-  | { kind: 'idle' } | { kind: 'running' }
-  | { kind: 'ready'; report: AnalysisReport; plan: Plan; stale: boolean }
-  | { kind: 'failed'; message: string };
+export type AlternatesProgress = { kind: 'idle' } | { kind: 'running' } | { kind: 'ready'; report: AnalysisReport } | { kind: 'failed'; message: string };
+/** `plan` — рассчитанный план, а не правленый; `stale` — после расчёта план изменили. */
+export type AlternatesState = AlternatesProgress & { plan: Plan | null; stale: boolean };
 /** Точки обзора Парето делят один план, но выбирают из разных цепочек: отчёт опознают план и список кандидатов вместе. */
 export interface StoredReport { planJson: string; candidates: AlternateCandidates; report: AnalysisReport }
 
@@ -39,9 +38,9 @@ export function useAlternates(catalog: Catalog, solver: ReturnType<typeof useSol
   const [failures, setFailures] = useState<Readonly<Record<string, LazyText>>>({});
   const plan = selected && hasSolution(selected.result) ? selected.plan : null;
   const planJson = useMemo(() => plan ? JSON.stringify(plan) : '', [plan]);
-  const candidates = useMemo(() => {
-    if (!selected || !hasSolution(selected.result)) return noCandidates;
-    try { return alternateCandidates(catalog, selected.plan, selected.result); } catch { return noCandidates; }
+  const { candidates, unlisted } = useMemo(() => {
+    if (!selected || !hasSolution(selected.result)) return { candidates: noCandidates, unlisted: false };
+    try { return { candidates: alternateCandidates(catalog, selected.plan, selected.result), unlisted: false }; } catch { return { candidates: noCandidates, unlisted: true }; }
   }, [catalog, selected]);
   const key = useMemo(() => evaluationKey(planJson, candidates), [planJson, candidates]);
   const evaluable = plan !== null && candidates.ids.length > 0;
@@ -66,12 +65,13 @@ export function useAlternates(catalog: Catalog, solver: ReturnType<typeof useSol
     calculate({ kind: 'alternates', candidates });
   }, [calculate, candidates, key, stale]);
   return useMemo(() => {
-    const state: AlternatesState = !plan || !evaluable ? { kind: 'idle' }
+    const progress: AlternatesProgress = unlisted ? { kind: 'failed', message: t.alternatesRanking.candidatesFailed }
+      : !evaluable ? { kind: 'idle' }
       : running ? { kind: 'running' }
-      : report ? { kind: 'ready', report, plan, stale }
+      : report ? { kind: 'ready', report }
       : failure !== null ? { kind: 'failed', message: failure } : { kind: 'idle' };
-    return { ...state, candidates, cancel, retry };
-  }, [plan, evaluable, running, report, stale, failure, candidates, cancel, retry]);
+    return { ...progress, plan, stale, candidates, cancel, retry };
+  }, [t, unlisted, plan, evaluable, running, report, stale, failure, candidates, cancel, retry]);
 }
 
 export const AlternatesContext = createContext<ReturnType<typeof useAlternates> | null>(null);

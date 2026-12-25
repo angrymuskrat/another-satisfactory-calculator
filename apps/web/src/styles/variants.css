@@ -366,7 +366,7 @@
   gap: var(--space-2);
 }
 .recipe-effect {
-  margin: var(--space-2) 0 0 48px;
+  margin: var(--space-2) 0 0 calc(36px + var(--space-3));
 }
 .recipe-effect strong {
   color: var(--text-2);

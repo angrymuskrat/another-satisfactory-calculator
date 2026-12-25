@@ -142,7 +142,7 @@ test('настройка: экспорт в файл, импорт с просм
   await expect(region).toContainText('Импорт настройки');
   await expect(region).toBeFocused();
   await region.getByText('Добытчики текущей фабрики').click();
-  await expect(region).toContainText('Буровая установка ур. 1, Компенсатор скважины');
+  await expect(region).toContainText('Буровая установка ур. 1, Нагнетатель давления скважины');
   expect((await draft(page)).settings.enabledRecipeIds).not.toContain('alt-screw');
   await page.getByRole('button', { name: 'Применить настройку', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Импорт настройки из файла', exact: true })).toBeFocused();

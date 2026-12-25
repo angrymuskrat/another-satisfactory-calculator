@@ -25,16 +25,18 @@ export const alternatesOf = (catalog: Catalog, report: AnalysisReport, itemId: s
   report.variants.filter(variant => outputsOf(catalog, variant).includes(itemId));
 
 export type AlternateEffect =
-  | { kind: 'evaluated'; variant: AnalysisVariant; stale: boolean } | { kind: 'timeout'; stale: boolean }
-  | { kind: 'failed' | 'running' | 'waiting' | 'not-checked' };
+  | { kind: 'evaluated'; variant: AnalysisVariant; stale: boolean } | { kind: 'timeout' | 'not-checked'; stale: boolean }
+  | { kind: 'failed' | 'running' | 'waiting' };
 
-/** null — расчёта нет или рецепт уже был включён в рассчитанном плане. */
+/** null — расчёта нет, проверять нечего либо рецепт уже был включён в рассчитанном плане; сбой подбора кандидатов — failed. */
 export function alternateEffect(state: AlternatesState & { candidates: AlternateCandidates }, recipeId: string): AlternateEffect | null {
-  if (!state.candidates.ids.length || (state.kind === 'ready' && state.plan.settings.enabledRecipeIds.includes(recipeId))) return null;
-  if (!state.candidates.ids.includes(recipeId)) return { kind: 'not-checked' };
+  const { plan, stale, candidates } = state;
+  if (!plan || plan.settings.enabledRecipeIds.includes(recipeId)) return null;
+  if (!candidates.ids.length) return state.kind === 'failed' ? { kind: 'failed' } : null;
+  if (!candidates.ids.includes(recipeId)) return { kind: 'not-checked', stale };
   if (state.kind === 'idle') return { kind: 'waiting' };
   if (state.kind !== 'ready') return { kind: state.kind };
-  const { report, stale } = state, variant = report.variants.find(entry => entry.id === recipeId);
+  const { report } = state, variant = report.variants.find(entry => entry.id === recipeId);
   const { status } = variant?.result ?? report.baseline;
   if (status === 'error') return { kind: 'failed' };
   return !variant || status === 'timeout' ? { kind: 'timeout', stale } : { kind: 'evaluated', variant, stale };

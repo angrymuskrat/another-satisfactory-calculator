@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { AlternateEffectNote } from '../apps/web/src/AlternateEffectNote';
+import { AlternatesProvider } from '../apps/web/src/AlternatesProvider';
 import { AlternatesRanking } from '../apps/web/src/AlternatesRanking';
-import { AlternatesContext, findReport, rememberReport, type AlternatesState, type StoredReport } from '../apps/web/src/useAlternates';
+import { AlternatesContext, findReport, rememberReport, type AlternatesProgress, type StoredReport } from '../apps/web/src/useAlternates';
+import type { useSolver } from '../apps/web/src/useSolver';
 import { createDefaultPlan } from '../packages/domain/defaults';
 import { msg } from '../packages/domain/messages';
-import type { Catalog } from '../packages/domain/types';
-import type { AnalysisReport } from '../packages/solver/analysis';
+import type { Catalog, Plan } from '../packages/domain/types';
+import type { AnalysisReport, AnalysisVariant } from '../packages/solver/analysis';
 import { emptyResult } from '../packages/solver/solve';
 import gameCatalog from '../packages/game-data/catalog.json';
 
@@ -43,7 +46,7 @@ describe('раздел «Что дадут альтернативы»', () => {
   const plan = createDefaultPlan(catalog);
   const alternate = catalog.recipes.find(r => r.alternate && r.outputs.some(f => f.itemId === plan.targets[0].itemId))!;
   const live = (html: string) => html.match(/<p class="sr-only" aria-live="polite">([^<]*)<\/p>/)?.[1];
-  const show = (state: AlternatesState, stale = false, ids = [alternate.id]) => renderToStaticMarkup(createElement(AlternatesContext.Provider, { value: { ...state, candidates: { ids, omitted: 0 }, cancel: () => undefined, retry: () => undefined } },
+  const show = (state: AlternatesProgress, stale = false, ids = [alternate.id]) => renderToStaticMarkup(createElement(AlternatesContext.Provider, { value: { ...state, plan, stale, candidates: { ids, omitted: 0 }, cancel: () => undefined, retry: () => undefined } },
     createElement(AlternatesRanking, { catalog, plan, result: baseline, stale, onEnable: () => undefined })));
   const button = (html: string, name: string) => html.match(new RegExp(`<button[^>]*>${name}</button>`))?.[0];
   const variant = { id: alternate.id, label: msg('analysis.alternate', { recipe: { ref: 'recipe', id: alternate.id } }), candidateIds: [alternate.id], result: baseline, summary: null, comparison: null, benefit: 'unknown' as const };
@@ -65,7 +68,7 @@ describe('раздел «Что дадут альтернативы»', () => {
     expect(button(show({ kind: 'failed', message: 'Анализ отменён.' }, true), 'Повторить')).toContain('disabled');
   });
   it('слишком большой план: причина и повтор вместо пустой таблицы', () => {
-    const html = show({ kind: 'ready', plan, stale: false, report: report({ complete: false, omittedCandidates: 5, notes: [msg('analysis.noteAlternatesTooLarge')] }) });
+    const html = show({ kind: 'ready', report: report({ complete: false, omittedCandidates: 5, notes: [msg('analysis.noteAlternatesTooLarge')] }) });
     expect(html).toContain('План слишком велик для оценки альтернатив');
     expect(html).toContain('не означает, что пользы нет');
     expect(html).not.toContain('<table');
@@ -76,14 +79,44 @@ describe('раздел «Что дадут альтернативы»', () => {
   });
   it('незавершённая проба названа тайм-аутом; у отчёта прежнего плана разрешение недоступно', () => {
     const partial = report({ complete: false, variants: [variant] });
-    const fresh = show({ kind: 'ready', plan, stale: false, report: partial });
+    const fresh = show({ kind: 'ready', report: partial });
     expect(fresh).toContain('Время истекло');
     expect(live(fresh)).toContain('готов частично');
-    expect(live(show({ kind: 'ready', plan, stale: false, report: report({ variants: [variant] }) }))).toBe('Рейтинг альтернатив готов.');
+    expect(live(show({ kind: 'ready', report: report({ variants: [variant] }) }))).toBe('Рейтинг альтернатив готов.');
     expect(fresh).toContain('Разницы считаны от повторного решения этого плана');
     expect(fresh).toContain('не означают отсутствие пользы');
     expect(fresh).not.toContain('Нет улучшения');
     expect(button(fresh, 'Разрешить в плане')).not.toContain('disabled');
-    expect(button(show({ kind: 'ready', plan, stale: true, report: partial }, true), 'Разрешить в плане')).toContain('disabled');
+    expect(button(show({ kind: 'ready', report: partial }, true), 'Разрешить в плане')).toContain('disabled');
+  });
+  it('сбой выбора кандидатов назван и не выдан за отсутствие альтернатив', () => {
+    const solver = { selected: { plan: { ...plan, world: {} } as unknown as Plan, result: { ...baseline, status: 'optimal' as const } }, running: false, stale: false };
+    const html = renderToStaticMarkup(createElement(AlternatesProvider, { catalog, solver: solver as unknown as ReturnType<typeof useSolver>, children: createElement(AlternatesRanking, { catalog, plan, result: baseline, stale: false }) }));
+    expect(html).toMatch(/<p role="alert">Не удалось составить список альтернатив[^<]*не означает, что пользы нет/);
+    expect(html).not.toContain('Нет альтернатив для проверки');
+    expect(html).not.toContain('count-badge');
+    expect(html).not.toContain('<button');
+  });
+});
+
+describe('влияние альтернативы на странице предмета', () => {
+  const plan = createDefaultPlan(catalog), recipe = catalog.recipes.find(r => r.id === 'alt-screw')!;
+  const variant: AnalysisVariant = { id: recipe.id, label: msg('analysis.alternate', { recipe: { ref: 'recipe', id: recipe.id } }), candidateIds: [recipe.id], result: baseline, summary: null, comparison: null, benefit: 'unknown' };
+  const note = (state: AlternatesProgress, stale: boolean, ids = [recipe.id]) => renderToStaticMarkup(createElement(AlternatesContext.Provider, { value: { ...state, plan, stale, candidates: { ids, omitted: 0 }, cancel: () => undefined, retry: () => undefined } },
+    createElement(AlternateEffectNote, { plan, recipe }))).replace(/<[^>]+>/g, '');
+
+  it('тайм-аут не выдан за отсутствие пользы, а после правки плана подписан прежним расчётом', () => {
+    const state: AlternatesProgress = { kind: 'ready', report: report({ variants: [variant] }) };
+    expect(note(state, false)).toBe('Не успели оценить: это не означает, что пользы нет');
+    expect(note(state, true)).toBe('Не успели оценить: это не означает, что пользы нет · по прежнему расчёту');
+  });
+  it('не вошедшая в проверку после правки плана подписана прежним расчётом', () => {
+    const state: AlternatesProgress = { kind: 'ready', report: report() };
+    expect(note(state, false, ['alt-iron-wire'])).toBe('Не оценена: не вошла в проверку альтернатив этого плана');
+    expect(note(state, true, ['alt-iron-wire'])).toBe('Не оценена: не вошла в проверку альтернатив этого плана · по прежнему расчёту');
+  });
+  it('разницы названы разницами с повторным решением', () => {
+    const infeasible = { ...variant, result: emptyResult('infeasible', msg('analysis.timeBudgetExhausted')) };
+    expect(note({ kind: 'ready', report: report({ variants: [infeasible] }) }, false)).toMatch(/ · к повторному решению рассчитанного плана$/);
   });
 });

@@ -135,6 +135,7 @@ describe('повторный анализ полного плана', () => {
     plan.targets = [{ itemId: 'water', rate: 1, weight: 1, scale: 1 }];
     const well = { id: 'well', itemId: 'water', kind: 'well' as const, limit: null, count: 1, purity: 1 as const, minerId: '', clock: 100, well: { satellites: [{ purity: 1 as const, count: 1 }] } };
     plan.sources = [well, { ...well, id: 'well-2' }];
+    plan.settings.enabledRecipeIds = ['iron-ingot'];
     plan.settings.disabledExtractorIds = ['resource-well-pressurizer', 'resource-well-extractor'];
     expect(constraintCandidates(catalog, plan).map(c => c.id).filter(id => id.startsWith('extractor:'))).toEqual(['extractor:well']);
     const report = analyze(catalog, plan, highs, { kind: 'constraints', candidateIds: ['extractor:well'] });

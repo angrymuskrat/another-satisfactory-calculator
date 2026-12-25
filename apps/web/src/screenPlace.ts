@@ -1,25 +1,31 @@
 /** Место на экране: прокрутка окна и кнопка, с которой ушли. Лежит в `history.state`, поэтому переживает и перезагрузку. */
 export interface ScreenPlace { top: number; button?: ButtonPlace }
-interface ButtonPlace { text: string; heading: string; index: number; count: number }
+interface ButtonPlace { text: string; section: string; heading: string; index: number; count: number }
 
 const main = () => document.getElementById('main-content');
 
 /** Только имя карточки: в заголовках панелей и групп бывают счётчики, которые меняются, пока игрок на другом экране. */
 const cardHeadingOf = (button: HTMLElement) => button.closest('article')?.querySelector('h1, h2, h3, h4, h5')?.textContent ?? '';
 
-const sameButtons = (text: string, heading: string) => [...main()?.querySelectorAll('button') ?? []]
-  .filter(button => button.textContent === text && button.checkVisibility() && cardHeadingOf(button) === heading);
+/** Раздел результата: такая же ссылка в другом разделе может появиться, пока игрок на другом экране. */
+const sectionOf = (button: HTMLElement) => button.closest<HTMLElement>('[data-section]')?.dataset.section ?? '';
+
+/** В Safari до 17.4 нет `checkVisibility`. */
+const isShown = (button: HTMLElement) => typeof button.checkVisibility === 'function' ? button.checkVisibility() : button.getClientRects().length > 0;
+
+const sameButtons = ({ text, section, heading }: Pick<ButtonPlace, 'text' | 'section' | 'heading'>) => [...main()?.querySelectorAll('button') ?? []]
+  .filter(button => button.textContent === text && sectionOf(button) === section && cardHeadingOf(button) === heading && isShown(button));
 
 export function placeOf(button: HTMLElement): ScreenPlace {
-  const text = button.textContent ?? '', heading = cardHeadingOf(button);
-  const same = sameButtons(text, heading), index = same.indexOf(button as HTMLButtonElement);
-  return { top: window.scrollY, ...(index >= 0 && { button: { text, heading, index, count: same.length } }) };
+  const label = { text: button.textContent ?? '', section: sectionOf(button), heading: cardHeadingOf(button) };
+  const same = sameButtons(label), index = same.indexOf(button as HTMLButtonElement);
+  return { top: window.scrollY, ...(index >= 0 && { button: { ...label, index, count: same.length } }) };
 }
 
 /** Другое число одинаковых кнопок значит, что список изменился и номер указал бы на чужую. */
-function findButton({ text, heading, index, count }: ButtonPlace): HTMLButtonElement | undefined {
-  const same = sameButtons(text, heading);
-  return same.length === count ? same[index] : undefined;
+function findButton(place: ButtonPlace): HTMLButtonElement | undefined {
+  const same = sameButtons(place);
+  return same.length === place.count ? same[place.index] : undefined;
 }
 
 export function placeIn(state: unknown): ScreenPlace | undefined {

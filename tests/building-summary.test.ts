@@ -120,11 +120,11 @@ describe('панель «Завод по типам»', () => {
     expect(text(html(factory([['iron-plate', 1]], [])))).not.toContain('Ещё');
   });
 
-  it('компенсатор и добытчики скважины названы, а не показаны идентификатором', () => {
+  it('нагнетатель и экстракторы скважины названы, а не показаны идентификатором', () => {
     const well: Source = { id: 'well', itemId: 'water', kind: 'well', limit: null, count: 1, purity: 1, minerId: '', clock: 100, well: { satellites: [{ purity: 1, count: 3 }] } };
     const shown = text(html(factory([], [well])));
-    expect(shown).toContain('Добытчик скважины 0 / 3');
-    expect(shown).toContain('Компенсатор скважины 0 / 1');
+    expect(shown).toContain('Экстрактор скважины 0 / 3');
+    expect(shown).toContain('Нагнетатель давления скважины 0 / 1');
     expect(shown).not.toContain('resource-well');
   });
 

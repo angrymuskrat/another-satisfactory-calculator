@@ -20,22 +20,23 @@ export function AlternatesRanking({ catalog, plan, result, stale, allowedRecipeI
   const report = alternates?.kind === 'ready' ? alternates.report : null;
   const running = alternates?.kind === 'running';
   const failure = alternates?.kind === 'failed' ? alternates.message : null;
+  const unlisted = failure !== null && !count;
   const unchecked = !!report && !report.complete && !report.variants.length;
   const notes = report?.notes.map(note => renderMessage(note, t)) ?? [];
   const item = (id: string) => catalog.items.find(i => i.id === id);
   const outputGain = (v: AnalysisVariant) => v.comparison?.outputs.filter(o => plan.targets.some(t => t.itemId === o.itemId)) ?? [];
   const newResources = (v: AnalysisVariant) => v.comparison?.sources.filter(s => s.before < 1e-9 && s.after > 1e-9).map(s => gameName('item', s.itemId, item(s.itemId)?.name ?? s.itemId)) ?? [];
   const groups = useMemo(() => report ? alternateGroups(catalog, report, result) : [], [catalog, report, result]);
-  return <Section id="alternates" title={text.title} count={count}>
+  return <Section id="alternates" title={text.title} count={unlisted ? undefined : count}>
     <FieldHelp label={text.title}><p>{text.hint}</p></FieldHelp>
     {stale && <p className="hint">{text.afterRecalculation}</p>}
-    {!count ? <p className="hint">{text.nothingToCheck}</p> : !stale && !report && !running && failure === null && <p className="hint">{text.waiting}</p>}
+    {unlisted ? null : !count ? <p className="hint">{text.nothingToCheck}</p> : !stale && !report && !running && failure === null && <p className="hint">{text.waiting}</p>}
     <p className="sr-only" aria-live="polite">{running ? text.checking : unchecked ? notes.join(' ') : report ? report.complete ? text.ready : text.readyPartly : ''}</p>
     {running && <p><span className="spinner" />{text.checking}</p>}
     {failure !== null && <p role="alert">{failure}</p>}
     {unchecked && <div className="alert warning"><div>{notes.map((note, i) => <p key={i}>{note}</p>)}</div></div>}
     {report && !unchecked && !report.complete && <p className="alert warning">{text.incomplete}</p>}
-    {alternates && (running || failure !== null || report?.complete === false) && <button type="button" className="secondary-button" disabled={!running && stale} onClick={running ? alternates.cancel : alternates.retry}>{running ? text.cancel : text.retry}</button>}
+    {alternates && !unlisted && (running || failure !== null || report?.complete === false) && <button type="button" className="secondary-button" disabled={!running && stale} onClick={running ? alternates.cancel : alternates.retry}>{running ? text.cancel : text.retry}</button>}
     {report && !unchecked && <>
       <p className="hint">{text.baseline}</p>
       <div className="table-scroll"><table className="alternates-table"><caption className="sr-only">{text.caption}</caption>

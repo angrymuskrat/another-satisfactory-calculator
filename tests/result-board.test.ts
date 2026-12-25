@@ -12,7 +12,7 @@ import { buildOrder, ResultBoard } from '../apps/web/src/ResultBoard';
 
 const catalog = gameCatalog as unknown as Catalog;
 
-it('«Дальше строим» называет компенсатор скважины, а не показывает его идентификатор', () => {
+it('«Дальше строим» называет нагнетатель скважины, а не показывает его идентификатор', () => {
   const plan = createDefaultPlan(catalog);
   plan.targets = [{ itemId: 'water', rate: 10, weight: 1, scale: 1 }];
   plan.sources = [{ id: 'well', itemId: 'water', kind: 'well', limit: null, count: 1, purity: 1, minerId: '', clock: 100, well: { satellites: [{ purity: 1, count: 2 }] } }];
@@ -24,7 +24,7 @@ it('«Дальше строим» называет компенсатор скв
   const graph = buildSchematic(catalog, model, { products }, 'configurations');
   const order = buildOrder(model, graph), progress = constructionDependencies(graph), step = nextBuildStep(order, progress, {});
   const html = renderToStaticMarkup(createElement(ResultBoard, { catalog, plan, result, model, order, built: {}, progress, step, view: 'review', onMark: () => undefined, onShow: () => undefined, onOpenSection: () => undefined }));
-  expect(html.match(/<p class="board-next-name">([^<]*)/)![1]).toBe('Компенсатор скважины');
+  expect(html.match(/<p class="board-next-name">([^<]*)/)![1]).toBe('Нагнетатель давления скважины');
   expect(html).not.toContain('resource-well');
 });
 

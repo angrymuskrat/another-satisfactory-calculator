@@ -19,7 +19,7 @@ function ExtractorTile({ extractor: { id, icon, power, well }, catalog, plan, se
   const name = extractorName(catalog, id, t);
   const enabled = !settings.disabledExtractorIds?.includes(id);
   const unlocked = !world || (well ? world.unlockedMilestoneIds.includes('p2:resource-wells') : world.unlockedBuildingIds.includes(id));
-  const limit = Object.entries(settings.buildingLimits ?? {}).find(([limited]) => limited === id)?.[1];
+  const limit = settings.buildingLimits && Object.hasOwn(settings.buildingLimits, id) ? settings.buildingLimits[id] : undefined;
   const removeLimit = () => {
     setPlan({ ...plan, settings: withoutLimit(settings, id) });
     checkbox.current?.focus();

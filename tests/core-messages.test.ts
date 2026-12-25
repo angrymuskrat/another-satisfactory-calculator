@@ -415,7 +415,7 @@ describe('ошибки домена и подписи источников со�
     expect(explain({ ...flow, importPower: 0.25, reserve: 40 })).toBe('Энергия импорта: 0.25 МВт на единицу потока в минуту. Резерв: 40/мин.');
     expect(explain(flow)).toBe('Энергия внешней поставки неизвестна и исключена. Резерв: 0/мин.');
     const well: Plan['sources'][number] = { id: 'w', itemId: 'water', kind: 'well', limit: null, count: 1, purity: 1, minerId: '', clock: 137.5, reserve: 10, well: { satellites: [{ purity: 0.5, count: 3 }, { purity: 2, count: 1 }] } };
-    expect(explain(well)).toBe('4 спутников; один компенсатор 228.52 МВт. Каждая труба ограничивается отдельно. Резерв: 10/мин.');
+    expect(explain(well)).toBe('4 спутников; один нагнетатель 228.52 МВт. Каждая труба ограничивается отдельно. Резерв: 10/мин.');
     expect(explain({ ...well, itemId: 'iron-ore' })).toBe('Error: Скважина требует спутников и поддерживаемый ресурс: вода, нефть или азот.');
   });
 
@@ -497,9 +497,9 @@ describe('подписи схемы, строительства, источни�
     const result = { status: 'optimal', message: plainText(''), products: [], steps: [], resources: [{ sourceId: 'well', itemId: 'water', rate: 10, limit: 270, power: 150 }], surplus: [],
       power: 0, productionPower: 0, extractionPower: 0, sinkPower: 0, installedPower: 0, objectiveValue: 0, warnings: [], diagnostics: [], maxBalanceError: 0 } as Result;
     const model = buildConstruction(catalog, plan, result);
-    expect(model.extraction.map(g => render(g.name))).toEqual(['Вода · компенсатор', 'Вода · спутники ×0.5', 'Вода · спутники ×2']);
+    expect(model.extraction.map(g => render(g.name))).toEqual(['Вода · нагнетатель', 'Вода · спутники ×0.5', 'Вода · спутники ×2']);
     expect(buildSchematic(catalog, model, { products: [{ itemId: 'water', rate: 10 }] }, 'configurations').nodes.map(n => render(n.label)))
-      .toEqual(['Добытчик скважины', 'Добытчик скважины', 'Компенсатор скважины', 'Готово: Вода']);
+      .toEqual(['Экстрактор скважины', 'Экстрактор скважины', 'Нагнетатель давления скважины', 'Готово: Вода']);
     expect(rendered(() => buildSchematic(catalog, model, { products: [] }, 'types'))).toBe('Не сходится баланс схемы: Вода. Подача 10, расход 0.');
   });
 

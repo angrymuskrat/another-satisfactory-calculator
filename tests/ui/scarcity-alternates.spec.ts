@@ -17,7 +17,7 @@ twoVariants.settings.enabledRecipeIds = ['iron-ingot', 'copper-ingot', 'iron-pla
 twoVariants.settings.beltId = 'belt2';
 
 interface Watch { started: number; live: number; solving: number; overlaps: number; most: number }
-/** Counts evaluation workers and every moment one is alive together with a solver worker. */
+/** `live` counts analysis workers, `overlaps` only those started while a solver worker was alive: a solver started over a running evaluation is not counted. */
 async function watchWorkers(page: Page) {
   await page.addInitScript(() => {
     const Original = window.Worker;
@@ -104,15 +104,22 @@ test('правка плана во время оценки: отчёт преж�
   const ranking = await openSection(page, 'Что дадут альтернативы');
   await expect(ranking.getByRole('button', { name: 'Отменить', exact: true })).toBeVisible();
   await page.getByRole('textbox', { name: 'Название плана' }).fill('Другой');
+  await nav(page, 'Рецепты');
+  await page.getByLabel('Поиск рецептов', { exact: true }).fill('стальной прут');
+  await page.getByRole('checkbox', { name: 'Включить рецепт Альт.: стальной прут', exact: true }).check({ force: true });
+  await nav(page, 'Результаты');
   await expect(page.locator('.stale-notice')).toBeVisible();
   release();
   await expect(ranking.getByRole('table')).toBeVisible({ timeout: 60000 });
+  const enabledMeanwhile = ranking.getByRole('rowheader', { name: 'Альт.: стальной прут', exact: true });
+  await expect(enabledMeanwhile).toBeVisible();
   expect(await allowButtons(page).count()).toBeGreaterThan(0);
   for (const allow of await allowButtons(page).all()) await expect(allow).toBeDisabled();
   expect((await workers(page)).started).toBe(1);
   await calculateButton(page).click();
   await chooseMaximum(page);
   await expect(allowButtons(page).first()).toBeEnabled({ timeout: 60000 });
+  await expect(enabledMeanwhile).toHaveCount(0);
   expect(await workers(page)).toMatchObject({ started: 2, live: 0, overlaps: 0, most: 1 });
 });
 
@@ -328,12 +335,32 @@ test('из узла схемы на страницу винта: вывод и �
   await expect(page).toHaveURL(/item=screw$/);
   const effect = recipeCard(page, 'Альт.: литой винт').locator('.recipe-effect');
   const numbers = `${verdict} · машины ${machines}, мощность ${power} МВт, взвешенное сырьё ${weighted}`;
-  await expect(effect).toHaveText(`${numbers} · к рассчитанному плану`);
+  await expect(effect).toHaveText(`${numbers} · к повторному решению рассчитанного плана`);
   await expect(recipeCard(page, 'Винты').locator('.recipe-effect')).toHaveCount(0);
   await page.getByRole('checkbox', { name: 'Включить рецепт Альт.: литой винт', exact: true }).check({ force: true });
   await expect(effect).toHaveText(`${numbers} · по прежнему расчёту`);
   await page.goBack();
   await expect(page.locator('.status-badge').filter({ hasText: 'Требуется пересчёт' })).toBeVisible();
+  await expect(link).toBeFocused();
+});
+
+test('оценка закончилась на странице предмета: «Назад» возвращает фокус на ссылку шага', async ({ page }) => {
+  test.setTimeout(120000);
+  await seed(page);
+  const release = await holdEvaluation(page);
+  await page.goto('/');
+  await calculateButton(page).click();
+  await chooseMaximum(page);
+  const ranking = await openSection(page, 'Что дадут альтернативы');
+  await expect(ranking.getByRole('button', { name: 'Отменить', exact: true })).toBeVisible({ timeout: 30000 });
+  const link = page.locator('.production-step').getByRole('button', { name: 'Винты', exact: true }).first();
+  await link.click();
+  const effect = recipeCard(page, 'Альт.: литой винт').locator('.recipe-effect');
+  await expect(effect).toHaveText('Оцениваем…');
+  release();
+  await expect(effect).toContainText('к повторному решению', { timeout: 60000 });
+  await page.goBack();
+  await expect(ranking.getByRole('button', { name: 'Винты', exact: true })).toBeVisible();
   await expect(link).toBeFocused();
 });
 

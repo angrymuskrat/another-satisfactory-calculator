@@ -16,7 +16,9 @@ test('равные потоки: схема, выходы, перегрузка 
   await expect(count).toHaveValue('2');
   await expect(count.locator('option')).toHaveText(['2', '3', '4', '6', '8', '9', '12', '16', '18', '24', '27', '36', '54', '81']);
   await expect(schemes).toContainText('нужна возвратная лента');
-  const table = schemes.getByRole('table', { name: 'Конечные выходы' });
+  const table = schemes.getByRole('region', { name: 'Конечные выходы', exact: true }).getByRole('table');
+  await expect(schemes.getByRole('table', { name: 'Конечные выходы' })).toHaveCount(0);
+  await expect(table.locator('th[scope="col"]')).toHaveText(['Выход', 'Доля входа', '%']);
   await expect(table.getByRole('row')).toHaveCount(3);
   await expect(table).toContainText('50');
   await expect(schemes.getByRole('img', { name: 'Граф распределения' })).toBeVisible();
@@ -55,7 +57,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 
     await count.focus();
     await page.keyboard.press('End');
     await expect(count).toHaveValue('81');
-    await expect(schemes.getByRole('table', { name: 'Конечные выходы' }).getByRole('row')).toHaveCount(82);
+    await expect(schemes.getByRole('region', { name: 'Конечные выходы', exact: true }).getByRole('row')).toHaveCount(82);
     for (const name of ['Конечные выходы', 'Прокручиваемая схема']) {
       const area = schemes.getByRole('region', { name, exact: true });
       await area.focus();

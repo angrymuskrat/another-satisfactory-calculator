@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { alternateEffect, alternateGroups, alternatesOf } from '../apps/web/src/alternateGroups';
-import type { AlternatesState } from '../apps/web/src/useAlternates';
+import type { AlternatesProgress } from '../apps/web/src/useAlternates';
 import { createDefaultPlan } from '../packages/domain/defaults';
 import { msg } from '../packages/domain/messages';
 import type { Catalog, Result } from '../packages/domain/types';
@@ -42,18 +42,19 @@ describe('альтернативы по продуктам', () => {
 describe('влияние альтернативы на рассчитанный план', () => {
   const plan = createDefaultPlan(catalog);
   const candidates = { ids: ['alt-screw'], omitted: 0 };
-  const ready = (value: AnalysisReport, stale = false): AlternatesState => ({ kind: 'ready', report: value, plan, stale });
-  const effect = (state: AlternatesState, recipeId = 'alt-screw') => alternateEffect({ ...state, candidates }, recipeId);
+  const ready = (value: AnalysisReport): AlternatesProgress => ({ kind: 'ready', report: value });
+  const effect = (state: AlternatesProgress, recipeId = 'alt-screw', stale = false) => alternateEffect({ ...state, plan, stale, candidates }, recipeId);
 
   it('проверенный вариант отдаётся вместе с признаком прежнего расчёта', () => {
     const value = report([], { variants: [variant('alt-screw', { result: emptyResult('infeasible', msg('analysis.timeBudgetExhausted')) })] });
     expect(effect(ready(value))).toEqual({ kind: 'evaluated', variant: value.variants[0], stale: false });
-    expect(effect(ready(value, true))).toEqual({ kind: 'evaluated', variant: value.variants[0], stale: true });
+    expect(effect(ready(value), 'alt-screw', true)).toEqual({ kind: 'evaluated', variant: value.variants[0], stale: true });
   });
   it('не вошедшая в проверку, не успевшая и сломавшаяся — разные состояния', () => {
-    expect(effect(ready(report([])), 'alt-iron-wire')).toEqual({ kind: 'not-checked' });
+    expect(effect(ready(report([])), 'alt-iron-wire')).toEqual({ kind: 'not-checked', stale: false });
+    expect(effect(ready(report([])), 'alt-iron-wire', true)).toEqual({ kind: 'not-checked', stale: true });
     expect(effect(ready(report(['alt-screw'])))).toEqual({ kind: 'timeout', stale: false });
-    expect(effect(ready(report([], { complete: false }), true))).toEqual({ kind: 'timeout', stale: true });
+    expect(effect(ready(report([], { complete: false })), 'alt-screw', true)).toEqual({ kind: 'timeout', stale: true });
     const error = emptyResult('error', msg('analysis.timeBudgetExhausted'));
     expect(effect(ready(report([], { variants: [variant('alt-screw', { result: error })] })))).toEqual({ kind: 'failed' });
     expect(effect(ready(report([], { baseline: error, complete: false })))).toEqual({ kind: 'failed' });
@@ -62,11 +63,17 @@ describe('влияние альтернативы на рассчитанный 
     expect(effect({ kind: 'running' })).toEqual({ kind: 'running' });
     expect(effect({ kind: 'idle' })).toEqual({ kind: 'waiting' });
     expect(effect({ kind: 'failed', message: 'Анализ отменён.' })).toEqual({ kind: 'failed' });
-    expect(effect({ kind: 'running' }, 'alt-iron-wire')).toEqual({ kind: 'not-checked' });
+    expect(effect({ kind: 'running' }, 'alt-iron-wire')).toEqual({ kind: 'not-checked', stale: false });
   });
   it('рецепт рассчитанного плана и отсутствие расчёта эффекта не имеют', () => {
-    expect(effect(ready(report(['alt-screw'])), plan.settings.enabledRecipeIds[0])).toBeNull();
-    expect(alternateEffect({ kind: 'idle', candidates: { ids: [], omitted: 0 } }, 'alt-screw')).toBeNull();
+    const states: AlternatesProgress[] = [{ kind: 'idle' }, { kind: 'running' }, { kind: 'failed', message: 'Анализ отменён.' }, ready(report(['alt-screw']))];
+    for (const state of states) for (const stale of [false, true]) expect(effect(state, plan.settings.enabledRecipeIds[0], stale), state.kind).toBeNull();
+    const none = { ids: [], omitted: 0 };
+    expect(alternateEffect({ kind: 'idle', plan: null, stale: false, candidates: none }, 'alt-screw')).toBeNull();
+    expect(alternateEffect({ kind: 'idle', plan, stale: false, candidates: none }, 'alt-screw')).toBeNull();
+  });
+  it('несоставленный список кандидатов — сбой, а не отсутствие эффекта', () => {
+    expect(alternateEffect({ kind: 'failed', message: '', plan, stale: false, candidates: { ids: [], omitted: 0 } }, 'alt-screw')).toEqual({ kind: 'failed' });
   });
 });
 

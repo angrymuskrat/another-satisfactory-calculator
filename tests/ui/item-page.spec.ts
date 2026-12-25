@@ -182,6 +182,16 @@ test('из третьего шага инструкции и обратно: в�
   await expectScroll(page, from);
 });
 
+test('браузер без checkVisibility открывает страницу предмета и возвращает фокус на ссылку', async ({ page }) => {
+  await page.addInitScript(() => { Reflect.deleteProperty(Element.prototype, 'checkVisibility'); });
+  await calculate(page);
+  const link = itemLink(page.locator('.production-step').nth(2));
+  const from = await follow(page, link);
+  await page.goBack();
+  await expect(link).toBeFocused();
+  await expectScroll(page, from);
+});
+
 test('ссылки табло и «Продуктов» открывают страницу предмета, «Назад» ведёт на ту же ссылку', async ({ page }) => {
   await calculate(page);
   const products = await openSection(page, 'Готовая продукция');

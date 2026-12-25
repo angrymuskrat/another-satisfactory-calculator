@@ -47,12 +47,12 @@ test('«Технологии»: включённое здание без акц�
   await expect(generator).toContainText('Вырабатывает 75 МВт при 100%');
   await expect(generator).not.toContainText('Мощность зависит от рецепта');
 
-  const pressurizer = tile('Компенсатор скважины');
+  const pressurizer = tile('Нагнетатель давления скважины');
   await expect(pressurizer).toContainText('150 МВт при 100%');
   await expect(pressurizer.locator('.item-icon svg')).toBeVisible();
-  await expect(tile('Добытчик скважины')).toContainText('Своей энергии не потребляет');
-  await expect(tile('Добытчик скважины').locator('.item-icon img')).toBeVisible();
-  await pressurizer.getByText('Компенсатор скважины', { exact: true }).click();
+  await expect(tile('Экстрактор скважины')).toContainText('Своей энергии не потребляет');
+  await expect(tile('Экстрактор скважины').locator('.item-icon img')).toBeVisible();
+  await pressurizer.getByText('Нагнетатель давления скважины', { exact: true }).click();
   await expect(pressurizer.getByRole('checkbox')).not.toBeChecked();
   await expect(pressurizer).toHaveClass(/\boff\b/);
 });

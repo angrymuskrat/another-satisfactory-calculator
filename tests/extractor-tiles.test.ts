@@ -31,7 +31,7 @@ const tile = (plan: Plan, name: string) => tiles(plan).find(html => html.include
 const checkbox = (html: string) => html.match(/<input[^>]*type="checkbox"[^>]*>/)![0];
 const tileClasses = (html: string) => html.match(/class="([^"]*)"/)![1].split(' ');
 
-const NAMES = ['Буровая установка ур. 1', 'Буровая установка ур. 2', 'Буровая установка ур. 3', 'Экстрактор нефти', 'Экстрактор воды', 'Компенсатор скважины', 'Добытчик скважины'];
+const NAMES = ['Буровая установка ур. 1', 'Буровая установка ур. 2', 'Буровая установка ур. 3', 'Экстрактор нефти', 'Экстрактор воды', 'Нагнетатель давления скважины', 'Экстрактор скважины'];
 
 describe('плитки добытчиков', () => {
   it('у семи добытчиков есть включённый флажок доступности и мощность', () => {
@@ -43,17 +43,17 @@ describe('плитки добытчиков', () => {
     }
     const plan = withSettings();
     expect(text(tile(plan, NAMES[0]))).toContain('5 МВт при 100%');
-    expect(text(tile(plan, 'Компенсатор скважины'))).toContain('150 МВт при 100%');
-    expect(text(tile(plan, 'Добытчик скважины'))).toContain('Своей энергии не потребляет');
-    expect(text(tile(plan, 'Добытчик скважины'))).not.toContain('МВт');
+    expect(text(tile(plan, 'Нагнетатель давления скважины'))).toContain('150 МВт при 100%');
+    expect(text(tile(plan, 'Экстрактор скважины'))).toContain('Своей энергии не потребляет');
+    expect(text(tile(plan, 'Экстрактор скважины'))).not.toContain('МВт');
   });
 
   it('выключенный добытчик приглушён, остальные не меняются', () => {
     const plan = withSettings({ disabledExtractorIds: ['resource-well-extractor'] });
-    const off = tile(plan, 'Добытчик скважины');
+    const off = tile(plan, 'Экстрактор скважины');
     expect(checkbox(off)).not.toContain('checked');
     expect(tileClasses(off)).toContain('off');
-    expect(checkbox(tile(plan, 'Компенсатор скважины'))).toContain('checked');
+    expect(checkbox(tile(plan, 'Нагнетатель давления скважины'))).toContain('checked');
   });
 
   it('ограничить количество можно только у зданий производства', () => {
@@ -62,7 +62,7 @@ describe('плитки добытчиков', () => {
     expect(labels.filter(label => NAMES.includes(label))).toEqual([]);
   });
 
-  it.each([['miner-mk1', 'Буровая установка ур. 1'], ['resource-well-pressurizer', 'Компенсатор скважины']])('сохранённый лимит %s виден и снимается, но не правится', (id, name) => {
+  it.each([['miner-mk1', 'Буровая установка ур. 1'], ['resource-well-pressurizer', 'Нагнетатель давления скважины']])('сохранённый лимит %s виден и снимается, но не правится', (id, name) => {
     const plan = withSettings({ buildingLimits: { [id]: 0 } });
     const limited = tile(plan, name);
     expect(text(limited)).toContain('Лимит: 0 шт');
@@ -79,7 +79,7 @@ describe('плитки добытчиков', () => {
 
   it('мир без скважин закрывает обе плитки, но не флажки', () => {
     const plan = inWorld(catalog.miners.map(miner => miner.id), []);
-    for (const name of ['Компенсатор скважины', 'Добытчик скважины']) {
+    for (const name of ['Нагнетатель давления скважины', 'Экстрактор скважины']) {
       const locked = tile(plan, name);
       expect(text(locked)).toContain('Не открыто в мире');
       expect(tileClasses(locked)).toContain('off');
@@ -98,7 +98,7 @@ describe('плитки добытчиков', () => {
   it('подписи переведены на английский', () => {
     vi.stubGlobal('navigator', { languages: ['en-US'] });
     const html = render(ExtractorTiles, withSettings({ buildingLimits: { 'resource-well-pressurizer': 3 } }));
-    for (const part of ['aria-label="Available: Well pressurizer"', 'aria-label="Remove limit: Well pressurizer"', 'Limit: 3 pcs', 'Uses no power of its own']) expect(html).toContain(part);
+    for (const part of ['aria-label="Available: Resource Well Pressurizer"', 'aria-label="Remove limit: Resource Well Pressurizer"', 'Limit: 3 pcs', 'Uses no power of its own']) expect(html).toContain(part);
     expect(html).not.toMatch(/[а-яё]/i);
   });
 });

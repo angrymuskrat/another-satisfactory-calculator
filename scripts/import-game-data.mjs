@@ -126,15 +126,15 @@ const miners = up.miners.map(u => {
 const belts = up.belts.map((u, i) => { const game = byClass.get(beltClass(i)); return {id:u.key_name, name:localized(game), rate:Number(game.mSpeed)/2}; });
 const pipes = up.pipes.map((u,i) => {const game = byClass.get(pipeClass(i)); return {id:u.key_name, name:localized(game), rate:Number(game.mFlowLimit)*60}; });
 
-// У upstream эти файлы названы иначе, чем здания в Docs.
+// У добытчиков каталога нет nameEn, а файлы буровых названы не так, как здания в Docs.
 const iconFiles = {
   'miner-mk1': 'Miner MK1', 'miner-mk2': 'Miner MK2', 'miner-mk3': 'Miner MK3',
   'oil-pump': 'Oil Extractor', 'water-extractor': 'Water Extractor',
-  'nuclear-power-plant': 'Nuclear Power Plant', 'resource-well-extractor': 'Resource Well Extractor',
 };
 const iconTasks = [];
 function addIcon(id, name) {
   const file = Object.hasOwn(iconFiles, id) ? iconFiles[id] : name;
+  if (!file) throw new Error(`Не задано имя файла иконки: ${id}`);
   const asset = tree.find(f => f.path === `images/${file}.png`);
   if (!asset) {report.missingIcons.push(id); return {};}
   iconTasks.push({id, upstreamPath:asset.path, gitBlobSha:asset.sha, size:asset.size});
@@ -172,7 +172,8 @@ for (const id of ['coal-generator', 'fuel-generator', 'nuclear-power-plant']) {
   Object.assign(building, addIcon(id, building.nameEn));
 }
 // Здания скважин не входят в catalog.buildings: их пути читает import-p2-mechanics.mjs из манифеста.
-for (const id of ['resource-well-pressurizer', 'resource-well-extractor']) addIcon(id);
+addIcon('resource-well-pressurizer', 'Resource Well Pressurizer');
+addIcon('resource-well-extractor', 'Resource Well Extractor');
 report.counts.icons = iconTasks.length;
 if (process.argv.includes('--download-icons')) {
   mkdirSync(path('apps/web/public/icons'), {recursive:true});
