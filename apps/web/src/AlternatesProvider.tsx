@@ -4,6 +4,6 @@ import { AlternatesContext, useAlternates } from './useAlternates';
 import type { useSolver } from './useSolver';
 
 /** Состояние оценки живёт здесь, а не в `App`: её ход перерисовывает только читателей контекста, а не таблицы результата. */
-export function AlternatesProvider({ catalog, solver, children }: { catalog: Catalog; solver: ReturnType<typeof useSolver>; children: ReactNode }) {
-  return <AlternatesContext.Provider value={useAlternates(catalog, solver)}>{children}</AlternatesContext.Provider>;
+export function AlternatesProvider({ catalog, solver, scope, children }: { catalog: Catalog; solver: ReturnType<typeof useSolver>; scope: string; children: ReactNode }) {
+  return <AlternatesContext.Provider value={useAlternates(catalog, solver, scope)}>{children}</AlternatesContext.Provider>;
 }

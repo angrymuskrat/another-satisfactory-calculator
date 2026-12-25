@@ -9,7 +9,6 @@ export interface AlternateGroup { itemId: string; variants: AnalysisVariant[] }
 
 const outputsOf = (catalog: Catalog, variant: AnalysisVariant) => catalog.recipes.find(recipe => recipe.id === variant.id)?.outputs.map(output => output.itemId) ?? [];
 
-/** Отчёт уже упорядочен по пользе, поэтому порядок групп — порядок их первых вариантов. */
 export function alternateGroups(catalog: Catalog, report: AnalysisReport, result: Result): AlternateGroup[] {
   const chain = new Set(result.steps.flatMap(step => [...step.inputs, ...step.outputs]).map(flow => flow.itemId));
   const groups = new Map<string, AnalysisVariant[]>();
@@ -28,7 +27,6 @@ export type AlternateEffect =
   | { kind: 'evaluated'; variant: AnalysisVariant; stale: boolean } | { kind: 'timeout' | 'not-checked'; stale: boolean }
   | { kind: 'failed' | 'running' | 'waiting' };
 
-/** null — расчёта нет, проверять нечего либо рецепт уже был включён в рассчитанном плане; сбой подбора кандидатов — failed. */
 export function alternateEffect(state: AlternatesState & { candidates: AlternateCandidates }, recipeId: string): AlternateEffect | null {
   const { plan, stale, candidates } = state;
   if (!plan || plan.settings.enabledRecipeIds.includes(recipeId)) return null;
@@ -46,7 +44,6 @@ export const signed = (value: number, digits = 2) => Math.abs(value) < 1e-6 ? '0
 
 const isUnused = (variant: AnalysisVariant) => variant.benefit === 'none' && hasSolution(variant.result) && !variant.result.steps.some(step => step.recipeId === variant.id);
 
-/** Одни и те же слова и числа для таблицы результата и страницы предмета. */
 export function alternateOutcome({ alternatesRanking: text }: Messages, variant: AnalysisVariant) {
   const { comparison, result, benefit } = variant, unused = isUnused(variant);
   const shown = (value: Delta | undefined, digits?: number) => value ? signed(value.delta, digits) : '—';

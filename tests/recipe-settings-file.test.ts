@@ -94,6 +94,25 @@ describe('файл настройки рецептов', () => {
     const second = prepareWorkspaceRecipeSetup(first.workspace, first.plan, prepareRecipeSettingsImport(catalog, first.plan, file()), 'f1');
     expect('disabledExtractorIds' in second.workspace.factories[0].plan.settings).toBe(false);
   });
+  it('импорт в мире сохраняет в фабрике частоту и лимиты файла, а этап HUB не трогает её собственные', () => {
+    const world = createWorld(catalog, 'Мир', 'w1'), own = configuredPlan();
+    own.settings.clock = 100; own.settings.buildingLimits = { smelter: 1 }; own.settings.disabledExtractorIds = ['miner-mk1'];
+    const factory = createFactory(own, 'f1', world);
+    const workspace = { ...emptyWorkspace(catalog.version), worlds: [world], factories: [factory] };
+    const source = configuredPlan(); source.settings.buildingLimits = { 'miner-mk2': 3 };
+    const importing = (value: typeof source) => prepareWorkspaceRecipeSetup(workspace, factory.plan,
+      prepareRecipeSettingsImport(catalog, factory.plan, parseRecipeSettings(roundTrip(exportRecipeSettings(catalog, value)), catalog)), 'f1');
+    const { workspace: next, plan } = importing(source);
+    expect(next.factories[0].plan.settings).toEqual(plan.settings);
+    expect(next.factories[0].plan.settings).toMatchObject({ clock: 150, buildingLimits: { 'miner-mk2': 3 } });
+    delete source.settings.buildingLimits;
+    expect('buildingLimits' in importing(source).workspace.factories[0].plan.settings).toBe(false);
+
+    const draft = structuredClone(factory.plan);
+    draft.settings.clock = 120; delete draft.settings.buildingLimits; delete draft.settings.disabledExtractorIds;
+    const milestone = prepareWorkspaceRecipeSetup(workspace, draft, prepareRecipeSetup(catalog, draft, ['Schematic_1-1_C'], 'add', 'none'), 'f1');
+    expect(milestone.workspace.factories[0].plan.settings).toMatchObject({ clock: 100, buildingLimits: { smelter: 1 }, disabledExtractorIds: ['miner-mk1'] });
+  });
   it('отклоняет чужие форматы, неизвестные ID и не-HUB/MAM прогресс', () => {
     const file = roundTrip(exportRecipeSettings(catalog, configuredPlan()));
     expect(rendered(() => parseRecipeSettings(roundTrip(createDefaultPlan(catalog)), catalog))).toMatch(/не файл настройки рецептов/);

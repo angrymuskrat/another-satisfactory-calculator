@@ -39,7 +39,7 @@ function render(plan: Plan, report = calculate(plan), edited?: Plan) {
     error: null, startedAt: 0, result: first.result,
     calculate: () => undefined, choose: () => null, preview: () => undefined, showChoices: () => undefined,
   } as unknown as ReturnType<typeof useSolver>;
-  return { html: renderToStaticMarkup(createElement(AlternatesProvider, { catalog, solver, children: createElement(PlanResults, { catalog, plan: edited ?? plan, setPlan: () => undefined, solver, constructionScope: 'test' }) })), output: first.result.products[0]?.rate };
+  return { html: renderToStaticMarkup(createElement(AlternatesProvider, { catalog, solver, scope: '', children: createElement(PlanResults, { catalog, plan: edited ?? plan, setPlan: () => undefined, solver, constructionScope: 'test' }) })), output: first.result.products[0]?.rate };
 }
 
 describe('экран результата при остатке без назначения', () => {

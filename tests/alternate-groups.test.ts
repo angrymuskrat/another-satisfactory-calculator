@@ -13,7 +13,6 @@ const catalog = gameCatalog as Catalog;
 const timeout = emptyResult('timeout', msg('analysis.timeBudgetExhausted'));
 const variant = (id: string, values: Partial<AnalysisVariant> = {}): AnalysisVariant => ({ id, label: msg('analysis.alternate', { recipe: { ref: 'recipe', id } }), candidateIds: [id], result: timeout, summary: null, comparison: null, benefit: 'unknown', ...values });
 const report = (ids: string[], values: Partial<AnalysisReport> = {}): AnalysisReport => ({ kind: 'alternates', baseline: timeout, baselineSummary: null, variants: ids.map(id => variant(id)), noProductionPath: false, complete: true, omittedCandidates: 0, notes: [], ...values });
-/** Only the items of the steps matter for grouping. */
 const chain = (...itemIds: string[]) => ({ ...timeout, steps: [{ inputs: itemIds.map(itemId => ({ itemId, amount: 1 })), outputs: [] }] }) as unknown as Result;
 const shape = (value: AnalysisReport, result: Result) => alternateGroups(catalog, value, result).map(group => [group.itemId, group.variants.map(v => v.id)]);
 

@@ -144,11 +144,12 @@ export function prepareWorkspaceRecipeSetup(workspace: Workspace, current: Plan,
   const preview = previewWorldUpdate(workspace, { ...world, ...nextPlan.world });
   const next = applyWorldUpdate(workspace, preview);
   nextPlan.world = snapshotWorld(preview.after);
-  const { disabledExtractorIds } = nextPlan.settings;
-  const localSettings = ({ disabledExtractorIds: _previous, ...settings }: Settings): Settings => ({ ...settings,
+  const { clock, buildingLimits, disabledExtractorIds } = nextPlan.settings;
+  const fromFile = ({ buildingLimits: _limits, disabledExtractorIds: _disabled, ...settings }: Settings): Settings => ({ ...settings, clock,
+    ...(buildingLimits && { buildingLimits: { ...buildingLimits } }), ...(disabledExtractorIds && { disabledExtractorIds: [...disabledExtractorIds] }) });
+  const localSettings = (settings: Settings): Settings => ({ ...(setup.importedFrom ? fromFile(settings) : settings),
     enabledRecipeIds: [...nextPlan.settings.enabledRecipeIds], enabledBuildingIds: [...nextPlan.settings.enabledBuildingIds],
-    beltId: nextPlan.settings.beltId, pipeId: nextPlan.settings.pipeId,
-    ...(disabledExtractorIds ? { disabledExtractorIds: [...disabledExtractorIds] } : {}) });
+    beltId: nextPlan.settings.beltId, pipeId: nextPlan.settings.pipeId });
   next.factories = next.factories.map(factory => factory.id === activeFactoryId && factory.worldId === world.id
     ? { ...factory, plan: { ...factory.plan, recipeProgress: nextPlan.recipeProgress, settings: localSettings(factory.plan.settings) } } : factory);
   return { workspace: next, plan: nextPlan, preview };

@@ -89,9 +89,23 @@ describe('раздел «Что дадут альтернативы»', () => {
     expect(button(fresh, 'Разрешить в плане')).not.toContain('disabled');
     expect(button(show({ kind: 'ready', report: partial }, true), 'Разрешить в плане')).toContain('disabled');
   });
+  it('неудачный повтор назван, а прежний неполный рейтинг остаётся', () => {
+    const html = show({ kind: 'ready', report: report({ complete: false, variants: [variant] }), retryFailure: 'Проверка остановлена.' });
+    expect(html).toContain('<p role="alert">Проверка остановлена.</p>');
+    expect(html).toContain('<table');
+    expect(html).toContain('<span class="count-badge">1</span>');
+    expect(button(html, 'Повторить')).toBeDefined();
+  });
+  it('разрешение после пересчёта обещано только там, где его можно дать', () => {
+    const state: AlternatesProgress = { kind: 'ready', report: report({ variants: [variant] }) };
+    expect(show(state, true)).toContain('проверятся заново. Тогда их можно будет разрешить в плане.');
+    const overview = renderToStaticMarkup(createElement(AlternatesContext.Provider, { value: { ...state, plan, stale: true, candidates: { ids: [alternate.id], omitted: 0 }, cancel: () => undefined, retry: () => undefined } },
+      createElement(AlternatesRanking, { catalog, plan, result: baseline, stale: true })));
+    expect(overview).toContain('проверятся заново.</p>');
+  });
   it('сбой выбора кандидатов назван и не выдан за отсутствие альтернатив', () => {
     const solver = { selected: { plan: { ...plan, world: {} } as unknown as Plan, result: { ...baseline, status: 'optimal' as const } }, running: false, stale: false };
-    const html = renderToStaticMarkup(createElement(AlternatesProvider, { catalog, solver: solver as unknown as ReturnType<typeof useSolver>, children: createElement(AlternatesRanking, { catalog, plan, result: baseline, stale: false }) }));
+    const html = renderToStaticMarkup(createElement(AlternatesProvider, { catalog, scope: '', solver: solver as unknown as ReturnType<typeof useSolver>, children: createElement(AlternatesRanking, { catalog, plan, result: baseline, stale: false }) }));
     expect(html).toMatch(/<p role="alert">Не удалось составить список альтернатив[^<]*не означает, что пользы нет/);
     expect(html).not.toContain('Нет альтернатив для проверки');
     expect(html).not.toContain('count-badge');

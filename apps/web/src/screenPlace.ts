@@ -1,4 +1,4 @@
-/** Место на экране: прокрутка окна и кнопка, с которой ушли. Лежит в `history.state`, поэтому переживает и перезагрузку. */
+/** Лежит в `history.state`, поэтому только сериализуемые данные: кнопку после возврата ищут заново. */
 export interface ScreenPlace { top: number; button?: ButtonPlace }
 interface ButtonPlace { text: string; section: string; heading: string; index: number; count: number }
 
@@ -45,7 +45,7 @@ const focusIsFree = () => document.activeElement === document.body || !!document
 const USER_INPUT = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
 const RESTORE_LIMIT_MS = 3000;
 
-/** Возвращает место; пока содержимое догружается, повторяет попытку при изменении страницы — недолго и до первого действия пользователя. */
+/** Содержимое может догрузиться позже, и до этого на странице нет ни нужной высоты, ни кнопки: попытка повторяется при её изменениях. */
 export function restorePlace(place: ScreenPlace): () => void {
   let scrolled = false;
   const attempt = () => {

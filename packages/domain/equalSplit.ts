@@ -2,7 +2,7 @@ import type { Distribution, RoutingGraph } from './beltRouting';
 
 export const EQUAL_OUTPUTS = [2, 3, 4, 6, 8, 9, 12, 16, 18, 24, 27, 36, 54, 81] as const;
 
-/** Дерево разделителей без соединителей; что устройств меньше нельзя, не доказано. */
+/** Минимальность числа разделителей не доказана: с полным перебором сверены только глубины 1–3. */
 export function equalSplit(outputs: typeof EQUAL_OUTPUTS[number]): Distribution {
   const graph: RoutingGraph = { nodes: [{ id: 'input', kind: 'input', depth: 0 }], edges: [] };
   let frontier = ['input'];

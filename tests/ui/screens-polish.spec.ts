@@ -49,7 +49,7 @@ test('«Технологии»: включённое здание без акц�
 
   const pressurizer = tile('Нагнетатель давления скважины');
   await expect(pressurizer).toContainText('150 МВт при 100%');
-  await expect(pressurizer.locator('.item-icon svg')).toBeVisible();
+  await expect(pressurizer.locator('.item-icon img')).toBeVisible();
   await expect(tile('Экстрактор скважины')).toContainText('Своей энергии не потребляет');
   await expect(tile('Экстрактор скважины').locator('.item-icon img')).toBeVisible();
   await pressurizer.getByText('Нагнетатель давления скважины', { exact: true }).click();

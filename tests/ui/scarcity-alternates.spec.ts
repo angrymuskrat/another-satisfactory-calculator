@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { createDefaultPlan } from '../../packages/domain/defaults';
 import { chooseMaximum, variantContainer } from './chooseVariant';
 import { openSection } from './sections';
+import { REPORT_CACHE_KEY } from '../../apps/web/src/reportCache';
 
 const plan = createDefaultPlan(catalog);
 plan.mode = 'target';
@@ -175,6 +176,76 @@ test('«Отменить» держится до следующего расчё
   expect(await workers(page)).toMatchObject({ started: 3, live: 1, overlaps: 0, most: 1 });
 });
 
+test('прерванный повтор оставляет неполный рейтинг; кнопка, исчезнув с полным отчётом, отдаёт фокус заголовку раздела', async ({ page }) => {
+  test.setTimeout(150000);
+  await seed(page);
+  await page.route(/analysis\.worker/, async route => {
+    const response = await route.fetch();
+    const partial = 'const __post = self.postMessage.bind(self); self.postMessage = data => __post(data.report ? { ...data, report: { ...data.report, complete: false } } : data);\n';
+    await route.fulfill({ response, body: partial + await response.text() });
+  });
+  await page.goto('/');
+  await calculateButton(page).click();
+  await chooseMaximum(page);
+  const ranking = await openSection(page, 'Что дадут альтернативы');
+  const cancel = ranking.getByRole('button', { name: 'Отменить', exact: true }), retry = ranking.getByRole('button', { name: 'Повторить', exact: true });
+  await expect(retry).toBeVisible({ timeout: 60000 });
+  const rows = await ranking.locator('tbody th[scope="row"]').allInnerTexts();
+  expect(rows.length).toBeGreaterThan(0);
+  await page.unroute(/analysis\.worker/);
+  const release = await holdEvaluation(page);
+  await retry.click();
+  await cancel.click();
+  await expect(retry).toBeVisible();
+  expect(await ranking.locator('tbody th[scope="row"]').allInnerTexts()).toEqual(rows);
+  await retry.focus();
+  await page.keyboard.press('Enter');
+  await expect(cancel).toBeFocused();
+  release();
+  await expect(ranking.getByRole('table')).toBeVisible({ timeout: 60000 });
+  await expect(retry).toHaveCount(0);
+  await expect(ranking.locator('> summary')).toBeFocused();
+});
+
+test('отмена оценки в одной фабрике не отменяет её в другой', async ({ page }) => {
+  test.setTimeout(150000);
+  const withAlternate = structuredClone(plan);
+  withAlternate.settings.enabledRecipeIds.push('alt-screw');
+  await seed(page, withAlternate);
+  await holdEvaluation(page);
+  await page.goto('/');
+  await nav(page, 'Миры и фабрики');
+  await page.getByRole('textbox', { name: 'Название мира', exact: true }).fill('Общий мир');
+  await page.getByRole('button', { name: 'Создать мир из настроек плана', exact: true }).click();
+  await nav(page, 'Рецепты');
+  await page.getByLabel('Поиск рецептов', { exact: true }).fill('литой винт');
+  await page.getByRole('checkbox', { name: 'Включить рецепт Альт.: литой винт', exact: true }).uncheck({ force: true });
+  await nav(page, 'Миры и фабрики');
+  for (const count of [1, 2]) {
+    await page.getByRole('button', { name: 'Сохранить копию текущего плана', exact: true }).click();
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('ficsit-workspace-v1')!).factories.length)).toBe(count);
+  }
+  const openFactory = async (index: number) => {
+    await nav(page, 'Миры и фабрики');
+    await page.getByRole('button', { name: /^Открыть / }).nth(index).click();
+    await nav(page, 'Результаты');
+  };
+  for (const index of [1, 0]) {
+    await openFactory(index);
+    await calculateButton(page).click();
+    await chooseMaximum(page);
+    await expect.poll(() => page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? '{"entries":[]}').entries.filter((entry: { accepted?: unknown }) => entry.accepted).length, REPORT_CACHE_KEY), { timeout: 60000 }).toBe(index ? 1 : 2);
+  }
+  const ranking = await openSection(page, 'Что дадут альтернативы');
+  await ranking.getByRole('button', { name: 'Отменить', exact: true }).click();
+  await expect(ranking.getByRole('alert')).toHaveText('Анализ отменён.');
+  await openFactory(1);
+  await expect(page.locator('p.hint', { hasText: 'Отчёт восстановлен из браузера' })).toBeVisible();
+  const other = await openSection(page, 'Что дадут альтернативы');
+  await expect(other.getByRole('button', { name: 'Отменить', exact: true })).toBeVisible({ timeout: 30000 });
+  await expect(other.getByRole('alert')).toHaveCount(0);
+});
+
 test('быстрый заказ сам оценку не запускает, а начатую прерывает на время своего расчёта', async ({ page }) => {
   await seed(page);
   await watchWorkers(page);
@@ -251,7 +322,6 @@ test('точки обзора Парето с одним планом и раз�
   expect(await points.count()).toBeGreaterThan(1);
   const section = page.locator('[data-section="alternates"]');
   const back = () => page.getByRole('button', { name: 'Вернуться к вариантам', exact: true }).click();
-  /** Every counted candidate has its row. */
   const names = async () => {
     await expect(section.locator('table')).toBeVisible({ timeout: 60000 });
     const rows = await section.locator('tbody th[scope="row"]').allInnerTexts();

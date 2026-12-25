@@ -13,7 +13,7 @@ function lazyError(response: AnalysisResponse): LazyText | null {
   return null;
 }
 
-/** Без плана анализ не запускается, а начатый останавливается. `scope` различает анализы одного плана. */
+/** `scope` различает анализы одного плана: его смена, как и смена плана, останавливает начатый анализ и убирает отчёт. */
 export function useAnalysis(catalog: Catalog, plan: Plan | null, scope = '') {
   const t = useT();
   const fingerprint = useMemo(() => JSON.stringify({ catalog, plan, scope }), [catalog, plan, scope]);
