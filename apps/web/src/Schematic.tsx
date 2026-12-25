@@ -1,10 +1,12 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Fragment, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Maximize2, Minus, Plus, Search, X } from 'lucide-react';
 import type { Catalog } from '../../../packages/domain/types';
 import type { ConstructionModel } from '../../../packages/domain/construction';
 import { buildSchematic, filterSchematicFlows, SCHEMATIC_MIN_FLOW_SHARE, type MachineSpan, type SchematicDestinations, type SchematicEdge, type SchematicMode, type SchematicModel, type SchematicNode } from '../../../packages/domain/schematic';
 import { builtCount, constructionDependencies, type BuiltRanges } from '../../../packages/domain/constructionProgress';
 import { unit } from './controls';
+import { ItemLink } from './ItemLink';
+import { ItemPageContext, type OpenItem } from './screenUrl';
 import { useT } from './i18n';
 import { errorText } from './i18n/errorText';
 import { gameName } from './i18n/gameNames';
@@ -285,6 +287,7 @@ function SchematicView({ catalog, graph, built, mark, dependencies, manual, tran
         {!!progress.get(active.id)?.missing.length && <div className="schematic-blockers"><h4>{t.schematic.suppliersNeeded}</h4>{progress.get(active.id)!.missing.map(m =>
           <button type="button" className="text-button" key={JSON.stringify([m.id, m.index, m.itemId])} onClick={() => goTo(m)}>{(m.itemId !== undefined && item(m.itemId)) ? itemName(m.itemId) : t.schematic.wellLink} ← {renderMessage(m.label, t)}</button>)}</div>}
         {active.configurations.length > 0 && <div className="schematic-configurations">{active.configurations.map(g => <div key={g.id}><strong>{t.schematic.configuration(renderMessage(g.name, t), g.count)}</strong>{g.recipeId && <span>{t.schematic.recipe(gameName('recipe', g.recipeId, catalog.recipes.find(r => r.id === g.recipeId)?.name ?? g.recipeId))}</span>}<span>{t.schematic.configurationSettings(displayClock(g.clock, clockLimit), number(g.activeDuty * 100), g.somersloops ?? 0)}</span><span>{t.schematic.configurationPower(number(g.activePower), number(g.averagePower), number(g.peakPower))}</span>{g.powerEstimated && <span>{t.schematic.powerEstimated}</span>}{beltGroups && <BeltGroups catalog={catalog} group={g} transport={transport} />}</div>)}</div>}
+        {([[t.construction.input, active.inputs], [t.construction.output, active.outputs]] as const).map(([title, flows]) => flows.length > 0 && <p key={title}>{title}: {flows.map((f, index) => <Fragment key={f.itemId}>{index > 0 && ', '}<ItemLink catalog={catalog} itemId={f.itemId} /></Fragment>)}</p>)}
         {active.outputs.filter(f => f.rate > 0).map(f => <p key={f.itemId}>{chainButton(f.itemId)}</p>)}
         <h4>{t.schematic.connectionsTitle}</h4>
         {!!incident.length && <label>{t.schematic.selectEdge} <select value={selectedEdge ?? ''} onChange={e => setSelectedEdge(e.target.value || null)}><option value="">{t.schematic.allConnections}</option>{incident.map(e =>
@@ -307,6 +310,11 @@ export function Schematic({ catalog, model, destinations, mode, scope, built, ma
   const manual = useSchematicPositions(scope, mode, model.fingerprint);
   const dialog = useRef<HTMLDialogElement>(null), expandButton = useRef<HTMLButtonElement>(null);
   const residueTarget = useRef<string | null>(null);
+  const openItem = useContext(ItemPageContext);
+  const openFromDialog: OpenItem | null = openItem && (itemId => {
+    dialog.current?.close();
+    openItem(itemId, expandButton.current!);
+  });
   // Callers rebuild destinations on every render; a new graph would restart the worker layout.
   const destinationsKey = JSON.stringify(destinations);
   const stable = useMemo(() => destinations, [destinationsKey]);
@@ -347,5 +355,5 @@ export function Schematic({ catalog, model, destinations, mode, scope, built, ma
     residueTarget.current = null;
     if (id) document.getElementById('residue-' + id)?.focus();
     else if (document.activeElement === document.body) expandButton.current?.focus();
-  }}>{expanded && content(true)}</dialog></>;
+  }}>{expanded && <ItemPageContext.Provider value={openFromDialog}>{content(true)}</ItemPageContext.Provider>}</dialog></>;
 }

@@ -27,7 +27,8 @@ import { errorText } from './i18n/errorText';
 import { registerCatalogNames } from './i18n/gameNames';
 import { renderMessage } from './i18n/renderMessage';
 import { lazyScreen } from './lazyScreen';
-import { ConstructionViewContext, ItemPageContext, readScreenUrl, screenHref, type ScreenState } from './screenUrl';
+import { ConstructionViewContext, ItemPageContext, readScreenUrl, screenHref, type OpenItem, type ScreenState } from './screenUrl';
+import { focusMainIfLost, placeIn, placeOf, restorePlace, withPlace, type ScreenPlace } from './screenPlace';
 import type { ConstructionView } from './Construction';
 const Recipes = lazyScreen(() => import('./Recipes').then(m => m.Recipes));
 const Technologies = lazyScreen(() => import('./Technologies').then(m => m.Technologies));
@@ -61,9 +62,14 @@ export function App() {
   const [draftIssue, setDraftIssue] = useState<LazyText | null>(null);
   const enteredViaLink = useRef(!!orderHash);
   const [plan, setPlan] = useState<Plan>(() => orderHash ? createDefaultPlan(catalog, t.app.firstPlanName) : loadPersonalDraft());
-  const [{ screen: tab, view, item }, setScreen] = useState<ScreenState>(() => orderHash ? { screen: 'planner', view: 'instruction' } : readScreenUrl(location.search));
+  const [{ screen: tab, view, item, place, fromHistory }, setScreen] = useState<ScreenState & { place?: ScreenPlace; fromHistory?: boolean }>(() => orderHash ? { screen: 'planner', view: 'instruction' } : readScreenUrl(location.search));
   const setTab = (screen: Tab, itemId?: string) => setScreen(state => ({ screen, view: state.view, ...(itemId && { item: itemId }) }));
-  const openItem = useCallback((itemId: string) => setTab('recipes', itemId), []);
+  const openItem = useCallback<OpenItem>((itemId, from) => {
+    // До смены экрана: с `pushState` браузер запоминает прокрутку покинутой записи и на «Назад» возвращает её сам, поверх нашей.
+    history.replaceState(withPlace(history.state, placeOf(from)), '');
+    history.pushState(withPlace(history.state, undefined), '', screenHref({ ...readScreenUrl(location.search), screen: 'recipes', item: itemId }, location));
+    setTab('recipes', itemId);
+  }, []);
   const setView = (next: ConstructionView) => setScreen(state => ({ ...state, view: next }));
   const constructionView = useMemo(() => ({ view, onView: setView }), [view]);
   const [quickOpen, setQuickOpen] = useState(false);
@@ -110,12 +116,18 @@ export function App() {
     window.addEventListener('hashchange', navigate);
     return () => window.removeEventListener('hashchange', navigate);
   }, [orderHash, personalSession]);
-  useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }); }, [tab, item]);
+  useEffect(() => {
+    if (place) return restorePlace(place);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    if (fromHistory) focusMainIfLost();
+  }, [tab, item]);
   // Предпросмотр заказа изолирован от личной работы: его экраны не попадают ни в адрес, ни в историю.
   useEffect(() => {
     if (preview) return;
     const shown = readScreenUrl(location.search);
-    if (shown.screen !== tab || shown.view !== view || shown.item !== item) history.pushState(history.state, '', screenHref({ screen: tab, view, item }, location));
+    if (shown.screen === tab && shown.view === view && shown.item === item) return;
+    history.replaceState(withPlace(history.state, undefined), '');
+    history.pushState(withPlace(history.state, undefined), '', screenHref({ screen: tab, view, item }, location));
   }, [tab, view, item, preview]);
   useEffect(() => {
     if (preview) return;
@@ -126,7 +138,7 @@ export function App() {
         shown.screen = 'planner';
         history.replaceState(history.state, '', screenHref(shown, location));
       }
-      setScreen(shown);
+      setScreen({ ...shown, place: placeIn(history.state), fromHistory: true });
     };
     window.addEventListener('popstate', restore);
     return () => window.removeEventListener('popstate', restore);

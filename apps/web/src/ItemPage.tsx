@@ -1,9 +1,9 @@
-import { useContext, useEffect, useId, useMemo, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, type ReactNode } from 'react';
 import { ArrowLeft, Zap } from 'lucide-react';
 import type { Catalog, Item, Recipe } from '../../../packages/domain/types';
 import { ItemIcon } from './controls';
 import { itemRecipes } from './itemRecipes';
-import { ItemPageContext } from './screenUrl';
+import { ItemLink } from './ItemLink';
 import { useT } from './i18n';
 import { gameName } from './i18n/gameNames';
 
@@ -11,7 +11,6 @@ export function ItemPage({ catalog, item, onList, renderCard, children }: {
   catalog: Catalog; item: Item; onList: () => void; renderCard: (recipe: Recipe, heading: 'h4' | 'h5') => ReactNode; children: ReactNode;
 }) {
   const t = useT();
-  const openItem = useContext(ItemPageContext);
   const { produced, usedIn } = useMemo(() => itemRecipes(catalog, item.id), [catalog, item.id]);
   const titleRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => titleRef.current?.focus({ preventScroll: true }), []);
@@ -20,8 +19,7 @@ export function ItemPage({ catalog, item, onList, renderCard, children }: {
   const productHeading = (productId: string | null) => {
     if (productId === null) return <h4><Zap size={20} aria-hidden="true" />{t.recipes.powerGeneration}</h4>;
     const product = catalog.items.find(entry => entry.id === productId);
-    const name = gameName('item', productId, product?.name ?? productId);
-    return <h4><ItemIcon item={product} size={28} />{openItem && productId !== item.id ? <button type="button" className="item-link" onClick={() => openItem(productId)}>{name}</button> : name}</h4>;
+    return <h4><ItemIcon item={product} size={28} />{productId === item.id ? gameName('item', item.id, item.name) : <ItemLink catalog={catalog} itemId={productId} />}</h4>;
   };
   return <>
     <button type="button" className="text-button" onClick={onList}><ArrowLeft size={16} aria-hidden="true" />{t.recipes.allRecipes}</button>

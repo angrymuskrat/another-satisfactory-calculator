@@ -26,5 +26,6 @@ export function screenHref(state: ScreenState, location: { pathname: string; sea
 }
 
 export const ConstructionViewContext = createContext<{ view: ConstructionView; onView: (view: ConstructionView) => void } | null>(null);
-/** Открывает страницу предмета; null — страница недоступна, название остаётся текстом. */
-export const ItemPageContext = createContext<((itemId: string) => void) | null>(null);
+export type OpenItem = (itemId: string, from: HTMLElement) => void;
+/** Открывает страницу предмета; `from` — кнопка, на которую «Назад» вернёт фокус. null — страница недоступна, название остаётся текстом. */
+export const ItemPageContext = createContext<OpenItem | null>(null);

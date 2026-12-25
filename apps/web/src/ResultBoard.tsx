@@ -8,6 +8,7 @@ import { sourceLabel } from '../../../packages/domain/sourceLabel';
 import { buildingName, type MachineSpan, type SchematicModel, type SchematicNode } from '../../../packages/domain/schematic';
 import { builtCount, type BuiltRanges, type constructionDependencies, type NextBuildStep } from '../../../packages/domain/constructionProgress';
 import { format, ItemIcon, unit } from './controls';
+import { ItemLink } from './ItemLink';
 import { displayNumber } from './displayNumber';
 import { BuildingSummary } from './BuildingSummary';
 import { PlanStatusLine } from './PlanStatusLine';
@@ -112,11 +113,11 @@ export function ResultBoard({ catalog, plan, result, model, order, built, progre
   const entry = step && step.kind !== 'done' ? order.find(e => e.id === step.id) : undefined;
   const current = entry?.group, node = entry?.node, supply = node?.kind === 'source';
   const stepName = node ? renderMessage(node.label, t) : current ? groupName(current) : '';
-  const flows = (title: string, list: ConstructionGroup['averageInputs']) => <div><h4>{title}</h4>{list.length ? <ul>{list.map(f => <li key={f.itemId}><span><ItemIcon item={item(f.itemId)} size={18} />{name(f.itemId)}</span><span className="board-number"><CopyNumber value={f.rate} label={text.flowLabel(stepName, title, name(f.itemId))} suffix={unit(item(f.itemId))} onNotice={showNotice} /></span></li>)}</ul> : <p>{text.none}</p>}</div>;
+  const flows = (title: string, list: ConstructionGroup['averageInputs']) => <div><h4>{title}</h4>{list.length ? <ul>{list.map(f => <li key={f.itemId}><span><ItemIcon item={item(f.itemId)} size={18} /><ItemLink catalog={catalog} itemId={f.itemId} /></span><span className="board-number"><CopyNumber value={f.rate} label={text.flowLabel(stepName, title, name(f.itemId))} suffix={unit(item(f.itemId))} onNotice={showNotice} /></span></li>)}</ul> : <p>{text.none}</p>}</div>;
   const sectionHeading = (id: ResultSectionId, title: string) => <h3><button type="button" aria-label={text.openSection(title)} onClick={() => onOpenSection(id)}>{title}</button></h3>;
   const goalPanel = <div className="board-panel board-goal">{sectionHeading('products', text.goal)}
         {result.products.slice(0, SHOWN_ROWS).map(product => <div className={'board-goal-row' + (result.products.length > 2 ? ' is-compact' : '')} key={product.itemId}>
-          <span className="board-goal-name"><ItemIcon item={item(product.itemId)} size={22} />{name(product.itemId)}</span>
+          <span className="board-goal-name"><ItemIcon item={item(product.itemId)} size={22} /><ItemLink catalog={catalog} itemId={product.itemId} /></span>
           <strong className="board-number">{displayNumber(product.rate)}<small>{unit(item(product.itemId))}</small></strong>
           <span className="board-versus">{goal(product.itemId, product.rate)}</span>
         </div>)}

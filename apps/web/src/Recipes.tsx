@@ -178,7 +178,7 @@ export function Recipes({ catalog, plan, setPlan, store, activeFactoryId, itemId
       </div>
       {openItem && foundItems.length > 0 && <div className="found-items" role="group" aria-labelledby={foundItemsLabelId}>
         <span className="field-label" id={foundItemsLabelId}>{t.recipes.foundItems}</span>
-        {foundItems.slice(0, FOUND_ITEMS_SHOWN).map(entry => <button key={entry.id} type="button" className="found-item" onClick={() => openItem(entry.id)}><ItemIcon item={entry} size={20} />{gameName('item', entry.id, entry.name)}</button>)}
+        {foundItems.slice(0, FOUND_ITEMS_SHOWN).map(entry => <button key={entry.id} type="button" className="found-item" onClick={event => openItem(entry.id, event.currentTarget)}><ItemIcon item={entry} size={20} />{gameName('item', entry.id, entry.name)}</button>)}
         {foundItems.length > FOUND_ITEMS_SHOWN && <span className="hint">{t.recipes.foundItemsShown(FOUND_ITEMS_SHOWN, foundItems.length)}</span>}
       </div>}
       <div className="catalog-notes">

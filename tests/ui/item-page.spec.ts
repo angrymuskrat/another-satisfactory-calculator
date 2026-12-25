@@ -1,4 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { createDefaultPlan } from '../../packages/domain/defaults';
+import { catalog } from './catalog';
+import { REPORT_CACHE_KEY } from '../../apps/web/src/reportCache';
+import { chooseMaximum } from './chooseVariant';
+import { openSection } from './sections';
 import { en } from '../../apps/web/src/i18n/en';
 
 const search = (page: Page) => page.getByLabel('Поиск рецептов', { exact: true });
@@ -126,6 +131,215 @@ test('кнопки предметов не вложены в label, summary и �
   await expect(title(page, 'Вода')).toBeVisible();
   expect(await page.locator('.item-link').count()).toBeGreaterThan(10);
   await expect(page.locator(':is(label, summary, button) .item-link')).toHaveCount(0);
+});
+
+async function calculate(page: Page) {
+  const plan = createDefaultPlan(catalog); plan.mode = 'target';
+  plan.targets = [{ itemId: 'modular-frame', rate: 2, weight: 1, scale: 1 }];
+  plan.settings.enabledRecipeIds = ['iron-ingot', 'iron-plate', 'iron-rod', 'screw', 'reinforced-iron-plate', 'modular-frame'];
+  await page.addInitScript(value => { if (!localStorage.getItem('ficsit-plan-v1')) localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)); }, plan);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+  await chooseMaximum(page);
+  await expect(page.locator('.result-board')).toBeVisible({ timeout: 30_000 });
+}
+const itemLink = (scope: Locator) => scope.locator('.item-link').first();
+const scrollY = (page: Page) => page.evaluate(() => window.scrollY);
+/** Прокрутка читается в момент клика: Playwright сам подводит ссылку, а незаконченный расчёт сдвигает страницу. */
+async function follow(page: Page, link: Locator) {
+  await link.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await page.evaluate(() => window.addEventListener('click', () => { document.documentElement.dataset.clickScroll = String(window.scrollY); }, { capture: true, once: true }));
+  const name = (await link.innerText()).trim();
+  await link.click();
+  await expect(title(page, name)).toBeFocused();
+  expect(await scrollY(page)).toBe(0);
+  return Number(await page.locator('html').getAttribute('data-click-scroll'));
+}
+async function expectScroll(page: Page, wanted: number) {
+  await expect.poll(async () => Math.abs(await scrollY(page) - wanted)).toBeLessThanOrEqual(50);
+}
+
+test('из третьего шага инструкции и обратно: вид, прокрутка, разделы и фокус на месте', async ({ page }) => {
+  await calculate(page);
+  await openSection(page, 'Готовая продукция');
+  const steps = page.locator('.production-step');
+  await steps.first().locator('summary').click();
+  const openStates = () => page.locator('.result-sections details').evaluateAll(nodes => nodes.map(node => (node as HTMLDetailsElement).open));
+  const before = await openStates(), link = itemLink(steps.nth(2));
+  const from = await follow(page, link);
+  expect(from).toBeGreaterThan(300);
+  await page.goBack();
+  await expect(page).toHaveURL(/\?screen=results$/);
+  await expect(link).toBeFocused();
+  await expectScroll(page, from);
+  expect(await openStates()).toEqual(before);
+  await page.goForward();
+  await page.goBack();
+  await expectScroll(page, from);
+  await page.evaluate(() => { location.hash = 'main-content'; });
+  await expect.poll(() => scrollY(page)).toBeLessThan(from - 100);
+  await page.goBack();
+  await expectScroll(page, from);
+});
+
+test('ссылки табло и «Продуктов» открывают страницу предмета, «Назад» ведёт на ту же ссылку', async ({ page }) => {
+  await calculate(page);
+  const products = await openSection(page, 'Готовая продукция');
+  for (const link of [itemLink(page.locator('.board-goal')), itemLink(page.locator('.board-flows')), itemLink(products)]) {
+    const from = await follow(page, link);
+    await page.goBack();
+    await expect(link).toBeFocused();
+    await expectScroll(page, from);
+  }
+});
+
+test('«Назад» после перезагрузки страницы предмета возвращает прокрутку результатов', async ({ page }) => {
+  await calculate(page);
+  await expect.poll(() => page.evaluate(key => localStorage.getItem(key), REPORT_CACHE_KEY)).toContain('modular-frame');
+  const from = await follow(page, itemLink(page.locator('.production-step').nth(2)));
+  await page.reload();
+  await expect(allRecipes(page)).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('.result-board')).toBeVisible({ timeout: 30_000 });
+  await expectScroll(page, from);
+});
+
+test('переход со схемы на весь экран закрывает её, «Назад» не открывает снова', async ({ page }) => {
+  await calculate(page);
+  await page.getByRole('tab', { name: 'Схема', exact: true }).click();
+  const expand = page.getByRole('button', { name: 'На весь экран', exact: true });
+  await expand.click();
+  const dialog = page.getByRole('dialog', { name: 'Схема строительства', exact: true });
+  await dialog.locator('.schematic-node-button').first().click();
+  const from = await scrollY(page), link = itemLink(dialog.locator('.schematic-details')), name = await link.innerText();
+  await link.click();
+  await expect(title(page, name)).toBeFocused();
+  await expect(dialog).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/view=schematic/);
+  await expect(expand).toBeFocused();
+  await expect(dialog).toHaveCount(0);
+  await expectScroll(page, from);
+});
+
+test('переход со схемы в разделе: узел остаётся выбранным', async ({ page }) => {
+  await calculate(page);
+  await page.getByRole('tab', { name: 'Схема', exact: true }).click();
+  await page.locator('.schematic-node-button').first().click();
+  const link = itemLink(page.locator('.schematic-details'));
+  const from = await follow(page, link);
+  await page.goBack();
+  await expect(link).toBeFocused();
+  await expectScroll(page, from);
+});
+
+test('с результатов по меню — верх страницы', async ({ page }) => {
+  await calculate(page);
+  await follow(page, itemLink(page.locator('.production-step').nth(2)));
+  await page.getByRole('navigation').getByRole('button', { name: 'Результаты', exact: true }).click();
+  await expect(page.locator('.result-board')).toBeVisible();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  expect(await scrollY(page)).toBe(0);
+});
+
+test('«Назад» в список рецептов возвращает прокрутку и фокус на ссылку', async ({ page }) => {
+  await page.goto('/?screen=recipes');
+  const link = page.locator('.recipe-card').last().locator('.item-link').first();
+  const from = await follow(page, link);
+  expect(from).toBeGreaterThan(300);
+  await page.goBack();
+  await expect(link).toBeFocused();
+  await expectScroll(page, from);
+});
+
+test('второе «Назад» — из списка в результаты — не теряет фокус', async ({ page }) => {
+  await calculate(page);
+  await page.getByRole('navigation').getByRole('button', { name: 'Рецепты', exact: true }).click();
+  const link = page.locator('.recipe-card .item-link').first();
+  await follow(page, link);
+  await page.goBack();
+  await expect(link).toBeFocused();
+  await page.goBack();
+  await expect(page.locator('.result-board')).toBeVisible();
+  await expect(page.locator('main')).toBeFocused();
+});
+
+test('список без прежних фильтров: фокус не уходит на такую же ссылку в чужой карточке', async ({ page }) => {
+  await page.goto('/?screen=recipes');
+  await search(page).fill('железный прут');
+  const card = page.locator('.recipe-card').filter({ has: page.getByRole('heading', { name: 'Железный прут', exact: true }) });
+  await follow(page, card.getByRole('button', { name: 'Железный слиток', exact: true }));
+  await page.getByRole('navigation').getByRole('button', { name: 'Технологии', exact: true }).click();
+  await page.goBack();
+  await expect(allRecipes(page)).toBeVisible();
+  await page.goBack();
+  await expect(search(page)).toHaveValue('');
+  await expect(page.locator('main .recipe-card').getByRole('button', { name: 'Железный слиток', exact: true }).first()).toBeVisible();
+  await expect(card).toHaveCount(0);
+  expect(await page.evaluate(() => document.activeElement?.matches('main, .catalog-list'))).toBe(true);
+});
+
+test('список короче прежнего: поздние изменения не прокручивают страницу', async ({ page }) => {
+  await page.goto('/?screen=recipes');
+  await page.getByLabel('Сортировка рецептов', { exact: true }).selectOption('category');
+  const groups = page.locator('details.recipe-group');
+  for (const index of [1, 2, 3, 4, 5, 6]) await groups.nth(index).locator('> summary').click();
+  const from = await follow(page, itemLink(groups.nth(6).locator('.recipe-card').last()));
+  await page.getByRole('navigation').getByRole('button', { name: 'Технологии', exact: true }).click();
+  await page.goBack();
+  await expect(allRecipes(page)).toBeVisible();
+  await page.goBack();
+  await expect(search(page)).toBeVisible();
+  const shown = await scrollY(page);
+  expect(shown).toBeLessThan(from - 100);
+  await page.waitForTimeout(3500);
+  await page.evaluate(() => { const block = document.createElement('div'); block.style.height = '20000px'; document.body.append(block); });
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  expect(await scrollY(page)).toBe(shown);
+});
+
+test('предмет, его сырьё и «Назад» — снова первый предмет', async ({ page }) => {
+  await page.goto('/?screen=recipes&item=coal');
+  const link = usedIn(page).locator('.recipe-card').filter({ hasText: 'Расход в минуту' }).getByRole('button', { name: 'Вода', exact: true });
+  const from = await follow(page, link);
+  await page.goBack();
+  await expect(title(page, 'Уголь')).toBeVisible();
+  await expect(page).toHaveURL(/item=coal$/);
+  await expect(link).toBeFocused();
+  await expectScroll(page, from);
+});
+
+test('ссылок нет в предпросмотре заказа, summary, label и карточках узлов', async ({ page }) => {
+  await calculate(page);
+  await expect(itemLink(page.locator('.production-step').first())).toBeVisible();
+  await expect(page.locator(':is(label, summary, button) .item-link')).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Схема', exact: true }).click();
+  await page.locator('.schematic-node-button').first().click();
+  await expect(itemLink(page.locator('.schematic-details'))).toBeVisible();
+  await expect(page.locator('.schematic-node .item-link')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Поделиться заказом' }).click();
+  const field = page.getByRole('textbox', { name: 'Ссылка на заказ' });
+  await expect(field).toHaveValue(/#order=1\./);
+  await page.evaluate(value => { location.hash = value; }, new URL(await field.inputValue()).hash);
+  await expect(page.locator('.quick-order-block')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.item-link')).toHaveCount(0);
+});
+
+test('рецепт с побочным продуктом пересчитан на текущий предмет', async ({ page }) => {
+  await page.goto('/?screen=recipes&item=heavy-oil-residue');
+  const byProduct = catalog.recipes.find(recipe => !recipe.generation && recipe.outputs.findIndex(output => output.itemId === 'heavy-oil-residue') > 0)!;
+  const card = produced(page).locator('.recipe-card').filter({ has: page.getByRole('heading', { name: byProduct.name, exact: true }) });
+  await card.getByText('Подробнее').click();
+  await expect(card.getByRole('combobox')).toHaveValue('heavy-oil-residue');
+});
+
+test('после «Все рецепты» фокус списка виден', async ({ page }) => {
+  await page.goto('/?screen=recipes&item=screw');
+  await allRecipes(page).focus();
+  await page.keyboard.press('Enter');
+  const list = page.getByRole('region', { name: 'Каталог рецептов: список', exact: true });
+  await expect(list).toBeFocused();
+  await expect(list).toHaveCSS('outline-style', 'solid');
 });
 
 test.describe('английский', () => {

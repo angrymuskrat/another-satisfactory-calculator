@@ -326,6 +326,11 @@
   }
 }
 
+.recipe-card > :is(h3, h4, h5) {
+  font-size: var(--text-md);
+  line-height: 1.4;
+}
+.recipe-card > :is(h4, h5),
 .recipe-card .recipe-title :is(h4, h5) {
   margin: 0;
   font-family: var(--font-label);
@@ -342,10 +347,14 @@
 }
 .item-link:hover {
   color: var(--accent-hover);
-  text-decoration-color: currentColor;
+  text-decoration: underline solid currentColor;
 }
 .catalog-list:focus {
   outline: none;
+}
+.catalog-list:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 .found-items {
   display: flex;
