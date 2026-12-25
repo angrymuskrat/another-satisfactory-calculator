@@ -5,10 +5,10 @@ import { createDefaultPlan } from '../../../packages/domain/defaults';
 import { applyWorldUpdate, createFactory, createWorld, grantWorldUnlocks, mergeWorkspace, previewWorldUpdate, snapshotWorld, type World, type Workspace } from '../../../packages/domain/worlds';
 import { parseCatalogWorkspace, WORKSPACE_KEY } from './planStorage';
 import type { useWorldWorkspace } from './useWorldWorkspace';
+import type { FactoryAutosave } from './useFactoryAutosave';
 import { ResearchGuide, ResearchChainView } from './Research';
 import { researchDescription } from '../../../packages/domain/research';
 import { downloadJson as download, normalize } from './controls';
-import { canonicalJson } from './reportCache';
 import { useT } from './i18n';
 import { errorText } from './i18n/errorText';
 import { lazyText, LocalizedError, type LazyText } from './i18n/localized';
@@ -19,12 +19,17 @@ import type { Message } from '../../../packages/domain/messages';
 type Store = ReturnType<typeof useWorldWorkspace>;
 interface Props {
   catalog: Catalog; plan: Plan; setPlan: Dispatch<SetStateAction<Plan>>; store: Store;
-  activeFactoryId: string | null; setActiveFactoryId: (id: string | null) => void;
+  activeFactoryId: string | null; autosave: FactoryAutosave; exclusive: <T>(action: () => Promise<T>) => Promise<T>; draftUnsaved: boolean; onSaveDraft: () => void;
 }
+/** Что откроется вместо текущего плана. */
+type Next = { kind: 'open'; id: string } | { kind: 'new' };
 const toggle = (values: string[], id: string) => values.includes(id) ? values.filter(value => value !== id) : [...values, id];
+/** Автосохранение могло переименовать фабрику после просмотра; состав фабрик по-прежнему сверяется. */
+const withCurrentNames = (workspace: Workspace, preview: ReturnType<typeof previewWorldUpdate>) => ({ ...preview,
+  factories: preview.factories.map(({ id, name }) => ({ id, name: workspace.factories.find(f => f.id === id)?.name ?? name })) });
 const gameNameOf = (kind: GameKind, entry: { id: string; name: string } | undefined, id: string) => entry ? gameName(kind, entry.id, entry.name) : id;
 
-export function Worlds({ catalog, plan, setPlan, store, activeFactoryId, setActiveFactoryId }: Props) {
+export function Worlds({ catalog, plan, setPlan, store, activeFactoryId, autosave, exclusive, draftUnsaved, onSaveDraft }: Props) {
   const t = useT();
   const hubPhaseLine = (lines: Message[]) => {
     const line = lines.find(entry => entry.code === 'research.hubPhase');
@@ -33,7 +38,8 @@ export function Worlds({ catalog, plan, setPlan, store, activeFactoryId, setActi
   const { workspace, ready, busy } = store;
   const [draft, setDraft] = useState<World | null>(null);
   const [preview, setPreview] = useState<ReturnType<typeof previewWorldUpdate> | null>(null);
-  const [selectedWorld, setSelectedWorld] = useState('');
+  const [chosenWorld, setSelectedWorld] = useState<string | null>(null);
+  const [ask, setAsk] = useState<Next | null>(null);
   // Until edited, the suggested name follows the interface language.
   const [nameInput, setName] = useState<string | null>(null);
   const name = nameInput ?? t.worlds.newWorldName;
@@ -46,6 +52,9 @@ export function Worlds({ catalog, plan, setPlan, store, activeFactoryId, setActi
   const editor = useRef<HTMLElement>(null);
   const previewRegion = useRef<HTMLElement>(null);
   const editorTrigger = useRef<HTMLButtonElement | null>(null);
+  const askRegion = useRef<HTMLElement>(null);
+  const askTrigger = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => { if (ask) askRegion.current?.focus(); }, [ask]);
   const editingId = draft?.id;
   useEffect(() => { if (editingId) editor.current?.focus(); else editorTrigger.current?.focus(); }, [editingId]);
   useEffect(() => { if (preview) previewRegion.current?.focus(); }, [preview]);
@@ -55,34 +64,53 @@ export function Worlds({ catalog, plan, setPlan, store, activeFactoryId, setActi
     try { await action(); } catch (e) { setError(lazyText(m => errorText(e, m, m.worlds.saveFailed))); }
   };
   const edit = (next: World) => { setDraft(next); setPreview(null); };
-  const world = workspace.worlds.find(w => w.id === selectedWorld);
   const active = workspace.factories.find(f => f.id === activeFactoryId);
-  const dirty = active && canonicalJson(active.plan) !== canonicalJson(plan);
-  const save = async (next: Workspace, notice: LazyText) => { await store.save(next); setMessage(notice); };
+  const suggested = active ? active.worldId ?? '' : workspace.worlds[0]?.id ?? '';
+  const selectedWorld = chosenWorld !== null && (chosenWorld === '' || workspace.worlds.some(w => w.id === chosenWorld)) ? chosenWorld : suggested;
+  const save = async (change: (current: Workspace) => Workspace, notice: LazyText) => { await store.update(change); setMessage(notice); };
   const addWorld = async (fromPlan: boolean) => {
     const created = createWorld(catalog, name, randomId(), fromPlan ? plan : undefined);
-    await save({ ...workspace, worlds: [...workspace.worlds, created] }, lazyText(m => m.worlds.worldSaved));
+    await save(current => ({ ...current, worlds: [...current.worlds, created] }), lazyText(m => m.worlds.worldSaved));
     setSelectedWorld(created.id);
     setName('');
   };
-  const addFactory = async (copyCurrent: boolean) => {
-    let source = copyCurrent ? plan : createDefaultPlan(catalog, t.app.firstPlanName);
+  const openNow = async (id: string, discard: boolean) => {
+    if (await autosave.open(id, { discard }) === 'blocked') throw new LocalizedError(m => m.saveStatus.notSavedYet);
+  };
+  const addFactory = async (copyCurrent: boolean, discard = false) => {
+    const world = workspace.worlds.find(w => w.id === selectedWorld);
+    let source = copyCurrent ? { ...plan, name: plan.name.trim() || active?.name || t.app.defaultPlanName } : createDefaultPlan(catalog, t.app.firstPlanName);
     // В новой фабрике локальные исключения пусты: доступность задаёт snapshot мира.
     if (!copyCurrent && world) source = { ...source, settings: { ...source.settings,
       enabledRecipeIds: catalog.recipes.map(r => r.id), enabledBuildingIds: catalog.buildings.map(b => b.id),
       beltId: [...catalog.belts].sort((a, b) => b.rate - a.rate)[0].id,
       pipeId: [...catalog.pipes].sort((a, b) => b.rate - a.rate)[0].id,
     } };
-    const factory = createFactory(source, randomId(), world);
-    await save({ ...workspace, factories: [...workspace.factories, factory] }, lazyText(m => m.worlds.factorySaved));
-    setActiveFactoryId(factory.id); setPlan(structuredClone(factory.plan));
+    const id = randomId();
+    await save(current => ({ ...current, factories: [...current.factories, createFactory(source, id, current.worlds.find(w => w.id === world?.id))] }), lazyText(m => m.worlds.factorySaved));
+    await openNow(id, discard);
   };
-  const saveFactory = async () => {
-    if (!active) return;
-    const linked = workspace.worlds.find(w => w.id === active.worldId);
-    const next = createFactory(plan, active.id, linked);
-    await save({ ...workspace, factories: workspace.factories.map(f => f.id === active.id ? next : f) }, lazyText(m => m.worlds.factoryFullySaved));
-    setPlan(current => ({ ...current, ...(linked ? { world: snapshotWorld(linked) } : {}) }));
+  const reload = async () => {
+    if (await autosave.secure() === 'lost') throw new LocalizedError(m => m.saveStatus.leaveBlocked);
+    await exclusive(store.load);
+  };
+  const copyCurrent = async () => {
+    if (activeFactoryId && (await autosave.flush()).kind !== 'saved') throw new LocalizedError(m => m.saveStatus.notSavedYet);
+    await exclusive(() => addFactory(true));
+  };
+  const proceed = async (next: Next, discard: boolean) => {
+    if (next.kind === 'new') await addFactory(false, discard);
+    else {
+      await openNow(next.id, discard);
+      const name = store.current().factories.find(f => f.id === next.id)?.name ?? '';
+      setMessage(lazyText(m => m.worlds.factoryOpened(name)));
+    }
+    setAsk(null);
+  };
+  const leaveTo = async (next: Next, trigger?: HTMLButtonElement) => {
+    if (trigger) askTrigger.current = trigger;
+    if (activeFactoryId ? (await autosave.flush()).kind !== 'saved' : draftUnsaved) { setAsk(next); return; }
+    await exclusive(() => proceed(next, false));
   };
   const grant = (unlock: Unlock) => {
     if (!draft) return;
@@ -94,7 +122,7 @@ export function Worlds({ catalog, plan, setPlan, store, activeFactoryId, setActi
     await run(async () => {
       if (file.size > 8 * 1024 * 1024) throw new LocalizedError(m => m.worlds.workspaceTooLarge);
       const imported = parseCatalogWorkspace(JSON.parse(await file.text()), catalog);
-      await save(mergeWorkspace(workspace, imported, () => randomId()), lazyText(m => m.worlds.workspaceImported));
+      await save(current => mergeWorkspace(current, imported, () => randomId()), lazyText(m => m.worlds.workspaceImported));
     });
     if (input.current) input.current.value = '';
   };
@@ -113,7 +141,7 @@ export function Worlds({ catalog, plan, setPlan, store, activeFactoryId, setActi
     <div className="toolbar-actions" style={{ flexWrap: 'wrap' }}>
       <button className="secondary-button" onClick={() => download(JSON.stringify({ ...workspace, locale: undefined }, null, 2), 'ficsit-workspace.json')} disabled={!ready}>{t.worlds.exportWorkspace}</button>
       <button className="secondary-button" disabled={locked || !!draft} onClick={() => input.current?.click()}>{t.worlds.importWorkspace}</button>
-      <button className="secondary-button" disabled={busy || !!draft} onClick={() => { void store.load(); }}>{t.worlds.reloadWorkspace}</button>
+      <button className="secondary-button" disabled={busy || !!draft} onClick={() => void run(reload)}>{t.worlds.reloadWorkspace}</button>
       {!ready && <button className="secondary-button" onClick={() => { const raw = localStorage.getItem(WORKSPACE_KEY); if (raw) download(raw, 'ficsit-workspace-recovery.json'); }}>{t.worlds.exportRawGuest}</button>}
       <input ref={input} hidden type="file" accept=".json,application/json" aria-label={t.worlds.workspaceFileLabel} onChange={e => void importWorkspace(e.target.files?.[0])} />
     </div>
@@ -129,12 +157,17 @@ export function Worlds({ catalog, plan, setPlan, store, activeFactoryId, setActi
     </fieldset>
     <fieldset disabled={locked || !!draft}><legend><h2>{t.worlds.factoriesLegend}</h2></legend>
       <label>{t.worlds.worldForNewFactory}<select aria-label={t.worlds.worldForNewFactory} value={selectedWorld} onChange={e => setSelectedWorld(e.target.value)}><option value="">{t.worlds.standalonePlan}</option>{workspace.worlds.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
-      <div className="toolbar-actions" style={{ flexWrap: 'wrap' }}><button className={active ? 'secondary-button' : 'primary-button'} disabled={!!dirty} onClick={() => void run(() => addFactory(false))}>{t.worlds.newFactory}</button><button className="secondary-button" onClick={() => void run(() => addFactory(true))}>{t.worlds.saveCopy}</button>
-        {active && <button className="primary-button" onClick={() => void run(saveFactory)}>{t.worlds.saveFactory(active.name)}</button>}</div>
+      <div className="toolbar-actions" style={{ flexWrap: 'wrap' }}><button className="primary-button" onClick={e => { const trigger = e.currentTarget; void run(() => leaveTo({ kind: 'new' }, trigger)); }}>{t.worlds.newFactory}</button><button className="secondary-button" onClick={() => void run(copyCurrent)}>{t.worlds.saveCopy}</button></div>
+      {ask && <section className="unsaved-ask" ref={askRegion} tabIndex={-1} aria-label={t.worlds.unsavedRegion}><h3>{activeFactoryId ? t.worlds.unsavedFactory(plan.name.trim() || active?.name || '') : t.worlds.unsavedDraft(plan.name)}</h3>
+        <p>{activeFactoryId ? t.worlds.unsavedFactoryHint : t.worlds.unsavedDraftHint}</p>
+        <div className="toolbar-actions"><button className="secondary-button" onClick={() => { setAsk(null); askTrigger.current?.focus(); }}>{t.app.cancel}</button>
+          {!activeFactoryId ? <button className="secondary-button" onClick={() => { setAsk(null); onSaveDraft(); }}>{t.draftNotice.save}</button>
+            : autosave.state.kind === 'conflict' ? <button className="secondary-button" onClick={() => void run(async () => { await exclusive(autosave.saveCopy); await leaveTo(ask); })}>{t.saveStatus.saveMineAsCopy}</button>
+              : <button className="secondary-button" onClick={() => void run(() => leaveTo(ask))}>{t.worlds.saveAndContinue}</button>}
+          <button className="danger-button" onClick={() => void run(() => exclusive(() => proceed(ask, true)))}>{activeFactoryId ? t.worlds.continueWithoutEdits : ask.kind === 'new' ? t.worlds.createAndReplace : t.worlds.openAndReplace}</button></div></section>}
       <p className="hint">{t.worlds.factoriesHint}</p>
-      {dirty && <p role="status">{t.worlds.unsavedChanges}</p>}
       {workspace.factories.map(f => <article className="saved-profile" key={f.id}><div><h3>{f.name}{f.id === activeFactoryId ? t.worlds.openedSuffix : ''}</h3><p>{t.worlds.factorySummary(workspace.worlds.find(w => w.id === f.worldId)?.name ?? t.worlds.standalonePlan, f.plan.sources.length)}</p></div>
-        <button className="secondary-button" disabled={!!dirty && f.id !== activeFactoryId} onClick={() => { setPlan(structuredClone(f.plan)); setActiveFactoryId(f.id); setMessage(lazyText(m => m.worlds.factoryOpened(f.name))); }}>{t.worlds.openFactory(f.name)}{dirty && f.id === activeFactoryId ? t.worlds.withoutUnsaved : ''}</button></article>)}
+        <button className="secondary-button" onClick={e => { const trigger = e.currentTarget; void run(() => leaveTo({ kind: 'open', id: f.id }, trigger)); }}>{t.worlds.openFactory(f.name)}</button></article>)}
     </fieldset>
   </section>{draft && <section className="panel" ref={editor} tabIndex={-1} aria-label={t.worlds.draftRegion}><h2>{t.worlds.draftTitle(draft.name)}</h2>
     <p className="hint">{t.worlds.draftHint}</p>
@@ -211,8 +244,7 @@ export function Worlds({ catalog, plan, setPlan, store, activeFactoryId, setActi
       <p className="hint">{t.worlds.previewKeepsHint}</p>
       {!preview.after.overclockUnlocked && <p>{t.worlds.overclockClosedWarning}</p>}
       <button className="primary-button" disabled={locked} onClick={() => void run(async () => {
-        const next = applyWorldUpdate(workspace, preview);
-        await save(next, lazyText(m => m.worlds.progressApplied));
+        await save(current => applyWorldUpdate(current, withCurrentNames(current, preview)), lazyText(m => m.worlds.progressApplied));
         if (active?.worldId === preview.after.id || plan.world?.id === preview.after.id) setPlan(current => ({ ...current, world: snapshotWorld(preview.after) }));
         setDraft(null); setPreview(null);
       })}>{t.worlds.applyToFactories(preview.factories.length)}</button>

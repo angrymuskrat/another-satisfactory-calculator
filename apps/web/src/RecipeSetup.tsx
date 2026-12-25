@@ -7,6 +7,7 @@ import { extractors } from '../../../packages/domain/extractors';
 import { extractorName } from './extractorName';
 import { downloadJson } from './controls';
 import type { useWorldWorkspace } from './useWorldWorkspace';
+import type { FactoryAutosave } from './useFactoryAutosave';
 import { HubBoard, MamBoard, type HubPhase } from './ProgressBoard';
 import { useT } from './i18n';
 import { errorText } from './i18n/errorText';
@@ -15,9 +16,9 @@ import { gameName, nameCollator } from './i18n/gameNames';
 
 export interface RecipeSetupProps {
   catalog: Catalog; plan: Plan; setPlan: Dispatch<SetStateAction<Plan>>;
-  store: ReturnType<typeof useWorldWorkspace>; activeFactoryId: string | null;
+  store: ReturnType<typeof useWorldWorkspace>; transact: FactoryAutosave['transact']; activeFactoryId: string | null;
 }
-export function RecipeSetup({ catalog, plan, setPlan, store, activeFactoryId }: RecipeSetupProps) {
+export function RecipeSetup({ catalog, plan, setPlan, store, transact, activeFactoryId }: RecipeSetupProps) {
   const t = useT();
   const selectable = useMemo(() => catalog.unlocks?.filter(u => ['hub', 'mam'].includes(unlockOrigin(u))) ?? [], [catalog]);
   const signature = JSON.stringify(plan.world?.unlockedMilestoneIds ?? plan.recipeProgress?.unlockIds ?? []);
@@ -34,8 +35,9 @@ export function RecipeSetup({ catalog, plan, setPlan, store, activeFactoryId }: 
   const fileInput = useRef<HTMLInputElement>(null);
   const importButton = useRef<HTMLButtonElement>(null);
   const world = store.workspace.worlds.find(w => w.id === plan.world?.id);
-  const workspaceSignature = JSON.stringify(store.workspace);
-  const previewWorkspace = useRef('');
+  // Только мир: автосохранение меняет фабрики, и просмотр от этого не устаревает.
+  const worldSignature = JSON.stringify(world);
+  const previewWorld = useRef<string | undefined>('');
   useEffect(() => { setIds((JSON.parse(signature) as string[]).filter(id => selectable.some(u => u.id === id))); setPreview(null); }, [signature, selectable, plan.world?.id]);
   useEffect(() => { if (preview) previewRegion.current?.focus(); }, [preview]);
   const change = (values: string[], on: boolean) => {
@@ -56,7 +58,7 @@ export function RecipeSetup({ catalog, plan, setPlan, store, activeFactoryId }: 
     try {
       const next = build();
       if (world) prepareWorkspaceRecipeSetup(store.workspace, plan, next, activeFactoryId);
-      previewWorkspace.current = workspaceSignature; setPreview(next);
+      previewWorld.current = worldSignature; setPreview(next);
     } catch (e) { setError(lazyText(m => errorText(e, m, m.recipeSetup.prepareFailed))); }
   };
   const prepare = (operation: SetupOperation, button: HTMLButtonElement, disksOnly = false) =>
@@ -76,7 +78,7 @@ export function RecipeSetup({ catalog, plan, setPlan, store, activeFactoryId }: 
     } catch (e) { setMessage(null); setError(lazyText(m => e instanceof SyntaxError ? m.recipeSetup.notJson : errorText(e, m, m.recipeSetup.readFailed))); return; }
     preparePreview(() => prepareRecipeSettingsImport(catalog, plan, parseRecipeSettings(value, catalog)), importButton.current);
   };
-  const stale = !!preview && (JSON.stringify(plan) !== JSON.stringify(preview.before) || previewWorkspace.current !== workspaceSignature);
+  const stale = !!preview && (JSON.stringify(plan) !== JSON.stringify(preview.before) || previewWorld.current !== worldSignature);
   const apply = async () => {
     if (!preview || inFlight.current) return;
     inFlight.current = true; setSaving(true); setError(null);
@@ -84,12 +86,18 @@ export function RecipeSetup({ catalog, plan, setPlan, store, activeFactoryId }: 
       if (stale) throw new LocalizedError(m => m.recipeSetup.stalePreviewError);
       let next = applyRecipeSetup(plan, preview);
       if (world) {
-        const update = prepareWorkspaceRecipeSetup(store.workspace, plan, preview, activeFactoryId);
-        await store.save(update.workspace); next = update.plan;
+        await transact(current => {
+          const update = prepareWorkspaceRecipeSetup(current, plan, preview, activeFactoryId);
+          next = update.plan;
+          return update.workspace;
+        });
       }
       // Асинхронное сохранение мира не должно перезаписать новый план/заказ пользователя.
       setPlan(current => JSON.stringify(current) === JSON.stringify(preview.before) ? next
-        : current.world?.id === next.world?.id && next.world ? { ...current, world: next.world } : current);
+        : current.world?.id !== next.world?.id || !next.world ? current
+          // Правка заказа во время записи: включённые рецепты уже в фабрике, и следующее автосохранение не должно их вернуть.
+          : JSON.stringify(current.settings) === JSON.stringify(preview.before.settings) ? { ...current, world: next.world, settings: next.settings, recipeProgress: next.recipeProgress }
+            : { ...current, world: next.world });
       setPreview(null); { const imported = !!preview.importedFrom, inWorld = !!world; setMessage(lazyText(m => imported ? (inWorld ? m.recipeSetup.importedSavedInWorld : m.recipeSetup.importedApplied) : inWorld ? m.recipeSetup.savedInWorld : m.recipeSetup.applied)); };
       trigger.current?.focus();
     } catch (e) { setError(lazyText(m => errorText(e, m, m.recipeSetup.applyFailed))); }
