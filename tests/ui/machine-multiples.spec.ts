@@ -186,3 +186,19 @@ test('блок ушёл из-под фильтра: фокус переходи�
   await expect(block(page)).toHaveCount(0);
   expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('BUTTON');
 });
+
+test('отметка на схеме при правке не сбрасывает масштаб, карточку и фокус', async ({ page }) => {
+  await open(page);
+  await (await form(page)).getByRole('button', { name: 'Только этот блок', exact: true }).click();
+  await page.getByRole('tab', { name: 'Схема', exact: true }).click();
+  const graph = page.getByRole('region', { name: 'Схема строительства', exact: true }), zoom = graph.getByRole('button', { name: 'Масштаб 100 процентов', exact: true });
+  await zoom.click();
+  await graph.getByRole('button', { name: 'Увеличить масштаб', exact: true }).click();
+  await expect(zoom).toHaveText('110%');
+  await graph.locator('[data-building-id="assembler"] .schematic-node-button').click();
+  const box = graph.locator('.schematic-details').getByRole('checkbox', { name: /^Построено/ });
+  await box.check();
+  await expect(box).toBeChecked();
+  await expect(zoom).toHaveText('110%');
+  await expect(box).toBeFocused();
+});

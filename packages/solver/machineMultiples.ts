@@ -13,6 +13,8 @@ export const MULTIPLE_MIN = 2;
 export const MULTIPLE_MAX = 100;
 export const isMultiple = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= MULTIPLE_MIN && (value as number) <= MULTIPLE_MAX;
 
+export const sameMultiples = (a: MachineMultiples, b: MachineMultiples) => Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([id, n]) => b[id] === n);
+
 export type MultipleBlock = 'belts' | 'extraction' | 'sink' | 'generator' | 'existing' | 'fixedClock';
 export type MultipleTarget = { groupId: string } | { buildingId: string };
 

@@ -93,6 +93,16 @@ describe('форма «кратно N» у блока', () => {
     expect(disabled(html)).toEqual([true, true]);
     expect(text(html)).toContain('Лимит зданий «Конструктор» — 79, нужно 80.');
   });
+  it('возврат блока, который вместе с правкой другого превысит лимит, выключен с причиной', () => {
+    // Стержни округлены 1 → 100 на 1%: их пик растёт до 0,91 МВт и съедает запас, оставленный пластинами.
+    const source = factory(plan => {
+      plan.settings.enabledRecipeIds = ['iron-plate', 'iron-rod']; plan.settings.peakPowerLimit = 308.1;
+      plan.targets.push({ itemId: 'iron-rod', rate: 0.2, weight: 1, scale: 1 });
+    });
+    const html = form(source, '4', { current: { 'recipe:iron-plate': 4, 'recipe:iron-rod': 100 } });
+    expect(text(html)).toContain('Вернуть расчётное число нельзя.');
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Вернуть расчётное число: 77</);
+  });
   it('на 1% говорит, что машины будут простаивать', () => {
     expect(text(form(factory(plan => { plan.targets[0].rate = 0.4; }), '4'))).toContain('Частота упрётся в 1%: машины будут работать 50% времени.');
   });

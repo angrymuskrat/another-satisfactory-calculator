@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { ConstructionModel } from '../../../packages/domain/construction';
 import type { MachineSpan } from '../../../packages/domain/schematic';
-import type { MachineMultiples } from '../../../packages/solver/machineMultiples';
+import { sameMultiples, type MachineMultiples } from '../../../packages/solver/machineMultiples';
 import { useT } from './i18n';
 import { lazyText, type LazyText } from './i18n/localized';
 import { changeMultiples, defaultScope, readState, updateState, withoutExcess, type SavedState } from './constructionStore';
@@ -17,12 +17,14 @@ export function useConstructionMarks(model: ConstructionModel, scope = defaultSc
     catch { return { state: { ranges: {}, multiples: {} } as SavedState, error: lazyText(m => m.useConstructionMarks.loadFailed) as LazyText | null }; }
   });
   return useMemo(() => {
+    // Storage is parsed anew on every write; a new `multiples` object would rebuild the model and lay the schematic out again.
+    const settled = (state: SavedState): SavedState => sameMultiples(state.multiples, saved.state.multiples) ? { ...state, multiples: saved.state.multiples } : state;
     const update = (change: (state: SavedState) => SavedState) => {
       try {
         // After a failed write the unsaved state on the screen is the newer one.
-        setSaved({ state: updateState(localStorage, model, scope, saved.error ? () => change(saved.state) : change), error: null });
+        setSaved({ state: settled(updateState(localStorage, model, scope, saved.error ? () => change(saved.state) : change)), error: null });
       }
-      catch { setSaved({ state: withoutExcess(model, change(saved.state)), error: lazyText(m => m.useConstructionMarks.saveFailed) }); }
+      catch { setSaved({ state: settled(withoutExcess(model, change(saved.state))), error: lazyText(m => m.useConstructionMarks.saveFailed) }); }
     };
     const updateRanges = (change: (ranges: BuiltRanges) => BuiltRanges) => update(state => ({ ...state, ranges: change(state.ranges) }));
     return {
