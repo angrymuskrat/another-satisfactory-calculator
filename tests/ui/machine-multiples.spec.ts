@@ -111,6 +111,28 @@ test('сохранённая правка, не прошедшая провер�
   await expect(notice(page).getByRole('alert')).toContainText('применить нельзя');
   await notice(page).getByRole('button', { name: 'Убрать правку', exact: true }).click();
   await expect(notice(page).getByRole('alert')).toHaveCount(0);
+  await expect(notice(page)).toBeFocused();
+  await expect(notice(page).getByRole('status')).toHaveText('Показаны расчётные числа машин.');
+});
+
+test('возврат без отметок подтверждён в области, куда переходит фокус', async ({ page }) => {
+  await open(page);
+  await expect(notice(page)).toHaveText('');
+  await (await form(page)).getByRole('button', { name: 'Только этот блок', exact: true }).click();
+  await notice(page).getByRole('button', { name: 'Вернуть расчётные числа', exact: true }).press('Enter');
+  await expect(copy(page, 'число машин')).toHaveText('2');
+  await expect(notice(page)).toBeFocused();
+  await expect(notice(page).getByRole('status')).toHaveText('Показаны расчётные числа машин.');
+});
+
+test('введённое N держится после смены заказа', async ({ page }) => {
+  await open(page);
+  await (await form(page)).getByRole('textbox', { name: 'Кратно' }).fill('5');
+  await page.getByRole('button', { name: 'Цели и ограничения', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Количество продукта 1', exact: true }).fill('5');
+  await build(page);
+  await expect(copy(page, 'число машин')).toHaveText('1');
+  await expect((await form(page)).getByRole('textbox', { name: 'Кратно' })).toHaveValue('5');
 });
 
 test('добыча и схема: правка в добыче недоступна, схема показывает изменённое число', async ({ page }) => {

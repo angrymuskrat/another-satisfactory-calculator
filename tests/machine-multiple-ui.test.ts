@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import gameCatalog from '../packages/game-data/catalog.json';
-import { MultipleForm, MultipleNotice, editedModel, multipleField, type MultipleEdit, type Reclocked } from '../apps/web/src/MachineMultiple';
+import { MachineMultiple, MultipleForm, MultipleNotice, editedModel, multipleField, type MultipleEdit, type Reclocked } from '../apps/web/src/MachineMultiple';
 import { Results } from '../apps/web/src/Results';
 import { defaultScope, storageKey } from '../apps/web/src/constructionStore';
 import { format } from '../apps/web/src/controls';
@@ -33,10 +33,11 @@ function factory(change: (plan: Plan) => void = () => {}) {
 }
 type Factory = ReturnType<typeof factory>;
 const text = (markup: string) => markup.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-function form(source: Factory, value: string, { built = {}, current = {}, group: change = {} }: { built?: BuiltRanges; current?: MachineMultiples; group?: Partial<ConstructionGroup> } = {}) {
+type FormState = { built?: BuiltRanges; current?: MachineMultiples; group?: Partial<ConstructionGroup> };
+function form(source: Factory, value: string, { built = {}, current = {}, group: change = {} }: FormState = {}, component = MultipleForm) {
   const shown = editedModel(catalog, source.plan, source.base, source.result, current).model;
   const edit: MultipleEdit = { catalog, plan: source.plan, base: source.base, result: source.result, shown, current, field: multipleField(value), onApply: () => {} };
-  return renderToStaticMarkup(createElement(MultipleForm, { edit, group: { ...shown.production.find(g => g.id === 'recipe:iron-plate')!, ...change }, built }));
+  return renderToStaticMarkup(createElement(component, { edit, group: { ...shown.production.find(g => g.id === 'recipe:iron-plate')!, ...change }, built }));
 }
 const disabled = (html: string) => [...html.matchAll(/<button[^>]*>/g)].map(m => m[0].includes('disabled'));
 
@@ -57,6 +58,18 @@ describe('форма «кратно N» у блока', () => {
     expect(text(html)).toContain('80 → 78 машин');
     expect(text(html)).toContain('Отметки снимутся у 2 машин.');
     expect(text(html)).toContain('Вернуть расчётное число: 77');
+  });
+  it('до возврата называет число отметок, которые снимутся в этом блоке', () => {
+    const shown = text(form(factory(), '4', { built: { 'recipe:iron-plate': [[0, 80]] }, current: { 'recipe:iron-plate': 4 } }));
+    expect(shown).toContain('Вернуть расчётное число: 77');
+    expect(shown).toContain('При возврате отметки снимутся у 3 машин.');
+  });
+  it('возврат, не снимающий отметок, о них не предупреждает', () => {
+    expect(text(form(factory(), '4', { built: { 'recipe:iron-plate': [[0, 77]] }, current: { 'recipe:iron-plate': 4 } }))).not.toContain('снимутся');
+  });
+  it('в заголовке метка правки отделена от названия пробелом', () => {
+    const html = form(factory(), '4', { current: { 'recipe:iron-plate': 4 } }, MachineMultiple);
+    expect(html.replace(/<[^>]+>/g, '')).toBe('Число машин, кратное N кратно 4');
   });
   it('блок, уже кратный N, не меняется', () => {
     const html = form(factory(), '7');

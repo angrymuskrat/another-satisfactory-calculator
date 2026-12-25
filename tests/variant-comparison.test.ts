@@ -162,6 +162,13 @@ describe('сравнение вариантов производства', () =>
     expect(values(rebuild)).toEqual([0, own(variants[0]) - own(variants[1])]);
   });
 
+  it('машины, построенные сверх расчётного числа, на месте у выбранного варианта и лишние у остальных', () => {
+    const f = fixture();
+    const variants = [variant(f, 'a', { machines: 6 }), variant(f, 'b', { machines: 10 })];
+    const rebuild = row(compareVariants(f.catalog, variants, 'b', [{ buildingId: 'constructor', recipeId: 'plate', count: 12 }]).rows, 'rebuild');
+    expect(values(rebuild)).toEqual([6, 0]);
+  });
+
   it('логистика есть, только если у всех вариантов есть расстановка лент', () => {
     const f = fixture();
     const network = { itemId: 'ore', nodes: [{ id: 's', kind: 'supply' as const }, { id: 'p', kind: 'split' as const }, { id: 'm', kind: 'merge' as const }, { id: 'd', kind: 'demand' as const }],

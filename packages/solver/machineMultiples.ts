@@ -41,7 +41,6 @@ export function withMultiple(plan: Plan, model: ConstructionModel, current: Mach
 
 export type AdjustedResult = { result: Result; errors: [] } | { result: null; errors: Message[] };
 
-/** Rounds machine counts of a solved plan, lowers their clocks and passes the outcome through the independent validator. */
 export function applyMachineMultiples(catalog: Catalog, input: Plan, result: Result, multiples: MachineMultiples): AdjustedResult {
   const wanted = new Map(Object.entries(multiples));
   if (!wanted.size) return { result, errors: [] };

@@ -1531,6 +1531,7 @@ export const en: Messages = {
       converter: 'Converters', 'quantum-encoder': 'Quantum Encoders',
     } as Record<string, string>,
     restore: (count: number) => `Restore the calculated count: ${count}`,
+    restoreRemoves: (count: number) => `Restoring will remove the built mark from ${countOf(count, 'machine', 'machines')}.`,
     unavailable: {
       belts: 'Unavailable while belt routing is on: the belt layout is calculated for the exact machine count.',
       extraction: 'Unavailable for extraction: the nodes set the number of extractors, the source settings set the clock.',
