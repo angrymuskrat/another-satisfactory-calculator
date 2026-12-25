@@ -138,6 +138,18 @@ describe('запись поверх последней версии', () => {
     expect(rates(stored())[0]).toBe(steel.plan.targets[0]!.rate);
   });
 
+  it('об отправке сообщается только перед самой записью и с фабрикой, поверх которой пишется план', async () => {
+    const { io, elsewhere } = storage(workspace), lost = withRate(steel, 77), over: number[] = [];
+    const note = (factory: Factory) => over.push(factory.plan.targets[0]!.rate);
+    const offline = { ...io, reread: () => Promise.reject(new TypeError('Failed to fetch')) };
+    expect((await saveFactoryOver(offline, steel, withRate(steel, 80), [lost.plan], note)).kind).toBe('failed');
+    expect((await saveFactoryOver(io, steel, { ...steel, plan: { ...steel.plan, catalogVersion: 'другая' } }, [], note)).kind).toBe('invalid');
+    expect(over).toEqual([]);
+    elsewhere(replace(lost));
+    expect((await saveFactoryOver(io, steel, withRate(steel, 80), [lost.plan], note)).kind).toBe('saved');
+    expect(over).toEqual([77]);
+  });
+
   it('второй отказ подряд — сбой, а не бесконечный повтор', async () => {
     const { io } = storage(workspace);
     let writes = 0;

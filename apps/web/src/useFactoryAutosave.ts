@@ -6,7 +6,7 @@ import { createFactoryAutosave, type SaveState } from './factoryAutosave';
 import { messages } from './i18n';
 import { LocalizedError } from './i18n/localized';
 import { randomId } from './randomId';
-import { reportCacheScope } from './reportCache';
+import { canonicalJson, reportCacheScope } from './reportCache';
 import { browserStorage } from './scopedStorage';
 import { clearUnsaved, readUnsaved, writeUnsaved } from './unsavedPlan';
 import type { useWorldWorkspace } from './useWorldWorkspace';
@@ -18,6 +18,10 @@ interface Session {
   /** Сохранённая фабрика, от которой идёт правка: с ней сравнивается хранилище при записи. */
   base: Factory;
   sent: Plan[];
+  /** Последний план, попавший в копию: если следующий не поместился, в браузере лежит этот. */
+  copied?: Plan;
+  /** Пользователь отказался от правок: ответ на начатую запись не должен вернуть их копию. */
+  discarded?: boolean;
   /** Последний учтённый план; отличие от него — новая правка. */
   handled: Plan;
   saver: ReturnType<typeof createFactoryAutosave>;
@@ -25,6 +29,10 @@ interface Session {
 /** `kept` — не записано, но есть читаемая копия в браузере; `lost` — правки только на странице. */
 export type LeaveState = 'saved' | 'kept' | 'lost';
 const NAME_LIMIT = 100;
+/** Сколько уход ждёт записи: зависший сервер не должен его задерживать. */
+const LEAVE_WAIT_MS = 2000;
+/** Перед каждой отправкой хранилище перечитано, поэтому неизвестна судьба только последних. */
+const withSent = (sent: Plan[], plan: Plan) => [...sent.filter(known => known !== plan), plan].slice(-2);
 function copyName(name: string): string {
   const { copyName: label } = messages().saveStatus;
   return label(name.trim().slice(0, NAME_LIMIT - label('').length));
@@ -37,6 +45,8 @@ export function useFactoryAutosave({ catalog, store, factoryId, setFactoryId, pl
   enabled: boolean; loadDraft: () => Plan; onMissing: () => void;
 }) {
   const [state, setState] = useState<SaveState>({ kind: 'saved', at: null });
+  /** Сбой остаётся на экране, пока идёт повтор: иначе полоса мигала бы на каждой правке. */
+  const [problem, setProblem] = useState<SaveState | null>(null);
   const [copyKept, setCopyKept] = useState(true);
   const [restoredLoad, setRestoredLoad] = useState(0);
   const session = useRef<Session | null>(null);
@@ -46,18 +56,24 @@ export function useFactoryAutosave({ catalog, store, factoryId, setFactoryId, pl
   const hold = useRef<Promise<void> | null>(null);
 
   const keepCopy = (current: Session) => {
+    if (current.discarded) return false;
     const kept = writeUnsaved(browserStorage(), { scope: current.scope, base: current.base.plan, plan: current.handled, at: new Date().toISOString(), ...(current.sent.length && { sent: current.sent }) });
+    if (kept) current.copied = current.handled;
     if (session.current === current) setCopyKept(kept);
     return kept;
   };
-  const dropCopy = (current: Session, saved: Plan) => clearUnsaved(browserStorage(), current.scope, saved);
+  const dropCopy = (current: Session, saved: Plan) => {
+    for (const plan of new Set([saved, current.copied ?? saved])) clearUnsaved(browserStorage(), current.scope, plan);
+  };
+  const discard = (current: Session) => { current.discarded = true; dropCopy(current, current.handled); };
 
   async function persist(current: Session, mine: Plan) {
     await hold.current;
     const { base } = current;
-    if (current.sent.at(-1) !== mine) current.sent.push(mine);
-    keepCopy(current);
-    const outcome = await storeRef.current.saveFactory(base, { ...base, name: mine.name, plan: mine }, current.sent);
+    const outcome = await storeRef.current.saveFactory(base, { ...base, name: mine.name, plan: mine }, current.sent, over => {
+      current.base = over; current.sent = withSent(current.sent, mine);
+      keepCopy(current);
+    });
     if (outcome.kind === 'invalid') { current.sent = current.sent.filter(plan => plan !== mine); keepCopy(current); }
     if (outcome.kind !== 'saved') return outcome;
     current.base = outcome.factory; current.sent = [];
@@ -74,10 +90,14 @@ export function useFactoryAutosave({ catalog, store, factoryId, setFactoryId, pl
     dispose();
     const scope = reportCacheScope(owner, factory.id);
     const current: Session = { owner, scope, base: factory, sent: [], handled: factory.plan, saver: createFactoryAutosave({
-      savedAt: null, save: mine => persist(current, mine), onState: next => { if (session.current === current) setState(next); },
+      savedAt: null, save: mine => persist(current, mine), onState: next => {
+        if (session.current !== current) return;
+        setState(next);
+        if (next.kind !== 'saving') setProblem(next.kind === 'saved' ? null : next);
+      },
     }) };
     session.current = current;
-    setState({ kind: 'saved', at: null }); setCopyKept(true);
+    setState({ kind: 'saved', at: null }); setProblem(null); setCopyKept(true);
     const unsaved = copy ? readUnsaved(browserStorage(), scope, catalog) : null;
     const edited = unsaved && [unsaved.plan, ...unsaved.sent ?? []].some(plan => !samePlan(plan, unsaved.base));
     if (unsaved && edited && !samePlan(unsaved.plan, factory.plan)) {
@@ -117,32 +137,37 @@ export function useFactoryAutosave({ catalog, store, factoryId, setFactoryId, pl
   }, [plan, factoryId, enabled]);
 
   const flush = async (): Promise<SaveState> => session.current ? session.current.saver.flush() : { kind: 'saved', at: null };
-  const adopt = (factory: Factory) => {
-    const current = session.current;
-    if (current?.base.id !== factory.id) return;
-    current.base = factory; current.sent = []; current.handled = factory.plan;
-  };
   /** Правка пространства, которая может изменить и открытую фабрику: сначала записываются её правки, затем результат становится основой. */
   const transact = async (change: (current: Workspace) => Workspace): Promise<Workspace> => {
     if ((await flush()).kind !== 'saved') throw new LocalizedError(m => m.saveStatus.notSavedYet);
     const current = session.current;
     if (!current) return storeRef.current.update(change);
     const { base } = current;
-    let release = () => {}, foreign: { remote: Factory | null } | null = null, attempted: Plan | undefined;
+    const adopt = (saved: Workspace) => {
+      const factory = saved.factories.find(f => f.id === base.id);
+      if (factory) { current.base = factory; current.sent = []; current.handled = factory.plan; }
+    };
+    /** Ответ потерян, но запись прошла: и фабрика, и её мир в хранилище те, что отправлялись. */
+    const holds = (latest: Workspace, sent: Workspace) => {
+      const written = (w: Workspace) => canonicalJson([w.factories.find(f => f.id === base.id) ?? null, w.worlds.find(world => world.id === base.worldId) ?? null]);
+      return written(latest) === written(sent);
+    };
+    let release = () => {}, foreign: { remote: Factory | null } | null = null, attempted: Workspace | undefined;
     hold.current = new Promise(resolve => { release = resolve; });
     try {
       const saved = await storeRef.current.update(latest => {
         const found = rebaseFactory(latest, base, base, current.sent);
         if (found.kind === 'conflict') { foreign = found; throw new LocalizedError(m => found.remote ? m.saveStatus.changedElsewhere : m.saveStatus.deletedElsewhere); }
-        const next = change(latest);
-        attempted = next.factories.find(f => f.id === base.id)?.plan;
-        return next;
+        return attempted = change(latest);
       });
-      const factory = saved.factories.find(f => f.id === base.id);
-      if (factory) adopt(factory);
+      adopt(saved);
       return saved;
     } catch (error) {
-      if (!foreign && attempted) current.sent.push(attempted);
+      if (foreign || !attempted) throw error;
+      const latest = await storeRef.current.refresh().catch(() => null);
+      if (latest && holds(latest, attempted)) { adopt(latest); return latest; }
+      const plan = attempted.factories.find(f => f.id === base.id)?.plan;
+      if (plan) current.sent = withSent(current.sent, plan);
       throw error;
     } finally {
       hold.current = null; release();
@@ -150,20 +175,18 @@ export function useFactoryAutosave({ catalog, store, factoryId, setFactoryId, pl
       if (foreign) { current.saver.change(current.handled); void current.saver.flush(); }
     }
   };
-  const open = async (id: string, { discard = false } = {}): Promise<'opened' | 'blocked'> => {
-    const current = session.current;
-    if (discard) { if (current) dropCopy(current, current.handled); }
-    else if ((await flush()).kind !== 'saved') return 'blocked';
+  const open = async (id: string, { withoutEdits = false } = {}): Promise<'opened' | 'blocked'> => {
+    if (!withoutEdits && (await flush()).kind !== 'saved') return 'blocked';
     const factory = storeRef.current.current().factories.find(f => f.id === id);
     if (!factory) throw new LocalizedError(m => m.saveStatus.factoryMissing);
+    if (withoutEdits && session.current) discard(session.current);
     attach(factory, storeRef.current.ownerId);
     return 'opened';
   };
-  /** `wait` — сколько ждать записи: зависший сервер не должен держать уход со страницы. */
-  const secure = async (wait?: number): Promise<LeaveState> => {
+  const secure = async (): Promise<LeaveState> => {
     const current = session.current;
     if (!current) return 'saved';
-    const state = await (wait === undefined ? flush() : Promise.race([flush(), new Promise<null>(resolve => setTimeout(resolve, wait, null))]));
+    const state = await Promise.race([flush(), new Promise<null>(resolve => setTimeout(resolve, LEAVE_WAIT_MS, null))]);
     if (state?.kind === 'saved') return 'saved';
     // План, не прошедший проверку, записывается в браузер, но назад не читается.
     return keepCopy(current) && readUnsaved(browserStorage(), current.scope, catalog) ? 'kept' : 'lost';
@@ -182,7 +205,7 @@ export function useFactoryAutosave({ catalog, store, factoryId, setFactoryId, pl
     const name = copyName(mine.name.trim() || current?.base.name || '');
     const saved = await storeRef.current.update(workspace => ({ ...workspace, factories: [...workspace.factories,
       createFactory({ ...mine, name }, id, workspace.worlds.find(w => w.id === current?.base.worldId))] }));
-    if (current) dropCopy(current, mine);
+    if (current) discard(current);
     const factory = saved.factories.find(f => f.id === id)!;
     attach(factory, storeRef.current.ownerId);
     return factory;
@@ -191,7 +214,7 @@ export function useFactoryAutosave({ catalog, store, factoryId, setFactoryId, pl
     const current = session.current;
     if (!current) return;
     const fresh = (await storeRef.current.refresh()).factories.find(f => f.id === current.base.id);
-    dropCopy(current, current.handled);
+    discard(current);
     if (fresh) { attach(fresh, current.owner, false); return; }
     dispose();
     rememberFactory(current.owner, null);
@@ -200,10 +223,10 @@ export function useFactoryAutosave({ catalog, store, factoryId, setFactoryId, pl
 
   const settled = store.ready && restoredLoad === store.loads;
   return {
-    state, copyKept, settled,
+    state, problem, copyKept, settled,
     /** Запомненная фабрика ещё читается: правка черновика на её месте пропала бы. */
     loading: enabled && !settled && !store.error && (!!factoryId || expectsFactory()),
-    flush, retry: flush, secure, open, adopt, transact, close, saveCopy, loadFresh,
+    flush, retry: flush, secure, open, transact, close, saveCopy, loadFresh,
     /** Смена аккаунта: область прежнего владельца больше не записывается. */
     release: dispose,
   };

@@ -13,14 +13,20 @@ import { ApiError, createQueue, saveFactoryOver, writeOverLatest, type FactorySa
 
 interface WorkspaceState { workspace: Workspace; revision: number; ownerId: string | null; raw: string | null }
 interface AccountWorkspace { workspace: unknown; ownerId: string; revision: number }
+const REQUEST_LIMIT_MS = 30_000;
 async function request<T>(path: string, body?: unknown): Promise<T> {
-  const response = await fetch(`/api${path}`, { credentials: 'same-origin', method: body ? 'PUT' : 'GET',
+  // Без срока зависший сервер навсегда оставил бы «Сохраняется» и недоступный экран.
+  const abort = new AbortController(), limit = setTimeout(() => abort.abort(), REQUEST_LIMIT_MS);
+  try { return await answered<T>(path, body, abort.signal); } finally { clearTimeout(limit); }
+}
+async function answered<T>(path: string, body: unknown, signal: AbortSignal): Promise<T> {
+  const response = await fetch(`/api${path}`, { credentials: 'same-origin', signal, method: body ? 'PUT' : 'GET',
     ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
   });
   if (response.ok) return response.json();
   const data: unknown = await response.json().catch(() => null);
   const code = typeof data === 'object' && data !== null && 'code' in data && typeof data.code === 'string' ? data.code : undefined;
-  const text = (t: Messages) => apiErrorText(data, t, t.useWorldWorkspace.saveFailed);
+  const text = (t: Messages) => apiErrorText(data, t, body ? t.useWorldWorkspace.saveFailed : t.useWorldWorkspace.loadFailed);
   if (code === 'api.workspaceConflict') throw new StaleWorkspaceError(text);
   throw new ApiError(response.status, code, text);
 }
@@ -128,8 +134,8 @@ export function useWorldWorkspace(catalog: Catalog, enabled = true) {
     }).finally(() => setBusy(false));
   };
   /** Не ставит `busy`: при автосохранении поля и кнопки не должны мигать. */
-  const saveFactory = (base: Factory, mine: Factory, sent?: Plan[]): Promise<FactorySaveOutcome> => queue(async () => {
-    try { return await saveFactoryOver(opened(), base, mine, sent); } catch (error) { return { kind: 'failed', error }; }
+  const saveFactory = (base: Factory, mine: Factory, sent?: Plan[], onSend?: (over: Factory) => void): Promise<FactorySaveOutcome> => queue(async () => {
+    try { return await saveFactoryOver(opened(), base, mine, sent, onSend); } catch (error) { return { kind: 'failed', error }; }
   });
   const refresh = (): Promise<Workspace> => queue(async () => { await opened().reread(); return latest.current.workspace; });
   return { ...state, workspace: enabled ? state.workspace : emptyWorkspace(catalog.version), ready: enabled && ready, busy, loads,

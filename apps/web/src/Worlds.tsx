@@ -21,7 +21,6 @@ interface Props {
   catalog: Catalog; plan: Plan; setPlan: Dispatch<SetStateAction<Plan>>; store: Store;
   activeFactoryId: string | null; autosave: FactoryAutosave; exclusive: <T>(action: () => Promise<T>) => Promise<T>; draftUnsaved: boolean; onSaveDraft: () => void;
 }
-/** Что откроется вместо текущего плана. */
 type Next = { kind: 'open'; id: string } | { kind: 'new' };
 const toggle = (values: string[], id: string) => values.includes(id) ? values.filter(value => value !== id) : [...values, id];
 /** Автосохранение могло переименовать фабрику после просмотра; состав фабрик по-прежнему сверяется. */
@@ -55,6 +54,10 @@ export function Worlds({ catalog, plan, setPlan, store, activeFactoryId, autosav
   const askRegion = useRef<HTMLElement>(null);
   const askTrigger = useRef<HTMLButtonElement | null>(null);
   useEffect(() => { if (ask) askRegion.current?.focus(); }, [ask]);
+  // Сбой могли решить кнопкой в верхней полосе: вопрос о правках, которым ничто не грозит, был бы неправдой.
+  const nothingAtStake = activeFactoryId ? autosave.state.kind === 'saved' : !draftUnsaved;
+  useEffect(() => setAsk(null), [activeFactoryId, nothingAtStake]);
+  const cancelAsk = () => { setAsk(null); askTrigger.current?.focus(); };
   const editingId = draft?.id;
   useEffect(() => { if (editingId) editor.current?.focus(); else editorTrigger.current?.focus(); }, [editingId]);
   useEffect(() => { if (preview) previewRegion.current?.focus(); }, [preview]);
@@ -75,7 +78,7 @@ export function Worlds({ catalog, plan, setPlan, store, activeFactoryId, autosav
     setName('');
   };
   const openNow = async (id: string, discard: boolean) => {
-    if (await autosave.open(id, { discard }) === 'blocked') throw new LocalizedError(m => m.saveStatus.notSavedYet);
+    if (await autosave.open(id, { withoutEdits: discard }) === 'blocked') throw new LocalizedError(m => m.saveStatus.notSavedYet);
   };
   const addFactory = async (copyCurrent: boolean, discard = false) => {
     const world = workspace.worlds.find(w => w.id === selectedWorld);
@@ -94,10 +97,10 @@ export function Worlds({ catalog, plan, setPlan, store, activeFactoryId, autosav
     if (await autosave.secure() === 'lost') throw new LocalizedError(m => m.saveStatus.leaveBlocked);
     await exclusive(store.load);
   };
-  const copyCurrent = async () => {
+  const copyCurrent = () => exclusive(async () => {
     if (activeFactoryId && (await autosave.flush()).kind !== 'saved') throw new LocalizedError(m => m.saveStatus.notSavedYet);
-    await exclusive(() => addFactory(true));
-  };
+    await addFactory(true);
+  });
   const proceed = async (next: Next, discard: boolean) => {
     if (next.kind === 'new') await addFactory(false, discard);
     else {
@@ -158,9 +161,9 @@ export function Worlds({ catalog, plan, setPlan, store, activeFactoryId, autosav
     <fieldset disabled={locked || !!draft}><legend><h2>{t.worlds.factoriesLegend}</h2></legend>
       <label>{t.worlds.worldForNewFactory}<select aria-label={t.worlds.worldForNewFactory} value={selectedWorld} onChange={e => setSelectedWorld(e.target.value)}><option value="">{t.worlds.standalonePlan}</option>{workspace.worlds.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
       <div className="toolbar-actions" style={{ flexWrap: 'wrap' }}><button className="primary-button" onClick={e => { const trigger = e.currentTarget; void run(() => leaveTo({ kind: 'new' }, trigger)); }}>{t.worlds.newFactory}</button><button className="secondary-button" onClick={() => void run(copyCurrent)}>{t.worlds.saveCopy}</button></div>
-      {ask && <section className="unsaved-ask" ref={askRegion} tabIndex={-1} aria-label={t.worlds.unsavedRegion}><h3>{activeFactoryId ? t.worlds.unsavedFactory(plan.name.trim() || active?.name || '') : t.worlds.unsavedDraft(plan.name)}</h3>
+      {ask && <section className="unsaved-ask" ref={askRegion} tabIndex={-1} aria-label={t.worlds.unsavedRegion} onKeyDown={e => { if (e.key === 'Escape') cancelAsk(); }}><h3>{activeFactoryId ? t.worlds.unsavedFactory(plan.name.trim() || active?.name || '') : t.worlds.unsavedDraft(plan.name)}</h3>
         <p>{activeFactoryId ? t.worlds.unsavedFactoryHint : t.worlds.unsavedDraftHint}</p>
-        <div className="toolbar-actions"><button className="secondary-button" onClick={() => { setAsk(null); askTrigger.current?.focus(); }}>{t.app.cancel}</button>
+        <div className="toolbar-actions"><button className="secondary-button" onClick={cancelAsk}>{t.app.cancel}</button>
           {!activeFactoryId ? <button className="secondary-button" onClick={() => { setAsk(null); onSaveDraft(); }}>{t.draftNotice.save}</button>
             : autosave.state.kind === 'conflict' ? <button className="secondary-button" onClick={() => void run(async () => { await exclusive(autosave.saveCopy); await leaveTo(ask); })}>{t.saveStatus.saveMineAsCopy}</button>
               : <button className="secondary-button" onClick={() => void run(() => leaveTo(ask))}>{t.worlds.saveAndContinue}</button>}

@@ -13,6 +13,7 @@ import { useT } from './i18n';
 import { errorText } from './i18n/errorText';
 import { lazyText, LocalizedError, type LazyText } from './i18n/localized';
 import { gameName, nameCollator } from './i18n/gameNames';
+import { samePlan } from './workspaceSave';
 
 export interface RecipeSetupProps {
   catalog: Catalog; plan: Plan; setPlan: Dispatch<SetStateAction<Plan>>;
@@ -93,11 +94,7 @@ export function RecipeSetup({ catalog, plan, setPlan, store, transact, activeFac
         });
       }
       // Асинхронное сохранение мира не должно перезаписать новый план/заказ пользователя.
-      setPlan(current => JSON.stringify(current) === JSON.stringify(preview.before) ? next
-        : current.world?.id !== next.world?.id || !next.world ? current
-          // Правка заказа во время записи: включённые рецепты уже в фабрике, и следующее автосохранение не должно их вернуть.
-          : JSON.stringify(current.settings) === JSON.stringify(preview.before.settings) ? { ...current, world: next.world, settings: next.settings, recipeProgress: next.recipeProgress }
-            : { ...current, world: next.world });
+      setPlan(current => samePlan(current, preview.before) ? next : current);
       setPreview(null); { const imported = !!preview.importedFrom, inWorld = !!world; setMessage(lazyText(m => imported ? (inWorld ? m.recipeSetup.importedSavedInWorld : m.recipeSetup.importedApplied) : inWorld ? m.recipeSetup.savedInWorld : m.recipeSetup.applied)); };
       trigger.current?.focus();
     } catch (e) { setError(lazyText(m => errorText(e, m, m.recipeSetup.applyFailed))); }
