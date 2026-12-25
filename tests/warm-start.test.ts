@@ -38,6 +38,14 @@ describe('стартовое решение HiGHS', () => {
     expect(starts).toEqual([{ x: 4, y: 1 }]);
   });
 
+  it('memoizedHighs не доказывает невыполнимость той же модели повторно', () => {
+    let calls = 0;
+    const memo = memoizedHighs({ ...highs, solve: (...args) => { calls++; return highs.solve(...args); } });
+    const impossible = lp.replace('>= 3', '>= 30');
+    expect(memo.solve(impossible, { output_flag: false, time_limit: 5 }).Status).toBe('Infeasible');
+    expect(memo.solve(impossible, { output_flag: false, time_limit: 9 }).Status).toBe('Infeasible');
+    expect(calls).toBe(1);
+  });
   it('memoizedHighs повторяет прерванную модель, только если времени стало больше', () => {
     const limits: unknown[] = [];
     const memo = memoizedHighs({ ...highs, solve: (model, options) => {
