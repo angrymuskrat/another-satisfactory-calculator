@@ -23,7 +23,15 @@ function readHistory(storage: Pick<Storage, 'getItem'>): SavedMarks[] {
   // Migrate the initial one-configuration format on the next write.
   if (valid(stored)) return [stored];
   if (!stored || typeof stored !== 'object' || !('entries' in stored) || !Array.isArray(stored.entries) || !stored.entries.every(valid)) throw new Error('Invalid marks');
-  return stored.entries.slice(-20);
+  return stored.entries;
+}
+
+const KEPT = 20;
+/** Marked and unmarked entries have separate limits: trying out edits must not push out marks of another factory. */
+function recent(entries: SavedMarks[]) {
+  const marked = (entry: SavedMarks) => entry.ids.length > 0 || Object.keys(entry.ranges ?? {}).length > 0;
+  const kept = new Set([...entries.filter(marked).slice(-KEPT), ...entries.filter(entry => !marked(entry)).slice(-KEPT)]);
+  return entries.filter(entry => kept.has(entry));
 }
 
 function restored(model: ConstructionModel, scope: string, entries: SavedMarks[]): SavedState {
@@ -52,8 +60,8 @@ export const changeMultiples = (change: (current: MachineMultiples) => MachineMu
 export function updateState(storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>, model: ConstructionModel, scope: string, change: (state: SavedState) => SavedState): SavedState {
   const history = readHistory(storage);
   const state = withoutExcess(model, change(restored(model, scope, history)));
-  const entries = [...history.filter(entry => entry.fingerprint !== model.fingerprint || (entry.scope ?? defaultScope) !== scope),
-    { fingerprint: model.fingerprint, scope, ids: [], ranges: state.ranges, ...(Object.keys(state.multiples).length ? { multiples: state.multiples } : {}) }].slice(-20);
+  const entries = recent([...history.filter(entry => entry.fingerprint !== model.fingerprint || (entry.scope ?? defaultScope) !== scope),
+    { fingerprint: model.fingerprint, scope, ids: [], ranges: state.ranges, ...(Object.keys(state.multiples).length ? { multiples: state.multiples } : {}) }]);
   setUserItem(storage, storageKey, JSON.stringify({ entries }));
   return state;
 }

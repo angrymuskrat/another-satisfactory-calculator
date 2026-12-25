@@ -51,6 +51,21 @@ describe('правка числа машин рядом с отметками п
     expect(after.multiples).toEqual({ 'recipe:plate': 4 });
     expect(readState(store, model(), 's').multiples).toEqual({ 'recipe:plate': 4 });
   });
+  it('правки без отметок не вытесняют отметки другой фабрики, и наоборот', () => {
+    const store = storage();
+    const mark = (plan: string, scope: string) => updateState(store, model(plan), scope, state => ({ ...state, ranges: { 'recipe:plate': [[0, 77]] } }));
+    const edit = (plan: string, scope: string) => updateState(store, model(plan), scope, state => ({ ...state, multiples: { 'recipe:plate': 4 } }));
+    mark('plan-a', 'a');
+    for (let i = 0; i < 25; i++) edit(`plan-b${i}`, 'b');
+    expect(readState(store, model('plan-a'), 'a').ranges).toEqual({ 'recipe:plate': [[0, 77]] });
+    expect(readState(store, model('plan-b5'), 'b').multiples).toEqual({ 'recipe:plate': 4 });
+    expect(readState(store, model('plan-b4'), 'b').multiples).toEqual({});
+    for (let i = 0; i < 19; i++) mark(`plan-c${i}`, 'c');
+    expect(readState(store, model('plan-a'), 'a').ranges).toEqual({ 'recipe:plate': [[0, 77]] });
+    expect(readState(store, model('plan-b5'), 'b').multiples).toEqual({ 'recipe:plate': 4 });
+    mark('plan-c19', 'c');
+    expect(readState(store, model('plan-a'), 'a').ranges).toEqual({});
+  });
   it('правка принадлежит своей фабрике и своему плану', () => {
     const store = storage();
     updateState(store, model(), 's', state => ({ ...state, multiples: { 'recipe:plate': 4 } }));
