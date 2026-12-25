@@ -1,6 +1,6 @@
 import { well } from './gameMechanics';
 import { msg, type Message, type MessageRef } from './messages';
-import type { Catalog, Settings, Source } from './types';
+import type { Catalog, Plan, Settings, Source } from './types';
 
 export const WELL_BUILDING_IDS = ['resource-well-pressurizer', 'resource-well-extractor'] as const;
 export interface Extractor { id: string; name: MessageRef | Message; icon?: string; power: number; well: boolean }
@@ -23,13 +23,18 @@ export function extractorDisabled(settings: Settings, source: Pick<Source, 'kind
 }
 
 export function setExtractorEnabled(settings: Settings, id: string, enabled: boolean): Settings {
-  const { disabledExtractorIds = [], ...rest } = settings;
-  const others = disabledExtractorIds.filter(other => other !== id);
+  const others = (settings.disabledExtractorIds ?? []).filter(other => other !== id);
   const next = enabled ? others : [...others, id];
-  return next.length ? { ...rest, disabledExtractorIds: next } : rest;
+  if (next.length) return { ...settings, disabledExtractorIds: next };
+  const { disabledExtractorIds: _empty, ...rest } = settings;
+  return rest;
 }
 
-export function defaultMinerId(catalog: Catalog, settings: Settings, itemId: string): string | undefined {
+export function minerAvailable(plan: Plan, minerId: string): boolean {
+  return !extractorDisabled(plan.settings, { kind: 'node', minerId }) && (!plan.world || plan.world.unlockedBuildingIds.includes(minerId));
+}
+
+export function defaultMinerId(catalog: Catalog, plan: Plan, itemId: string): string | undefined {
   const suitable = catalog.miners.filter(m => m.resourceIds.includes(itemId));
-  return (suitable.find(m => !extractorDisabled(settings, { kind: 'node', minerId: m.id })) ?? suitable[0])?.id;
+  return (suitable.find(m => minerAvailable(plan, m.id)) ?? suitable[0])?.id;
 }

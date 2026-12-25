@@ -61,12 +61,23 @@ describe('список добытчиков и выключение', () => {
     expect(extractorDisabled({ ...settings, disabledExtractorIds: ['miner-mk1'] }, { ...oreNode, kind: 'flow' })).toBe(false);
     expect(extractorDisabled(settings, oreNode)).toBe(false);
   });
+  it('правка непустого списка не переставляет ключи настроек', () => {
+    const settings = { disabledExtractorIds: ['miner-mk2'], ...ingots().settings };
+    const toggled = setExtractorEnabled(setExtractorEnabled(settings, 'miner-mk1', false), 'miner-mk1', true);
+    expect(JSON.stringify(toggled)).toBe(JSON.stringify(settings));
+  });
   it('новый узел берёт первый включённый добытчик, а без них — первый подходящий', () => {
-    const { settings } = ingots();
-    expect(defaultMinerId(catalog, settings, 'iron-ore')).toBe('miner-mk1');
-    expect(defaultMinerId(catalog, { ...settings, disabledExtractorIds: ['miner-mk1'] }, 'iron-ore')).toBe('miner-mk2');
-    expect(defaultMinerId(catalog, { ...settings, disabledExtractorIds: ['miner-mk1', 'miner-mk2', 'miner-mk3'] }, 'iron-ore')).toBe('miner-mk1');
-    expect(defaultMinerId(catalog, settings, 'iron-plate')).toBeUndefined();
+    expect(defaultMinerId(catalog, ingots(), 'iron-ore')).toBe('miner-mk1');
+    expect(defaultMinerId(catalog, ingots(['miner-mk1']), 'iron-ore')).toBe('miner-mk2');
+    expect(defaultMinerId(catalog, ingots(['miner-mk1', 'miner-mk2', 'miner-mk3']), 'iron-ore')).toBe('miner-mk1');
+    expect(defaultMinerId(catalog, ingots(), 'iron-plate')).toBeUndefined();
+  });
+  it('в мире новый узел берёт добытчик, который и открыт, и включён', () => {
+    const plan = createDefaultPlan(catalog);
+    plan.world = snapshotWorld(createWorld(catalog, 'Мир', 'w', plan));
+    expect(defaultMinerId(catalog, plan, 'iron-ore')).toBe('miner-mk2');
+    expect(defaultMinerId(catalog, inWorld(ingots(['miner-mk1']), ['miner-mk1', 'miner-mk3']), 'iron-ore')).toBe('miner-mk3');
+    expect(defaultMinerId(catalog, inWorld(ingots(['miner-mk1']), ['miner-mk1']), 'iron-ore')).toBe('miner-mk1');
   });
 });
 

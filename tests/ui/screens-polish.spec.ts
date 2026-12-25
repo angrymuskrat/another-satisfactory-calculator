@@ -82,18 +82,11 @@ test('подтверждение сброса — опасная кнопка; �
   await expect(page.getByRole('button', { name: 'Загрузить рабочее пространство заново', exact: true })).toHaveClass(/secondary-button/);
 });
 
-test('«Разделители» 390: выбор распределения переводит к деталям; неверный ввод отмечен у поля', async ({ page }) => {
+test('«Разделители» 390: неверный ввод отмечен у поля', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   await openScreen(page, 'Схемы разделителей');
-  const schemes = page.getByRole('region', { name: 'Справочник распределений' });
-  await expect(schemes.getByRole('status')).toContainText('Перебор завершён');
-  await schemes.getByLabel('Число выходов').selectOption('2');
-  await schemes.getByRole('button', { name: 'Распределение 1/2 + 1/2', exact: true }).click();
-  const details = schemes.locator('.splitter-details');
-  await expect(details).toBeFocused();
-  await expect(details).toBeInViewport();
+  const schemes = page.getByRole('region', { name: 'Деление на равные потоки' });
 
   const trial = schemes.getByLabel('Пробный вход, предметов/мин');
   await trial.fill('-5');

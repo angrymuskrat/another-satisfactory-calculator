@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { Catalog, Plan } from './types';
 import { firstIssueParams, planSchema } from './validation';
-import { extractors } from './extractors';
+import { extractors, WELL_BUILDING_IDS } from './extractors';
 import { DomainError, msg } from './messages';
 import { prepareRecipeSetup, unlockOrigin, type RecipeSetup } from './recipeProgress';
 
@@ -50,7 +50,7 @@ export function parseRecipeSettings(value: unknown, catalog: Catalog): RecipeSet
   const unknown = (ids: string[], known: Set<string>) => ids.filter(id => !known.has(id));
   const recipes = new Set(catalog.recipes.map(r => r.id)), buildings = new Set(catalog.buildings.map(b => b.id));
   const extractorIds = new Set(extractors(catalog).map(e => e.id));
-  const limited = new Set([...buildings, ...catalog.miners.map(m => m.id), 'resource-well-pressurizer']);
+  const limited = new Set([...buildings, ...catalog.miners.map(m => m.id), WELL_BUILDING_IDS[0]]);
   const problems = [
     [unknown(file.progress.unlockIds, selectableProgress(catalog)), 'recipeSettingsFile.kindProgress'],
     [unknown(file.recipes.enabledRecipeIds, recipes), 'recipeSettingsFile.kindRecipes'],

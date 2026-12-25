@@ -1,5 +1,10 @@
 # Состояние проекта
 
+## Деление на равные потоки (TECH-4, 2026-12-24)
+
+- Экран «Схемы разделителей» показывает только деление на 2–81 равных потоков (14 значений, [equalSplit.ts](../packages/domain/equalSplit.ts)); поиск по дроби, глубина, страницы и worker справочника удалены.
+- `DistributionSearch` из [beltRouting.ts](../packages/domain/beltRouting.ts) не менялся; теперь его используют только тесты. Удалять ли его — решает пользователь.
+
 ## Бэклог удобства, волна 2 (2026-12-22)
 
 - Ветка `claude/ux-backlog-wave2`, [PR 20](https://github.com/angrymuskrat/another-satisfactory-calculator/pull/20). [План](plans/2026-12-21-ux-backlog-wave2.md); закрытые пункты NUM-1, BLD-1, RES-7, RES-4, RES-5, SCH-2 перенесены из [бэклога](backlog.md) в [историю](history/2026-12-24-ux-backlog-wave2.md). Волна меняет только отображение: решатель, схемы плана, сохранённые планы и отпечаток отметок постройки не тронуты.
