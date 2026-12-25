@@ -46,6 +46,15 @@ test('«Технологии»: включённое здание без акц�
   const generator = tile('Угольный генератор');
   await expect(generator).toContainText('Вырабатывает 75 МВт при 100%');
   await expect(generator).not.toContainText('Мощность зависит от рецепта');
+
+  const pressurizer = tile('Компенсатор скважины');
+  await expect(pressurizer).toContainText('150 МВт при 100%');
+  await expect(pressurizer.locator('.item-icon svg')).toBeVisible();
+  await expect(tile('Добытчик скважины')).toContainText('Своей энергии не потребляет');
+  await expect(tile('Добытчик скважины').locator('.item-icon img')).toBeVisible();
+  await pressurizer.getByText('Компенсатор скважины', { exact: true }).click();
+  await expect(pressurizer.getByRole('checkbox')).not.toBeChecked();
+  await expect(pressurizer).toHaveClass(/\boff\b/);
 });
 
 test('«Миры»: без повтора заголовка, одна главная кнопка в секции, поле названия очищается после создания', async ({ page }) => {

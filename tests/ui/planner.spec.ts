@@ -79,6 +79,58 @@ test('выключенный добытчик подписан, не даёт р
   await expect(source.locator('.source-preview')).toContainText('120');
 });
 
+test('флажок добытчика переживает перезагрузку и обнуляет поток источника на нём', async ({ page }) => {
+  const plan = createDefaultPlan(catalog);
+  plan.sources = [{ ...plan.sources[0], minerId: 'miner-mk1' }];
+  await page.addInitScript(value => { if (!localStorage.getItem('ficsit-plan-v1')) localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)); }, plan);
+  await page.goto('/');
+  const open = (name: string) => page.getByRole('navigation', { name: 'Основная навигация' }).getByRole('button', { name, exact: true }).click();
+  const available = page.getByRole('checkbox', { name: `Доступно: ${catalog.miners.find(m => m.id === 'miner-mk1')!.name}`, exact: true });
+  await open('Технологии');
+  await expect(available).toBeChecked();
+  await available.focus();
+  await page.keyboard.press('Space');
+  await expect(available).not.toBeChecked();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('ficsit-plan-v1')!).settings.disabledExtractorIds)).toEqual(['miner-mk1']);
+  await page.reload();
+  await open('Цели и ограничения');
+  const preview = page.locator('.source-card').first().locator('.source-preview');
+  await expect(preview).toContainText('Добытчик выключен в технологиях.');
+  await expect(preview.locator('strong')).toHaveText(/^0 /);
+  await open('Технологии');
+  await expect(available).not.toBeChecked();
+  await available.check();
+  await open('Цели и ограничения');
+  await expect(preview).not.toContainText('Добытчик выключен');
+  await expect(preview.locator('strong')).not.toHaveText(/^0 /);
+});
+
+test('сохранённый лимит добытчика виден и снимается с клавиатуры, остальные лимиты остаются', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const plan = createDefaultPlan(catalog);
+  plan.settings.buildingLimits = { 'miner-mk1': 0, 'resource-well-pressurizer': 2 };
+  await page.addInitScript(value => { if (!localStorage.getItem('ficsit-plan-v1')) localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)); }, plan);
+  await page.goto('/');
+  await page.getByRole('navigation', { name: 'Основная навигация' }).getByRole('button', { name: 'Технологии', exact: true }).click();
+  const savedLimits = () => page.evaluate(() => JSON.parse(localStorage.getItem('ficsit-plan-v1')!).settings.buildingLimits ?? null);
+  const removeLimit = async (name: string) => {
+    const tile = page.locator('.building-tile').filter({ has: page.getByText(name, { exact: true }) });
+    await expect(tile).toContainText('Лимит:');
+    await tile.getByRole('button', { name: `Снять ограничение: ${name}`, exact: true }).focus();
+    await page.keyboard.press('Enter');
+    await expect(tile).not.toContainText('Лимит:');
+    await expect(tile.getByRole('checkbox', { name: `Доступно: ${name}`, exact: true })).toBeFocused();
+    await expect(tile.getByRole('checkbox')).toBeChecked();
+  };
+  await expect(page.getByRole('button', { name: /^Снять ограничение: / })).toHaveCount(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await removeLimit(catalog.miners.find(m => m.id === 'miner-mk1')!.name);
+  await expect.poll(savedLimits).toEqual({ 'resource-well-pressurizer': 2 });
+  await removeLimit('Компенсатор скважины');
+  await expect.poll(savedLimits).toBeNull();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
 test('профиль хранит и восстанавливает план пользователя', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Профили', exact: true }).click();
