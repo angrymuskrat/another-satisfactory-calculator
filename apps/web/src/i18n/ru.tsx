@@ -1528,6 +1528,8 @@ export const ru = {
       converter: 'преобразователям', 'quantum-encoder': 'квантовым шифраторам',
     } as Record<string, string>,
     restore: (count: number) => `Вернуть расчётное число: ${count}`,
+    restoreRefused: (reason: string) => `Вернуть расчётное число нельзя. ${reason}`,
+    restoreRemoves: (count: number) => `При возврате отметки снимутся у ${count} ${plural('ru', count, { one: 'машины', other: 'машин' })}.`,
     unavailable: {
       belts: 'Недоступно, пока включён учёт конвейеров: схема лент рассчитана на точное число машин.',
       extraction: 'Недоступно для добычи: число добытчиков задают месторождения, частоту — настройки источника.',

@@ -4,7 +4,7 @@ import type { Catalog, Plan, Result } from '../../../packages/domain/types';
 import { buildConstruction, type ConstructionGroup, type ConstructionModel } from '../../../packages/domain/construction';
 import { builtCount, excessMarks, type BuiltRanges } from '../../../packages/domain/constructionProgress';
 import type { Message } from '../../../packages/domain/messages';
-import { applyMachineMultiples, isMultiple, multipleBlock, MULTIPLE_MAX, MULTIPLE_MIN, withMultiple, type MachineMultiples, type MultipleTarget } from '../../../packages/solver/machineMultiples';
+import { applyMachineMultiples, isMultiple, multipleBlock, MULTIPLE_MAX, MULTIPLE_MIN, sameMultiples, withMultiple, type MachineMultiples, type MultipleTarget } from '../../../packages/solver/machineMultiples';
 import { filterScope, focusBuildFilter } from './BuildFilter';
 import { format } from './controls';
 import { displayClock } from './displayNumber';
@@ -42,7 +42,6 @@ export function editedModel(catalog: Catalog, plan: Plan, base: ConstructionMode
 
 const machines = (groups: ConstructionGroup[]) => groups.reduce((sum, group) => sum + group.count, 0);
 const marked = (built: BuiltRanges, id: string, count: number) => builtCount(built, [{ id, first: 0, count }]);
-const sameEdit = (a: MachineMultiples, b: MachineMultiples) => Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([id, n]) => b[id] === n);
 
 /** Marks that survive the change on machines with a new clock, and marks dropped with the removed machines. */
 export function markChanges(from: ConstructionModel, to: ConstructionModel, built: BuiltRanges) {
@@ -65,24 +64,26 @@ export function MultipleForm(props: FormProps) {
 function MultipleEditor({ edit, group, built }: FormProps) {
   const t = useT(), text = t.machineMultiple;
   const { catalog, plan, base, result, shown, current, field } = edit;
-  const hintId = useId(), input = useRef<HTMLInputElement>(null);
+  const hintId = useId(), restoreId = useId(), input = useRef<HTMLInputElement>(null);
   const value = useSyncExternalStore(field.subscribe, field.get, field.get);
   const trimmed = value.trim();
   const multiple = /^\d+$/.test(trimmed) && isMultiple(Number(trimmed)) ? Number(trimmed) : null;
-  const { one, all } = useMemo(() => {
+  const calculated = base.production.find(g => g.id === group.id)!.count;
+  const { one, all, restoreErrors } = useMemo(() => {
     const preview = (target: MultipleTarget) => {
       if (multiple === null) return null;
       const next = withMultiple(plan, base, current, target, multiple);
       const refused = shown === base && Object.keys(current).length > 0;
-      if (sameEdit(next, current) && !refused) return null;
+      if (sameMultiples(next, current) && !refused) return null;
       const { model, errors } = editedModel(catalog, plan, base, result, next);
       return { model, errors, ...markChanges(shown, model, built) };
     };
-    return { one: preview({ groupId: group.id }), all: preview({ buildingId: group.buildingId }) };
-  }, [catalog, plan, base, result, shown, current, built, multiple, group.id, group.buildingId]);
+    return { one: preview({ groupId: group.id }), all: preview({ buildingId: group.buildingId }),
+      restoreErrors: calculated === group.count ? [] : editedModel(catalog, plan, base, result, withMultiple(plan, base, current, { groupId: group.id }, null)).errors };
+  }, [catalog, plan, base, result, shown, current, built, multiple, calculated, group.id, group.buildingId, group.count]);
   const sameBuilding = shown.production.filter(g => g.buildingId === group.buildingId);
   const editable = sameBuilding.filter(g => !multipleBlock(plan, g)), skipped = sameBuilding.length - editable.length;
-  const calculated = base.production.find(g => g.id === group.id)!.count;
+  const restoreRemoves = calculated === group.count ? 0 : excessMarks(built, { [group.id]: calculated });
   const building = gameName('building', group.buildingId, catalog.buildings.find(b => b.id === group.buildingId)?.name ?? group.buildingId);
   const target = one && !one.errors.length ? one.model.production.find(g => g.id === group.id)! : null;
   const clock = (value: number) => displayClock(value, plan.settings.clock);
@@ -107,11 +108,13 @@ function MultipleEditor({ edit, group, built }: FormProps) {
       {all && editable.length > 1 && (all.errors.length ? <p className="is-refused">{text.refusedAll(reasons(all.errors))}</p>
         : <p>{text.changeAll(machines(editable), machines(all.model.production.filter(g => editable.some(e => e.id === g.id))))}{!!all.reclocked && ` ${text.builtReclockedAll(all.reclocked)}`}{!!all.removed && ` ${text.marksRemoved(all.removed)}`}</p>)}
       {!!skipped && <p>{text.skippedLines(skipped)}</p>}
+      {restoreErrors.length ? <p id={restoreId} className="is-refused">{text.restoreRefused(reasons(restoreErrors))}</p>
+        : !!restoreRemoves && <p id={restoreId} className="is-warning">{text.restoreRemoves(restoreRemoves)}</p>}
     </div>
     <div className="machine-multiple-actions">
       <button type="button" className="secondary-button" disabled={!one || !!one.errors.length} onClick={() => apply({ groupId: group.id }, multiple)}>{text.onlyThis}</button>
       <button type="button" className="secondary-button" disabled={!all || !!all.errors.length} onClick={() => apply({ buildingId: group.buildingId }, multiple)}>{text.all(Object.hasOwn(text.allOf, group.buildingId) ? text.allOf[group.buildingId] : text.allOther(building), editable.length)}</button>
-      {calculated !== group.count && <button type="button" className="text-button" onClick={() => apply({ groupId: group.id }, null)}>{text.restore(calculated)}</button>}
+      {calculated !== group.count && <button type="button" className="text-button" disabled={!!restoreErrors.length} aria-describedby={restoreRemoves || restoreErrors.length ? restoreId : undefined} onClick={() => apply({ groupId: group.id }, null)}>{text.restore(calculated)}</button>}
     </div>
   </div>;
 }
@@ -121,7 +124,7 @@ export function MachineMultiple({ edit, group, built }: { edit: MultipleEdit; gr
   const [open, setOpen] = useState(false);
   const multiple = edit.shown === edit.base ? undefined : edit.current[group.id];
   return <details className="machine-multiple full-width" open={open} onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary>{text.title}{multiple !== undefined && <span className="machine-multiple-set">{text.applied(multiple)}</span>}</summary>
+    <summary>{text.title}{multiple !== undefined && <>{' '}<span className="machine-multiple-set">{text.applied(multiple)}</span></>}</summary>
     {open && <MultipleForm edit={edit} group={group} built={built} />}
   </details>;
 }
@@ -131,13 +134,14 @@ export function MultipleNotice({ base, shown, current, errors, reclocked, remove
 }) {
   const t = useT(), text = t.machineMultiple;
   const region = useRef<HTMLDivElement>(null);
-  const reset = () => { onReset(); region.current?.focus(); };
+  const [wasReset, setWasReset] = useState(false);
+  const reset = () => { onReset(); setWasReset(true); region.current?.focus(); };
   const edited = Object.keys(current).length > 0;
   const changed = base.production.filter(group => shown.production.find(g => g.id === group.id)!.count !== group.count);
   const after = shown.production.filter(group => changed.some(g => g.id === group.id));
   return <div className="machine-multiple-notice" ref={region} tabIndex={-1}>
     {!!errors.length && <div className="alert error" role="alert"><p>{text.broken(errors.map(error => renderMessage(error, t)).join(' '))}{!!removed && ` ${text.resetRemoves(removed)}`}</p><button type="button" className="secondary-button" onClick={reset}>{text.discard}</button></div>}
-    <div role="status">{!errors.length && (edited || !!reclocked.length) && <div className="alert warning">
+    <div role="status">{!errors.length && (edited || wasReset || !!reclocked.length) && <div className="alert warning">
       <div><p>{edited ? text.edited(changed.length, machines(changed), machines(after)) : text.restored}</p>
         {!!reclocked.length && <><p>{text.reclockedTitle}</p><ul>{reclocked.map(entry => <li key={entry.id}>{text.reclocked(entry.name, entry.count, entry.clock)}</li>)}</ul></>}
         {!!removed && <p>{text.resetRemoves(removed)}</p>}

@@ -13,6 +13,8 @@ export const MULTIPLE_MIN = 2;
 export const MULTIPLE_MAX = 100;
 export const isMultiple = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= MULTIPLE_MIN && (value as number) <= MULTIPLE_MAX;
 
+export const sameMultiples = (a: MachineMultiples, b: MachineMultiples) => Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([id, n]) => b[id] === n);
+
 export type MultipleBlock = 'belts' | 'extraction' | 'sink' | 'generator' | 'existing' | 'fixedClock';
 export type MultipleTarget = { groupId: string } | { buildingId: string };
 
@@ -41,7 +43,6 @@ export function withMultiple(plan: Plan, model: ConstructionModel, current: Mach
 
 export type AdjustedResult = { result: Result; errors: [] } | { result: null; errors: Message[] };
 
-/** Rounds machine counts of a solved plan, lowers their clocks and passes the outcome through the independent validator. */
 export function applyMachineMultiples(catalog: Catalog, input: Plan, result: Result, multiples: MachineMultiples): AdjustedResult {
   const wanted = new Map(Object.entries(multiples));
   if (!wanted.size) return { result, errors: [] };

@@ -38,7 +38,7 @@ import { renderMessage } from './i18n/renderMessage';
 import { errorText } from './i18n/errorText';
 
 export { usedResources };
-const DEFAULT_MULTIPLE = '4';
+const enteredMultiple = multipleField('4');
 const scrollBehavior = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' as const : 'smooth' as const;
 /** `base` and `baseResult` are the solver's; the player's machine count edit is applied on top of them. */
 function ResultBody({ catalog, plan, baseResult, base, scope, variantTitle, viewSlot, residueItemIds, children }: { viewSlot: HTMLElement | null; catalog: Catalog; plan: Plan; baseResult: Result; base: ConstructionModel; scope?: string; variantTitle?: string; residueItemIds: readonly string[]; children: (shown: EditedModel) => ReactNode }) {
@@ -48,7 +48,6 @@ function ResultBody({ catalog, plan, baseResult, base, scope, variantTitle, view
   const { multiples, setMultiples, built } = marks;
   const shown = useMemo(() => editedModel(catalog, plan, base, baseResult, multiples), [catalog, plan, base, baseResult, multiples]);
   const { model, result } = shown;
-  const [field] = useState(() => multipleField(DEFAULT_MULTIPLE));
   const changeMultiples = useCallback((change: (current: MachineMultiples) => MachineMultiples) =>
     setMultiples(change, next => !editedModel(catalog, plan, base, baseResult, next).errors.length), [catalog, plan, base, baseResult, setMultiples]);
   const [seen, setSeen] = useState({ model, reclocked: [] as string[] });
@@ -59,9 +58,9 @@ function ResultBody({ catalog, plan, baseResult, base, scope, variantTitle, view
     if (!count || group.clock === base.production.find(g => g.id === group.id)!.clock && !seen.reclocked.includes(group.id)) return [];
     return [{ id: group.id, name: renderMessage(group.name, t) + (group.somersloops ? t.quickOrder.amplifiersPerMachine(group.somersloops) : ''), count, clock: displayClock(group.clock, plan.settings.clock) }];
   });
-  const edit = useMemo<MultipleEdit>(() => ({ catalog, plan, base, result: baseResult, shown: model, current: multiples, field,
+  const edit = useMemo<MultipleEdit>(() => ({ catalog, plan, base, result: baseResult, shown: model, current: multiples, field: enteredMultiple,
     onApply: (target, multiple) => changeMultiples(current => withMultiple(plan, base, current, target, multiple)) }),
-  [catalog, plan, base, baseResult, model, multiples, field, changeMultiples]);
+  [catalog, plan, base, baseResult, model, multiples, changeMultiples]);
   const viewScope = scope ?? defaultScope;
   const [resultView, setResultView] = useState<ResultView>(() => readResultView(browserStorage(), viewScope) ?? defaultResultView(Object.values(marks.built).some(ranges => ranges.length > 0)));
   const chooseResultView = (next: ResultView) => { setResultView(next); writeResultView(browserStorage(), viewScope, next); };
