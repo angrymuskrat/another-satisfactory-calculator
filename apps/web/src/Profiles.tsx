@@ -45,10 +45,12 @@ async function request<T>(path: string, method = 'GET', body?: unknown): Promise
 async function clearReports(owner: string) {
   try { await clearOwnerReports(localStorage, owner); } catch { /* Закрытое хранилище не мешает выходу. */ }
 }
-export function Profiles({ catalog, plan, openPlan, beforeSessionChange, onSessionChange, onOpenWorlds }: Omit<PlanProps, 'setPlan'> & {
+/** Выход дольше ждёт записи: после него правки останутся только в этом браузере. */
+const LOGOUT_WAIT_MS = 10_000;
+export function Profiles({ catalog, plan, openPlan, beforeSessionChange, editsSaved, onSessionChange, onOpenWorlds }: Omit<PlanProps, 'setPlan'> & {
   /** `false` — план не заменён: правки открытой фабрики не удалось сохранить нигде. */
   openPlan: (plan: Plan) => Promise<boolean>;
-  beforeSessionChange: () => Promise<LeaveState>;
+  beforeSessionChange: (waitMs?: number) => Promise<LeaveState>; editsSaved: boolean;
   onSessionChange?: () => void; onOpenWorlds?: () => void;
 }) {
   const t = useT();
@@ -80,10 +82,11 @@ export function Profiles({ catalog, plan, openPlan, beforeSessionChange, onSessi
   const run = async (action: () => Promise<void>) => { setLoading(true); setError(null); setNotice(null); try { await action(); } catch (e) { setError(lazyText(m => errorText(e, m, m.profiles.requestFailed))); } finally { setLoading(false); } };
   const logout = (force: boolean) => run(async () => {
     if (!user) return;
-    const left = force ? 'saved' : await beforeSessionChange();
+    const left = force ? 'saved' : await beforeSessionChange(LOGOUT_WAIT_MS);
     if (left !== 'saved') { setUnsavedLogout(left); return; }
     await api('/auth/logout', 'POST'); await clearReports(user.id); setUnsavedLogout(null); setUser(null); setProfiles([]); onSessionChange?.();
   });
+  useEffect(() => { if (editsSaved && unsavedLogout) cancelLogout(); }, [editsSaved, unsavedLogout]);
   const cancelLogout = () => { setUnsavedLogout(null); logoutButton.current?.focus(); };
   return <div className="profiles-view"><section className="panel profile-account"><div className="account-icon"><UserRound size={28} /></div>{user ? <><h2>{user.username}</h2><p className="hint">{t.profiles.accountHint}</p><button ref={logoutButton} className="secondary-button" disabled={loading} onClick={() => logout(false)}><LogOut size={16} />{t.profiles.logout}</button>
     {unsavedLogout && <div className="unsaved-ask" role="group" aria-label={t.profiles.unsavedLogoutLabel} onKeyDown={e => { if (e.key === 'Escape') cancelLogout(); }}><p role="alert">{unsavedLogout === 'kept' ? t.profiles.unsavedLogout : t.profiles.unsavedLogoutLost}</p>
