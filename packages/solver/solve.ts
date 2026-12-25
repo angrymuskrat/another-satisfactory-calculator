@@ -1,5 +1,4 @@
 import { CLOCK_POWER_EXPONENT } from '../domain/gameMechanics';
-import type loadHighs from 'highs';
 import type { Catalog, Plan, Result } from '../domain/types';
 import { parsePlan } from '../domain/validation';
 import { effectivePlan } from '../domain/availability';
@@ -12,7 +11,7 @@ import { hasSolution } from '../domain/types';
 import { simplerMachineAllowance } from '../domain/complexity';
 import { configureBeltRouting, solveWithBeltRouting, type RoutingAttempt } from './beltRouting';
 import { DomainError, messageOf, msg, plainText, type Message } from '../domain/messages';
-type Highs = Awaited<ReturnType<typeof loadHighs>>;
+import type { HighsSolver, HighsStart } from './highs';
 const tolerance = (value: number) => 1e-8 + Math.abs(value) * 1e-9;
 const clean = (value: number) => Math.max(0, value);
 const physicalCount = (equivalent: number) => Math.max(1, Math.ceil(equivalent - 1e-7));
@@ -20,7 +19,7 @@ export function emptyResult(status: Result['status'], message: Message): Result 
   return { status, message, products: [], steps: [], resources: [], surplus: [], power: 0, productionPower: 0, extractionPower: 0, sinkPower: 0, installedPower: 0, objectiveValue: 0, warnings: [], diagnostics: [], maxBalanceError: 0 };
 }
 export interface SolveOptions { primary?: string; inputCaps?: Record<string, number>; powerCap?: number; routingAttempt?: RoutingAttempt; retainConfirmed?: boolean }
-export function solve(catalog: Catalog, input: Plan, highs: Highs, deadline = performance.now() + 20000, options: SolveOptions = {}): Result {
+export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadline = performance.now() + 20000, options: SolveOptions & { firstTierOnly?: boolean } = {}): Result {
   const { routingAttempt } = options;
   let requested = input;
   let approximatePower = false;
@@ -54,28 +53,36 @@ export function solve(catalog: Catalog, input: Plan, highs: Highs, deadline = pe
     for (const r of built.recipeVariables) if (r.countVariable) integerFlows.set(r.countVariable, [r.variable]);
     for (const s of built.sourceVariables) if (s.countVariable) integerFlows.set(s.countVariable, [s.variable]);
     if (built.sinkCount) integerFlows.set(built.sinkCount, built.disposal.map(d => d.variable));
-    function runHighs(...args: Parameters<Highs['solve']>) {
+    function runHighs(...args: Parameters<HighsSolver['solve']>) {
       try { return highs.solve(...args); }
       catch (error) { throw new SolveFailure('error', messageOf(error, msg('solve.unknownError'))); }
+    }
+    // The first tier runs cold on purpose: on a large order a start plan slowed down
+    // the proof of the machine minimum.
+    function warmStart(): HighsStart | undefined {
+      if (!confirmed || ![...model.variables.values()].some(v => v.integer)) return undefined;
+      return Object.fromEntries([...model.variables.keys()].map(id => [id, values[id]
+        ?? (integerFlows.get(id)?.some(flow => values[flow] > 0) ? 1 : 0)]));
     }
     function optimizeRaw(objective: Expression, maximize = false): number {
       currentObjective = objective;
       currentSign = maximize ? -1 : 1;
       const remaining = (deadline - performance.now()) / 1000;
       if (remaining <= 0) throw new SolveFailure('timeout');
+      const start = warmStart();
       const solution = runHighs(model.serialize(objective, maximize), {
         time_limit: remaining, output_flag: false, log_to_console: false,
         primal_feasibility_tolerance: 1e-8, dual_feasibility_tolerance: 1e-8,
         mip_rel_gap: 1e-9, mip_abs_gap: 1e-8,
         mip_feasibility_tolerance: 1e-10,
-      });
+      }, start);
       if (retain && statusOf(solution.Status) === 'timeout' && Object.keys(solution.Columns ?? {}).length) {
         const primal = Object.fromEntries(Object.entries(solution.Columns).map(([id, c]) => [id, c.Primal]));
         if (model.accepts(primal)) timedValues = primal;
       }
       if (solution.Status !== 'Optimal') {
         if (solution.Status.toLowerCase().includes('infeasible')) {
-          const checked = runHighs(model.serialize(objective, maximize), { presolve: 'off', time_limit: Math.max(0.01, (deadline - performance.now()) / 1000), output_flag: false, primal_feasibility_tolerance: 1e-8, dual_feasibility_tolerance: 1e-8, mip_feasibility_tolerance: 1e-10, mip_rel_gap: 1e-9, mip_abs_gap: 1e-8 });
+          const checked = runHighs(model.serialize(objective, maximize), { presolve: 'off', time_limit: Math.max(0.01, (deadline - performance.now()) / 1000), output_flag: false, primal_feasibility_tolerance: 1e-8, dual_feasibility_tolerance: 1e-8, mip_feasibility_tolerance: 1e-10, mip_rel_gap: 1e-9, mip_abs_gap: 1e-8 }, start);
           if (checked.Status !== 'Optimal') throw new SolveFailure(statusOf(checked.Status));
           values = Object.fromEntries(Object.entries(checked.Columns).map(([name, c]) => [name, c.Primal]));
         } else throw new SolveFailure(statusOf(solution.Status));
@@ -118,6 +125,7 @@ export function solve(catalog: Catalog, input: Plan, highs: Highs, deadline = pe
       confirmed = true;
       completedTiers++;
       if (retain) lastConfirmed = values;
+      if (options.firstTierOnly) throw new FirstTierConfirmed();
       return optimum;
     }
     const locksStart = model.constraints.length;
@@ -341,6 +349,7 @@ export function solve(catalog: Catalog, input: Plan, highs: Highs, deadline = pe
       return result;
     }
   } catch (error) {
+    if (error instanceof FirstTierConfirmed) throw error;
     if (error instanceof SolveFailure) {
       // A confirmed solution stays feasible for every later tier and costs are never negative,
       // so any later refusal except a timeout is numerical, whatever status HiGHS reports.
@@ -357,7 +366,7 @@ export function solve(catalog: Catalog, input: Plan, highs: Highs, deadline = pe
       if (error.status === 'infeasible') {
         if (input.targets.some(t => (t.minRate ?? 0) > 0)) result.message = msg('solve.minimumsInfeasible');
         result.diagnostics.push(msg('solve.checkConstraints'));
-        if (!routingAttempt && requested.mode === 'target' && requested.targets.some(t => t.rate > 0) && performance.now() < deadline) {
+        if (!routingAttempt && !options.firstTierOnly && requested.mode === 'target' && requested.targets.some(t => t.rate > 0) && performance.now() < deadline) {
           const targets = requested.targets.filter(t => t.rate > 0);
           const alternative = solve(catalog, { ...requested, batch: undefined, targets, mode: 'maximize', policy: 'proportional', settings: { ...requested.settings, outputSlack: 0 } }, highs, deadline);
           if (hasSolution(alternative)) {
@@ -371,6 +380,16 @@ export function solve(catalog: Catalog, input: Plan, highs: Highs, deadline = pe
     return emptyResult('error', messageOf(error, msg('solve.unknownError')));
   }
 }
+/** Решает только первую ступень; false — она не подтверждена к сроку или решатель отказал. */
+export function confirmFirstTier(catalog: Catalog, input: Plan, highs: HighsSolver, deadline: number): boolean {
+  try { solve(catalog, input, highs, deadline, { firstTierOnly: true }); }
+  catch (error) {
+    if (error instanceof FirstTierConfirmed) return true;
+    throw error;
+  }
+  return false;
+}
+class FirstTierConfirmed extends Error {}
 class SolveFailure extends Error { constructor(public status: Result['status'], public detail?: Message) { super(detail?.code ?? status); } }
 function statusOf(status: string): Result['status'] {
   if (status.toLowerCase().includes('unbounded')) return 'unbounded';

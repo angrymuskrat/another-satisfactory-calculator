@@ -1,19 +1,21 @@
-import type { solve } from './solve';
+import type { HighsSolver } from './highs';
 
-type Highs = Parameters<typeof solve>[2];
-
-/** Запоминает только оптимальные ответы: ответ с лимитом времени зависит от того, сколько времени осталось. */
-export function memoizedHighs(highs: Highs): Highs {
-  const optimal = new Map<string, ReturnType<Highs['solve']>>();
+/** Прерванный ответ повторяется, только пока времени не больше прежнего: больший срок может закрыть ту же модель. */
+export function memoizedHighs(highs: HighsSolver): HighsSolver {
+  const final = new Map<string, ReturnType<HighsSolver['solve']>>();
+  const interrupted = new Map<string, { limit: number; solution: ReturnType<HighsSolver['solve']> }>();
   return {
     ...highs,
-    solve: (lp, options) => {
-      const { time_limit: _timeLimit, ...rest } = options ?? {};
+    solve: (lp, options, start) => {
+      const { time_limit: limit = Infinity, ...rest } = options ?? {};
       const key = `${JSON.stringify(rest)}\n${lp}`;
-      const cached = optimal.get(key);
+      const cached = final.get(key);
       if (cached) return cached;
-      const solution = highs.solve(lp, options);
-      if (solution.Status === 'Optimal') optimal.set(key, solution);
+      const stopped = interrupted.get(key);
+      if (stopped && Number(limit) <= stopped.limit) return stopped.solution;
+      const solution = highs.solve(lp, options, start);
+      if (solution.Status === 'Optimal' || solution.Status === 'Infeasible') final.set(key, solution);
+      else if (solution.Status === 'Time limit reached') interrupted.set(key, { limit: Number(limit), solution });
       return solution;
     },
   };

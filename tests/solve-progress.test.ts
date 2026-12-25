@@ -6,16 +6,21 @@ const report = (ids: string[], extra: object = {}) => ({ variants: ids.map(id =>
 const four = ['maximum', 'economy', 'simple', 'weighted'];
 
 describe('currentVariant', () => {
-  it('номер решаемого варианта — позиция первого нерешённого в списке вариантов', () => {
+  it('номер растёт с каждым решённым вариантом', () => {
     expect(currentVariant(report(four), four)).toEqual({ index: 1, total: 4 });
     expect(currentVariant(report(four), four.slice(1))).toEqual({ index: 2, total: 4 });
     expect(currentVariant(report(four), ['weighted'])).toEqual({ index: 4, total: 4 });
   });
-  it('продолжение оптимизации досчитывает не хвост, а выборку', () => {
-    expect(currentVariant(report(['maximum', 'economy', 'resources', 'simple']), ['resources'])).toEqual({ index: 3, total: 4 });
-    expect(currentVariant(report(four), ['economy', 'weighted'])).toEqual({ index: 2, total: 4 });
+  it('не идёт назад, если варианты решаются не в порядке карточек', () => {
+    const cards = report(['maximum', 'economy', 'resources', 'simple']);
+    const queue = ['resources', 'maximum', 'economy', 'simple'];
+    expect(queue.map((_, solved) => currentVariant(cards, queue.slice(solved))?.index)).toEqual([1, 2, 3, 4]);
   });
-  it('без нерешённых или с неизвестным первым нерешённым номера нет', () => {
+  it('при продолжении засчитывает варианты, решённые прежним проходом', () => {
+    const queue = ['economy', 'weighted'];
+    expect(queue.map((_, solved) => currentVariant(report(four), queue.slice(solved)))).toEqual([{ index: 3, total: 4 }, { index: 4, total: 4 }]);
+  });
+  it('без нерешённых или с неизвестным нерешённым номера нет', () => {
     expect(currentVariant(report(four), [])).toBeNull();
     expect(currentVariant(report(four), ['unknown'])).toBeNull();
     expect(currentVariant(report(four), ['extra', ...four])).toBeNull();

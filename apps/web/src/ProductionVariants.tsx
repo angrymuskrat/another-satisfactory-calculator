@@ -94,9 +94,9 @@ export function ProductionVariants({ catalog, plan: currentPlan, setPlan, solver
   const rows: MetricRow[] = [
     ...productIds.map(id => ({ key: `product:${id}`, label: gameName('item', id, item(id)?.name ?? id), value: (v: Variant) => {
       const product = v.result.products.find(p => p.itemId === id);
-      return product ? <>{displayNumber(product.rate)} {unit(item(id))}{versus(v, product.rate, baseline?.result.products.find(p => p.itemId === id)?.rate ?? 0)}</> : '—';
+      return product ? <>{displayNumber(product.rate)} {unit(item(id))}{versus(v, product.rate, baseResult ? baseResult.products.find(p => p.itemId === id)?.rate ?? 0 : undefined)}</> : '—';
     } })),
-    { key: 'power', label: text.rows.power, value: v => <><span data-metric="power">{displayMetric(v.result.power)}</span>{text.mwSuffix}{versus(v, v.result.power, baseline?.result.power ?? 0)}</> },
+    { key: 'power', label: text.rows.power, value: v => <><span data-metric="power">{displayMetric(v.result.power)}</span>{text.mwSuffix}{versus(v, v.result.power, baseResult?.power)}</> },
     { key: 'peak', label: text.rows.peak, value: v => text.mwValue(displayMetric(v.result.installedPower)) },
     { key: 'machines', label: text.rows.machines, value: v => <>{v.result.steps.reduce((total, step) => total + step.installedMachines, 0)}{text.piecesSuffix}</> },
     ...(solved.some(v => v.result.searchProgress?.machineMinimum !== undefined) ? [{ key: 'minimum', label: text.rows.minimum, value: (v: Variant) => v.result.searchProgress?.machineMinimum !== undefined ? <>{v.result.searchProgress.machineMinimum}{text.piecesSuffix}</> : '—' }] : []),
