@@ -53,6 +53,32 @@ test('расчёт, русский поиск, политики и невыпо�
   await expect(page.getByRole('textbox', { name: 'Количество продукта 1', exact: true })).toHaveValue('1000000');
 });
 
+test('выключенный добытчик подписан, не даёт руды и не предлагается новому узлу', async ({ page }) => {
+  const plan = createDefaultPlan(catalog);
+  plan.mode = 'target'; plan.targets = [{ itemId: 'iron-ingot', rate: 30, weight: 1, scale: 1 }];
+  plan.sources = [{ ...plan.sources[0], minerId: 'miner-mk1' }];
+  plan.settings.disabledExtractorIds = ['miner-mk1', 'resource-well-pressurizer'];
+  const minerName = (id: string) => catalog.miners.find(m => m.id === id)!.name;
+  await page.addInitScript(value => { if (!localStorage.getItem('ficsit-plan-v1')) localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)); }, plan);
+  await page.goto('/');
+  await expect(page.getByRole('complementary', { name: 'Активные ограничения' })).toContainText(`Выключенные добытчики: ${minerName('miner-mk1')} · Компенсатор скважины`);
+  const source = page.locator('.source-card').first();
+  await expect(source.getByLabel('Добытчик 1').locator('option:checked')).toHaveText(`${minerName('miner-mk1')} — выключен в технологиях`);
+  await expect(source.locator('.source-preview')).toContainText('Добытчик выключен в технологиях.');
+  await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+  const gap = page.getByRole('region', { name: 'Недостающее снабжение' });
+  await expect(gap).toContainText('Железная руда', { timeout: 30_000 });
+  await gap.getByRole('button', { name: 'Добавить источник…' }).click();
+  const offered = gap.getByRole('combobox', { name: /Источник/ });
+  await expect(offered).toHaveValue('miner-mk2');
+  await expect(offered.locator('option[value="miner-mk1"]')).toHaveCount(0);
+  await page.getByRole('navigation', { name: 'Основная навигация' }).getByRole('button', { name: 'Цели и ограничения', exact: true }).click();
+  const kind = source.getByLabel('Тип источника 1');
+  await kind.selectOption('flow'); await kind.selectOption('node');
+  await expect(source.getByLabel('Добытчик 1')).toHaveValue('miner-mk2');
+  await expect(source.locator('.source-preview')).toContainText('120');
+});
+
 test('профиль хранит и восстанавливает план пользователя', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Профили', exact: true }).click();

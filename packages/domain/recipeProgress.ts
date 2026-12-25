@@ -1,4 +1,4 @@
-import type { Catalog, Plan, Unlock } from './types';
+import type { Catalog, Plan, Settings, Unlock } from './types';
 import { applyWorldUpdate, createWorld, grantWorldUnlocks, previewWorldUpdate, selectedUnlocks, snapshotWorld, type Workspace } from './worlds';
 import { phaseForTier } from './research';
 import { DomainError, msg, type Message } from './messages';
@@ -144,9 +144,12 @@ export function prepareWorkspaceRecipeSetup(workspace: Workspace, current: Plan,
   const preview = previewWorldUpdate(workspace, { ...world, ...nextPlan.world });
   const next = applyWorldUpdate(workspace, preview);
   nextPlan.world = snapshotWorld(preview.after);
+  const { disabledExtractorIds } = nextPlan.settings;
+  const localSettings = ({ disabledExtractorIds: _previous, ...settings }: Settings): Settings => ({ ...settings,
+    enabledRecipeIds: [...nextPlan.settings.enabledRecipeIds], enabledBuildingIds: [...nextPlan.settings.enabledBuildingIds],
+    beltId: nextPlan.settings.beltId, pipeId: nextPlan.settings.pipeId,
+    ...(disabledExtractorIds ? { disabledExtractorIds: [...disabledExtractorIds] } : {}) });
   next.factories = next.factories.map(factory => factory.id === activeFactoryId && factory.worldId === world.id
-    ? { ...factory, plan: { ...factory.plan, recipeProgress: nextPlan.recipeProgress, settings: { ...factory.plan.settings,
-      enabledRecipeIds: [...nextPlan.settings.enabledRecipeIds], enabledBuildingIds: [...nextPlan.settings.enabledBuildingIds],
-      beltId: nextPlan.settings.beltId, pipeId: nextPlan.settings.pipeId } } } : factory);
+    ? { ...factory, plan: { ...factory.plan, recipeProgress: nextPlan.recipeProgress, settings: localSettings(factory.plan.settings) } } : factory);
   return { workspace: next, plan: nextPlan, preview };
 }

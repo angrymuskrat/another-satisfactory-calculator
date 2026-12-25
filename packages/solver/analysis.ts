@@ -1,6 +1,7 @@
 import type { Catalog, Plan, Result } from '../domain/types';
 import { hasSolution } from '../domain/types';
 import { effectivePlan } from '../domain/availability';
+import { extractorDisabled, setExtractorEnabled, WELL_BUILDING_IDS } from '../domain/extractors';
 import { emptyResult, solve } from './solve';
 import { DomainError, msg, type Message, type MessageRef } from '../domain/messages';
 import { applyBatch } from '../domain/batch';
@@ -17,6 +18,7 @@ type Change =
   | { kind: 'powerLimit' | 'peakPowerLimit'; value: number }
   | { kind: 'building-limit'; id: string; value: number }
   | { kind: 'recipe' | 'building' | 'unlock-recipe' | 'unlock-building'; id: string }
+  | { kind: 'extractor'; ids: readonly string[] }
   | { kind: 'sink' };
 export interface ConstraintCandidate { id: string; label: Message; change: Change }
 export interface Delta { before: number; after: number; delta: number }
@@ -68,6 +70,11 @@ export function alternateCandidates(catalog: Catalog, input: Plan, baseline: Res
 /** Each proposal changes one named restriction. Node count and its optional cap are independent. */
 export function constraintCandidates(catalog: Catalog, plan: Plan): ConstraintCandidate[] {
   const candidates: ConstraintCandidate[] = [];
+  const stopped = plan.sources.filter(s => extractorDisabled(plan.settings, s));
+  for (const id of new Set(stopped.filter(s => s.kind === 'node').map(s => s.minerId))) {
+    candidates.push({ id: `extractor:${id}`, label: msg('analysis.enableExtractor', { extractor: { ref: 'miner', id } }), change: { kind: 'extractor', ids: [id] } });
+  }
+  if (stopped.some(s => s.kind === 'well')) candidates.push({ id: 'extractor:well', label: msg('analysis.enableWell'), change: { kind: 'extractor', ids: WELL_BUILDING_IDS } });
   for (const source of plan.sources) {
     const label = sourceLabel(catalog, plan, source.id, source.itemId);
     if (source.limit !== null && source.limit < 1e9) {
@@ -121,6 +128,7 @@ function applyChanges(input: Plan, changes: Change[]): Plan {
       case 'building': plan.settings.enabledBuildingIds.push(change.id); break;
       case 'unlock-recipe': plan.world!.unlockedRecipeIds.push(change.id); break;
       case 'unlock-building': plan.world!.unlockedBuildingIds.push(change.id); break;
+      case 'extractor': plan.settings = change.ids.reduce((settings, id) => setExtractorEnabled(settings, id, true), plan.settings); break;
       case 'sink': plan.settings.allowSink = true; break;
     }
   }

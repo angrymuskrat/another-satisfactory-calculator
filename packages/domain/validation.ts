@@ -54,6 +54,7 @@ export const planSchema = z.strictObject({
     resourcePolicy: z.enum(['listed-only', 'unlimited-unlisted']), objective: z.enum(['power', 'smooth-power', 'resources', 'buildings']),
     peakPowerLimit: quantity.nullable().optional(), powerReserve: quantity.optional(),
     buildingLimits: z.record(id, z.number().int().min(0).max(1000000)).refine(values => Object.keys(values).length <= 1000).optional(),
+    disabledExtractorIds: uniqueIds.optional(),
     powerLimit: quantity.nullable(), outputSlack: z.number().finite().min(0).max(100), allowSink: z.boolean(),
     resourceWeights: z.record(id, positive).refine(values => Object.keys(values).length <= 1000),
   }),

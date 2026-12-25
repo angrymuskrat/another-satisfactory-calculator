@@ -67,6 +67,14 @@ describe('что изменилось в плане после расчёта', 
     expect(changed(p => { p.settings.enabledBuildingIds.pop(); })).toEqual(['здания (выключено 1)']);
   });
 
+  it('добытчики: выключение считается вместе со зданиями, а не «другими настройками»', () => {
+    const before = base();
+    before.settings.disabledExtractorIds = ['miner-mk1'];
+    expect(changed(p => { p.settings.disabledExtractorIds = ['miner-mk1', 'resource-well-extractor']; })).toEqual(['здания (выключено 2)']);
+    expect(changed(p => { delete p.settings.disabledExtractorIds; p.settings.enabledBuildingIds.pop(); }, before)).toEqual(['здания (включено 1, выключено 1)']);
+    expect(changed(p => { p.settings.disabledExtractorIds = []; })).toEqual([]);
+  });
+
   it('лента, труба, частота и название плана', () => {
     expect(changed(p => { p.settings.beltId = 'belt5'; p.settings.pipeId = 'pipe2'; p.settings.clock = 150; p.name = 'Другой'; }))
       .toEqual(['Конвейерная лента ур. 3 → Конвейерная лента ур. 5', 'Трубопровод ур. 1 → Трубопровод ур. 2', 'частота 100% → 150%', 'название плана']);

@@ -115,6 +115,32 @@ describe('повторный анализ полного плана', () => {
     plan.settings.resourcePolicy = 'unlimited-unlisted';
     expect(constraintCandidates(catalog, plan).some(c => c.id === 'source-add:ore')).toBe(false);
   });
+  it('предлагает разрешить только выключенный добытчик, на котором стоит источник', () => {
+    const catalog = gameCatalog as Catalog, plan = createDefaultPlan(catalog);
+    plan.targets = [{ itemId: 'iron-ingot', rate: 60, weight: 1, scale: 1 }];
+    plan.sources = [{ id: 'ore', itemId: 'iron-ore', kind: 'node', limit: null, count: 1, purity: 1, minerId: 'miner-mk1', clock: 100 }];
+    plan.settings.enabledRecipeIds = ['iron-ingot'];
+    const extractorIds = () => constraintCandidates(catalog, plan).map(c => c.id).filter(id => id.startsWith('extractor:'));
+    expect(extractorIds()).toEqual([]);
+    plan.settings.disabledExtractorIds = ['miner-mk1', 'miner-mk2', 'resource-well-extractor'];
+    expect(extractorIds()).toEqual(['extractor:miner-mk1']);
+    const original = structuredClone(plan);
+    const report = analyze(catalog, plan, highs, { kind: 'constraints', candidateIds: ['extractor:miner-mk1'] });
+    expect(report.variants[0].benefit).toBe('output');
+    expect(report.variants[0].comparison?.outputs[0]).toMatchObject({ before: 0, after: expect.closeTo(60, 4) });
+    expect(plan).toEqual(original);
+  });
+  it('один кандидат скважины включает оба её здания', () => {
+    const catalog = gameCatalog as Catalog, plan = createDefaultPlan(catalog);
+    plan.targets = [{ itemId: 'water', rate: 1, weight: 1, scale: 1 }];
+    const well = { id: 'well', itemId: 'water', kind: 'well' as const, limit: null, count: 1, purity: 1 as const, minerId: '', clock: 100, well: { satellites: [{ purity: 1 as const, count: 1 }] } };
+    plan.sources = [well, { ...well, id: 'well-2' }];
+    plan.settings.disabledExtractorIds = ['resource-well-pressurizer', 'resource-well-extractor'];
+    expect(constraintCandidates(catalog, plan).map(c => c.id).filter(id => id.startsWith('extractor:'))).toEqual(['extractor:well']);
+    const report = analyze(catalog, plan, highs, { kind: 'constraints', candidateIds: ['extractor:well'] });
+    expect(report.variants[0].benefit).toBe('output');
+    expect(report.variants[0].result.products[0].rate).toBeCloseTo(120, 4);
+  });
   it('открывает добытчик в мире отдельным изменением', () => {
     const { catalog, plan } = fixture(); plan.sources[0].kind = 'node';
     plan.world = { id: 'world', revision: 1, unlockedRecipeIds: ['plate'], unlockedBuildingIds: ['constructor', 'awesome-sink'], beltId: 'belt1', pipeId: 'pipe1', overclockUnlocked: false, unlockedMilestoneIds: [] };
