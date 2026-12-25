@@ -203,3 +203,17 @@ describe('разделы результата', () => {
     expect(help).toBeDefined();
   }, 60000);
 });
+
+it('пока «Компактный» не решён, карточка сырья не сравнивается с ним', () => {
+  const plan = createDefaultPlan(catalog);
+  plan.mode = 'target';
+  plan.settings.enabledRecipeIds = ['iron-ingot'];
+  plan.targets = [{ itemId: 'iron-ingot', rate: 30, scale: 1, weight: 1 }];
+  plan.sources = [{ id: 'ore', itemId: 'iron-ore', kind: 'flow', limit: 120, count: 1, purity: 1, clock: 100, minerId: '' }];
+  const partials: { report: ProductionVariants; pending: string[] }[] = [];
+  solveVariants(catalog, plan, highs, performance.now() + 20000, (report, pending) => { partials.push({ report, pending }); });
+  expect(partials[0].pending[0]).toBe('maximum');
+  const { html } = render(plan, partials[0].report);
+  expect(html).toContain('Экономия редкого сырья');
+  expect(html).not.toContain('к максимальному варианту');
+}, 60000);

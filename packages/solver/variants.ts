@@ -2,11 +2,14 @@ import { usesPareto } from '../domain/searchDuration';
 import type { Catalog, Plan, ProductionVariant, ProductionVariants, Result } from '../domain/types';
 import { canRefine, hasSolution } from '../domain/types';
 import { parsePlan } from '../domain/validation';
-import { emptyResult, solve } from './solve';
+import { confirmFirstTier, emptyResult, solve } from './solve';
 import { solvePareto } from './pareto';
 import { findWorkingPlans } from './workingPlans';
 import { memoizedHighs } from './memoizedHighs';
 import { messageOf, msg, type Message } from '../domain/messages';
+
+/** Остаток срока после общей ступени нужен вариантам на следующие ступени. */
+const SHARED_TIER_FRACTION = 0.9;
 
 export type { ProductionVariant, ProductionVariants } from '../domain/types';
 export type VariantProgress = (report: ProductionVariants, pending: ProductionVariant['id'][]) => void;
@@ -51,13 +54,15 @@ export function solveVariants(catalog: Catalog, input: Plan, rawHighs: Parameter
   simple.settings.recipesFirst = { extraPercent: input.settings.variantOptions?.simplerExtraPercent ?? 10 };
   delete simple.settings.smoothPowerExtraMachines;
   delete simple.settings.resourcesFirst;
-  // Варианты решаются по очереди; неиспользованное время предыдущих
-  // переходит следующим; ошибка одного варианта не стирает остальные.
   if (previous && (previous.variants.length !== variants.length || variants.some((v, i) => JSON.stringify(v.plan) !== JSON.stringify(previous!.variants[i].plan)))) previous = undefined;
   if (previous) for (const [i, v] of variants.entries()) v.result = previous.variants[i].result;
   const report: ProductionVariants = { variants, equivalent: false, pass: (previous?.pass ?? 0) + 1 };
   if (previous?.workingPlans) report.workingPlans = structuredClone(previous.workingPlans);
   const remaining = variants.filter(v => !previous || !hasSolution(v.result) || canRefine(v.result));
+  const sharing = (input.mode === 'target' || !!input.batch) && !input.settings.beltRouting?.enabled
+    ? remaining.filter(v => v.id !== 'resources') : [];
+  const sharesFirstTier = sharing.length > 1;
+  if (sharesFirstTier) remaining.splice(0, remaining.length, ...remaining.filter(v => v.id === 'resources'), ...sharing);
   const refresh = (pending: string[]) => {
     for (const [i, variant] of variants.entries()) {
       variant.sameAs = variants.slice(0, i).find(other => !other.sameAs
@@ -74,9 +79,19 @@ export function solveVariants(catalog: Catalog, input: Plan, rawHighs: Parameter
       refresh(remaining.map(v => v.id));
     });
   }
-  const start = performance.now(), span = Math.max(0, deadline - start);
+  // Неиспользованное время варианта переходит следующим; ошибка одного варианта не стирает остальные.
+  let queueStart = performance.now(), queued = 0;
   for (const [index, variant] of remaining.entries()) {
-    const until = index === remaining.length - 1 ? deadline : start + span * (index + 1) / remaining.length;
+    if (sharesFirstTier && variant === sharing[0]) {
+      // Эти варианты начинают с одной модели, минимума машин. «Экономия энергии» и «Проще построить»
+      // без её оптимума не имеют бюджета машин, а значит и плана. Ответ они берут из кеша highs.
+      const now = performance.now();
+      confirmFirstTier(catalog, variant.plan, highs, now + (deadline - now) * SHARED_TIER_FRACTION);
+      queueStart = performance.now(); queued = 0;
+    }
+    // Доли считаются от всей очереди прохода и после общей ступени: доля уже решённого сырья достаётся последнему.
+    const span = Math.max(0, deadline - queueStart);
+    const until = index === remaining.length - 1 ? deadline : queueStart + span * ++queued / remaining.length;
     const result = solve(catalog, variant.plan, highs, until, { retainConfirmed: true });
     const last = variant.result.searchProgress, next = result.searchProgress;
     if (!hasSolution(variant.result) || hasSolution(result) && (!next || !last

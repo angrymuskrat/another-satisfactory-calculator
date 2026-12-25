@@ -1,5 +1,6 @@
 // Adapt highs-js 1.15.2's text extraction, preserving full-precision primal values.
 // Upstream uses writeSolutionPretty, which rounds columns to six significant digits.
+// The build exports no setSolution, so a MIP start goes through the read_solution_file option.
 import { readFile, writeFile, mkdir, copyFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
@@ -12,7 +13,14 @@ const replaceOnce = (from, to) => {
 };
 replaceOnce('"Highs_writeSolutionPretty","number",["number","string"]', '"Highs_writeSolution","number",["number","string"]');
 replaceOnce('const output=parseResult(solution.split(/\\r?\\n/),status)', 'const output=parseRawResult(solution.split(/\\r?\\n/),status)');
+replaceOnce('Module["solve"]=function(model_str,highs_options){', 'Module["solve"]=function(model_str,highs_options,start){');
+replaceOnce('const options=highs_options||{};', 'const options=start?{...highs_options,read_solution_file:writeStart(FS,start)}:highs_options||{};');
 const parser = `
+function writeStart(FS,start) {
+  const columns=Object.entries(start);
+  FS.writeFile("start.txt",["Model status","Unknown","","# Primal solution values","Feasible","Objective 0","# Columns "+columns.length,...columns.map(([name,value])=>name+" "+value),"# Rows 0",""].join("\\n"));
+  return "start.txt";
+}
 function parseRawResult(lines,status) {
   const result={Status:status,Columns:{},Rows:[],ObjectiveValue:NaN};
   if(lines[4]!=="Feasible") return result;
@@ -36,7 +44,7 @@ function parseRawResult(lines,status) {
   return result;
 }
 `;
-source = '// Generated from highs-js 1.15.2 (MIT). Modified solution extraction; see scripts/prepare-highs.mjs.\n' + parser + source;
+source = '// Generated from highs-js 1.15.2 (MIT). Modified solution extraction and MIP start input; see scripts/prepare-highs.mjs.\n' + parser + source;
 const output = resolve('packages/solver/vendor');
 await mkdir(output, { recursive: true });
 await writeFile(resolve(output, 'highs.cjs'), source);
