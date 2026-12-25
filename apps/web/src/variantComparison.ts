@@ -130,8 +130,10 @@ export function compareVariants(catalog: Catalog, variants: ProductionVariant[],
 
   const rebuild = built ? [(() => {
     const keys = built.map(b => machineKey(b.buildingId, b.recipeId));
-    return row('rebuild', 'rebuild', data.map(d => {
+    return row('rebuild', 'rebuild', data.map((d, variant) => {
       if (!d.model) return null;
+      // The player may have built more machines here than the solver calculated; they are all in place.
+      if (variant === baseIndex) return 0;
       const counts = new Map<string, number>();
       for (const group of modelGroups(d.model)) counts.set(machineKey(group.buildingId, group.recipeId), (counts.get(machineKey(group.buildingId, group.recipeId)) ?? 0) + group.count);
       return sum(built.map((b, index) => Math.max(0, b.count - (counts.get(keys[index]) ?? 0))));

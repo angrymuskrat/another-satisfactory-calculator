@@ -12,6 +12,7 @@ import { gameName } from './i18n/gameNames';
 import { useT } from './i18n';
 import { renderMessage } from './i18n/renderMessage';
 import { useConstructionMarks } from './useConstructionMarks';
+import { editedModel } from './MachineMultiple';
 import { compareVariants, rowPrecision, type BuiltMachines, type ComparisonCell, type ComparisonGroup, type ComparisonRow } from './variantComparison';
 
 interface Props {
@@ -33,11 +34,12 @@ function selectedModel(catalog: Catalog, variant: ProductionVariant | undefined)
   try { return buildConstruction(catalog, variant.plan, variant.result); } catch { return null; }
 }
 
-function MarkedTable({ model, scope, children }: { model: ConstructionModel; scope?: string; children: (built: BuiltMachines[] | undefined) => ReactNode }) {
+function MarkedTable({ catalog, variant, model, scope, children }: { catalog: Catalog; variant: ProductionVariant; model: ConstructionModel; scope?: string; children: (built: BuiltMachines[] | undefined) => ReactNode }) {
   const marks = useConstructionMarks(model, scope);
   const built = useMemo(() => {
     const folded = new Map<string, BuiltMachines>();
-    for (const group of [...model.production, ...model.extraction, ...model.sinks]) {
+    const { model: shown } = editedModel(catalog, variant.plan, model, variant.result, marks.multiples);
+    for (const group of [...shown.production, ...shown.extraction, ...shown.sinks]) {
       const count = builtCount(marks.built, [{ id: group.id, first: 0, count: group.count }]);
       if (!count) continue;
       const key = JSON.stringify([group.buildingId, group.recipeId ?? null]);
@@ -46,19 +48,20 @@ function MarkedTable({ model, scope, children }: { model: ConstructionModel; sco
       folded.set(key, entry);
     }
     return folded.size ? [...folded.values()] : undefined;
-  }, [model, marks.built]);
+  }, [catalog, variant, model, marks.built, marks.multiples]);
   return <>{children(built)}</>;
 }
 
 export function VariantTable(props: Props) {
   const { catalog, variants, selectedId, scope } = props;
-  const baseId = (variants.find(v => v.id === selectedId && hasSolution(v.result)) ?? variants.find(v => hasSolution(v.result)))?.id;
-  const model = useMemo(() => selectedModel(catalog, variants.find(v => v.id === baseId)), [catalog, variants, baseId]);
+  const base = variants.find(v => v.id === selectedId && hasSolution(v.result)) ?? variants.find(v => hasSolution(v.result));
+  const model = useMemo(() => selectedModel(catalog, base), [catalog, base]);
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(OPEN_BY_DEFAULT));
   const toggle = (key: string) => setOpen(current => { const next = new Set(current); if (!next.delete(key)) next.add(key); return next; });
-  if (!baseId) return null;
+  if (!base) return null;
+  const baseId = base.id;
   return model
-    ? <MarkedTable key={`${model.fingerprint}${scope ?? ''}`} model={model} scope={scope}>{built => <Table {...props} baseId={baseId} built={built} open={open} toggle={toggle} />}</MarkedTable>
+    ? <MarkedTable key={`${model.fingerprint}${scope ?? ''}`} catalog={catalog} variant={base} model={model} scope={scope}>{built => <Table {...props} baseId={baseId} built={built} open={open} toggle={toggle} />}</MarkedTable>
     : <Table {...props} baseId={baseId} built={undefined} open={open} toggle={toggle} />;
 }
 

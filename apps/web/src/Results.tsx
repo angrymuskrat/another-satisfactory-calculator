@@ -7,13 +7,15 @@ import { residueCandidates } from '../../../packages/solver/residues';
 import { residueHref } from './ResidueHelp';
 import { buildConstruction, type ConstructionModel } from '../../../packages/domain/construction';
 import { buildSchematic } from '../../../packages/domain/schematic';
-import { constructionDependencies, nextBuildStep } from '../../../packages/domain/constructionProgress';
+import { builtCount, constructionDependencies, nextBuildStep } from '../../../packages/domain/constructionProgress';
 import { mapResourceLimits } from '../../../packages/domain/mapResources';
 import { buildComplexity } from '../../../packages/domain/complexity';
 import { parallelLines } from '../../../packages/domain/transport';
 import { sourceLabel } from '../../../packages/domain/sourceLabel';
 import { CatalogStatus, Construction, type ConstructionView } from './Construction';
 import { CopyNumber } from './CopyNumber';
+import { editedModel, markChanges, multipleField, MultipleNotice, type EditedModel, type MultipleEdit, type Reclocked } from './MachineMultiple';
+import { withMultiple, type MachineMultiples } from '../../../packages/solver/machineMultiples';
 import { ItemLink } from './ItemLink';
 import { buildOrder, ResultBoard } from './ResultBoard';
 import { defaultScope, useConstructionMarks } from './useConstructionMarks';
@@ -28,7 +30,7 @@ import { BatchResult } from './Batch';
 import { AlternatesRanking } from './AlternatesRanking';
 import { PowerCoverage } from './PowerCoverage';
 import { format, ItemIcon, unit } from './controls';
-import { displayNumber } from './displayNumber';
+import { displayClock, displayNumber } from './displayNumber';
 import { useT } from './i18n';
 import { statusText } from './statusText';
 import { gameName } from './i18n/gameNames';
@@ -36,10 +38,29 @@ import { renderMessage } from './i18n/renderMessage';
 import { errorText } from './i18n/errorText';
 
 export { usedResources };
+const enteredMultiple = multipleField('4');
 const scrollBehavior = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' as const : 'smooth' as const;
-function ResultBody({ catalog, plan, result, model, scope, variantTitle, viewSlot, residueItemIds, children }: { viewSlot: HTMLElement | null; catalog: Catalog; plan: Plan; result: Result; model: ConstructionModel; scope?: string; variantTitle?: string; residueItemIds: readonly string[]; children: ReactNode }) {
-  const text = useT().results;
-  const marks = useConstructionMarks(model, scope);
+/** `base` and `baseResult` are the solver's; the player's machine count edit is applied on top of them. */
+function ResultBody({ catalog, plan, baseResult, base, scope, variantTitle, viewSlot, residueItemIds, children }: { viewSlot: HTMLElement | null; catalog: Catalog; plan: Plan; baseResult: Result; base: ConstructionModel; scope?: string; variantTitle?: string; residueItemIds: readonly string[]; children: (shown: EditedModel) => ReactNode }) {
+  const t = useT();
+  const text = t.results;
+  const marks = useConstructionMarks(base, scope);
+  const { multiples, setMultiples, built } = marks;
+  const shown = useMemo(() => editedModel(catalog, plan, base, baseResult, multiples), [catalog, plan, base, baseResult, multiples]);
+  const { model, result } = shown;
+  const changeMultiples = useCallback((change: (current: MachineMultiples) => MachineMultiples) =>
+    setMultiples(change, next => !editedModel(catalog, plan, base, baseResult, next).errors.length), [catalog, plan, base, baseResult, setMultiples]);
+  const [seen, setSeen] = useState({ model, reclocked: [] as string[] });
+  if (seen.model !== model) setSeen({ model, reclocked: [...seen.reclocked, ...markChanges(seen.model, model, built).kept.map(entry => entry.group.id)] });
+  // A block back at the calculated clock is listed only if its machines were built before that.
+  const reclocked = model.production.flatMap((group): Reclocked[] => {
+    const count = builtCount(built, [{ id: group.id, first: 0, count: group.count }]);
+    if (!count || group.clock === base.production.find(g => g.id === group.id)!.clock && !seen.reclocked.includes(group.id)) return [];
+    return [{ id: group.id, name: renderMessage(group.name, t) + (group.somersloops ? t.quickOrder.amplifiersPerMachine(group.somersloops) : ''), count, clock: displayClock(group.clock, plan.settings.clock) }];
+  });
+  const edit = useMemo<MultipleEdit>(() => ({ catalog, plan, base, result: baseResult, shown: model, current: multiples, field: enteredMultiple,
+    onApply: (target, multiple) => changeMultiples(current => withMultiple(plan, base, current, target, multiple)) }),
+  [catalog, plan, base, baseResult, model, multiples, changeMultiples]);
   const viewScope = scope ?? defaultScope;
   const [resultView, setResultView] = useState<ResultView>(() => readResultView(browserStorage(), viewScope) ?? defaultResultView(Object.values(marks.built).some(ranges => ranges.length > 0)));
   const chooseResultView = (next: ResultView) => { setResultView(next); writeResultView(browserStorage(), viewScope, next); };
@@ -74,13 +95,14 @@ function ResultBody({ catalog, plan, result, model, scope, variantTitle, viewSlo
     {viewSlot && createPortal(<div className="segmented" role="group" aria-label={text.viewLabel}>
       {([['review', text.viewReview], ['build', text.viewBuild]] as const).map(([value, label]) => <button type="button" key={value} aria-pressed={resultView === value} onClick={() => chooseResultView(value)}>{label}</button>)}
     </div>, viewSlot)}
+    <MultipleNotice base={base} shown={model} current={multiples} errors={shown.errors} reclocked={reclocked} removed={markChanges(model, base, built).removed} onReset={() => changeMultiples(() => ({}))} />
     <ResultBoard view={resultView} variantTitle={variantTitle} catalog={catalog} plan={plan} result={result} model={model} order={order} built={marks.built} progress={progress} step={step} onMark={marks.markParts} onShow={show} onOpenSection={openSection} />
     <div className="result-sections" ref={sectionList}>
       <Section id="build" title={text.build} sectionRef={build}>
-        <Construction clockLimit={plan.settings.clock} residueItemIds={residueItemIds} scope={scope} catalog={catalog} model={model} destinations={destinations} marks={marks} progress={progress} view={view} onView={setView}
+        <Construction clockLimit={plan.settings.clock} residueItemIds={residueItemIds} scope={scope} catalog={catalog} model={model} destinations={destinations} marks={marks} edit={edit} progress={progress} view={view} onView={setView}
           nextId={step?.kind === 'ready' ? step.id : undefined} focus={focus} onFocused={clearFocus} />
       </Section>
-      {children}
+      {children(shown)}
     </div>
   </>;
 }
@@ -124,7 +146,6 @@ export function Results({ catalog, plan, result, stale, changes = [], running, e
   const empty = !plan.batch?.items.every(i => i.stock >= i.required) && hasSolution(result) && !result.products.some(p => p.rate > 0);
   const settings = plan.settings;
   const peakLimit = settings.peakPowerLimit ?? null, reserve = settings.powerReserve ?? 0;
-  const margin = model && peakLimit !== null ? peakLimit - reserve - model.peakPower : null;
   const shownResources = result ? usedResources(plan, result.resources) : [];
   const lines = (id: string, rate: number) => {
     const fluid = item(id)?.fluid;
@@ -135,6 +156,7 @@ export function Results({ catalog, plan, result, stale, changes = [], running, e
   };
   const exportName = (id: string) => plan.exports?.find(x => x.itemId === id)?.name?.trim();
   const openSections = useOpenSections(constructionScope ?? defaultScope);
+  const somersloops = (used: number | undefined) => !!(plan.somersloopBudget || used) && <section className="panel"><p>{text.somersloops(used ?? 0, plan.somersloopBudget ?? 0)}</p></section>;
   const complexity = result && hasSolution(result) ? buildComplexity(plan, result) : null;
   return <ResultSectionsContext.Provider value={openSections}><div className="results-column">
     <p className="sr-only" role="status">{running || error ? '' : result ? stale ? text.settingsChanged : empty ? text.zeroOutput : statusText(result, t).title : text.notCalculated}</p>
@@ -147,7 +169,9 @@ export function Results({ catalog, plan, result, stale, changes = [], running, e
         {!hasSolution(result) ? <div className="panel result-problem"><TriangleAlert size={32} /><h3>{statusText(result, t).title}</h3><p>{renderMessage(result.message, t)}</p>{result.status === 'infeasible' && <p className="hint">{text.infeasibleHint}</p>}{result.status === 'unbounded' && <p className="hint">{text.unboundedHint}</p>}</div>
             : empty ? <section className="panel result-problem"><Factory size={32} /><h3>{result.status === 'approximate' ? text.emptyApproxTitle : text.emptyNoPathTitle}</h3><p>{result.status === 'approximate' ? text.emptyApproxBody : text.emptyNoPathBody}</p><p>{text.emptyCheck}</p></section>
               : 'error' in calculated ? <section className="panel" role="alert"><h3>{text.recheckFailed}</h3><p>{errorText(calculated.error, t, text.checkFailed)}</p></section>
-: model && <ResultBody key={JSON.stringify([constructionScope, model.fingerprint])} catalog={catalog} plan={plan} result={result} model={model} scope={constructionScope} variantTitle={variantTitle} viewSlot={viewSlot} residueItemIds={residueItemIds}>
+: model && <ResultBody key={JSON.stringify([constructionScope, model.fingerprint])} catalog={catalog} plan={plan} baseResult={result} base={model} scope={constructionScope} variantTitle={variantTitle} viewSlot={viewSlot} residueItemIds={residueItemIds}>{({ model, result: shownResult }) => {
+                  const margin = peakLimit === null ? null : peakLimit - reserve - model.peakPower;
+                  return <>
                   <Section id="summary" title={text.summary} className="result-summary"><dl><div><dt>{text.productionMachines}</dt><dd>{model.production.reduce((sum, group) => sum + group.count, 0)}<small>{text.buildings}</small></dd></div><div><dt>{text.distinctRecipes}</dt><dd>{complexity?.distinctRecipes ?? 0}</dd></div><div><dt>{text.intermediateItems}</dt><dd>{complexity?.intermediateItems ?? 0}<small>{text.insideFactory}</small></dd></div></dl></Section>
                   <Section id="products" title={text.products} className="output-panel">{result.products.map(product => <div className="output-row" key={product.itemId}><ItemIcon item={item(product.itemId)} size={42} /><div><strong><ItemLink catalog={catalog} itemId={product.itemId} /></strong><small>{lines(product.itemId, product.rate) && text.parallel(lines(product.itemId, product.rate)!) + ' · '}{text.averageFlow}</small></div><CopyNumber value={product.rate} label={text.outputLabel(itemName(product.itemId))} suffix={unit(item(product.itemId))} /></div>)}</Section>
                   {!!result.exports?.length && <Section id="exports" title={text.exports} className="output-panel">{result.exports.map(e => <div className="output-row" key={e.itemId}><ItemIcon item={item(e.itemId)} size={42} /><div><strong><ItemLink catalog={catalog} itemId={e.itemId} /></strong><small>{[lines(e.itemId, e.rate) && text.parallel(lines(e.itemId, e.rate)!), exportName(e.itemId)].filter(Boolean).join(' · ')}</small>{residueLink(e.itemId)}</div><CopyNumber value={e.rate} label={text.exportLabel(itemName(e.itemId))} suffix={unit(item(e.itemId))} /></div>)}</Section>}
@@ -156,7 +180,7 @@ export function Results({ catalog, plan, result, stale, changes = [], running, e
                     return <div className="utilization" key={source.sourceId}><div><span><ItemIcon item={item(source.itemId)} size={24} />{renderMessage(sourceLabel(catalog, plan, source.sourceId, source.itemId), t)}</span><strong>{displayNumber(source.rate)} <small>/ {source.limit === null ? '∞' : format(source.limit)} {unit(item(source.itemId))}</small></strong></div><small>{configured?.kind === 'node' ? text.nodeSource(gameName('miner', configured.minerId, catalog.miners.find(m => m.id === configured.minerId)?.name ?? configured.minerId), format(configured.clock), configured.count) : configured?.kind === 'well' ? text.wellSource(format(configured.clock), format(source.power)) : configured?.importPower != null ? text.importKnown(format(source.power)) : text.importUnknown}{mapLimits[source.itemId] != null && source.rate > 0 && text.mapReserve(format(source.rate / mapLimits[source.itemId]! * 100, 3))}{source.rate > 0 && lines(source.itemId, source.rate) && text.acrossBorder(lines(source.itemId, source.rate)!)}</small><div className="progress-track"><span className={source.limit !== null && source.limit > 0 && source.rate / source.limit > .98 ? 'full' : ''} style={{ width: source.limit === null ? '20%' : Math.min(100, source.limit > 0 ? source.rate / source.limit * 100 : 0) + '%' }} /></div></div>;
                   })}{!shownResources.length && <p className="hint">{text.noExternal}</p>}{!!shownResources.length && <FieldHelp label={text.sourceLoad}><p>{text.linesHint}</p></FieldHelp>}{shownResources.length < result.resources.length && <p className="hint">{text.hiddenResources}</p>}</Section>
                   <Section id="energy" title={text.energy} className="energy-panel"><dl>
-                    {result.generation && <><div><dt>{text.generation}</dt><dd>{text.mw(format(result.generation.power))}</dd></div><div><dt>{text.localAveragePeak}</dt><dd>{text.mwPair(format(result.generation.localPower), format(result.generation.localPeak))}</dd></div><div><dt>{text.generationReserve}</dt><dd>{text.mw(format(result.generation.reserve))}</dd></div><div><dt>{text.knownImportPower}</dt><dd>{text.mw(format(result.generation.importPower))}</dd></div></>}<div><dt>{text.productionAverage}</dt><dd>{text.mw(format(model.productionPower))}</dd></div><div><dt>{text.extractionAverage}</dt><dd>{text.mw(format(model.extractionPower))}</dd></div>{model.sinkPower > 0 && <div><dt>{text.sinkAverage}</dt><dd>{text.mw(format(model.sinkPower))}</dd></div>}
+                    {shownResult.generation && <><div><dt>{text.generation}</dt><dd>{text.mw(format(shownResult.generation.power))}</dd></div><div><dt>{text.localAveragePeak}</dt><dd>{text.mwPair(format(shownResult.generation.localPower), format(shownResult.generation.localPeak))}</dd></div><div><dt>{text.generationReserve}</dt><dd>{text.mw(format(shownResult.generation.reserve))}</dd></div><div><dt>{text.knownImportPower}</dt><dd>{text.mw(format(shownResult.generation.importPower))}</dd></div></>}<div><dt>{text.productionAverage}</dt><dd>{text.mw(format(model.productionPower))}</dd></div><div><dt>{text.extractionAverage}</dt><dd>{text.mw(format(model.extractionPower))}</dd></div>{model.sinkPower > 0 && <div><dt>{text.sinkAverage}</dt><dd>{text.mw(format(model.sinkPower))}</dd></div>}
                     <div><dt>{text.idlePower}</dt><dd>{text.mw(format(model.productionIdlePower))}</dd></div>
                     {plan.settings.powerLimit !== null && <><div><dt>{text.averageBudget}</dt><dd>{text.mw(format(plan.settings.powerLimit))}</dd></div><div><dt>{text.budgetRemainder}</dt><dd>{text.mw(format(plan.settings.powerLimit - model.averagePower))}</dd></div></>}
                     <div className="total"><dt>{text.conservativePeak}</dt><dd>{text.mw(format(model.peakPower))}</dd></div>
@@ -167,10 +191,11 @@ export function Results({ catalog, plan, result, stale, changes = [], running, e
                     <PowerCoverage catalog={catalog} average={model.averagePower} peak={model.peakPower} reserve={reserve} />
                   </Section>
                   <AlternatesRanking catalog={catalog} plan={plan} result={result} stale={stale} allowedRecipeIds={allowedRecipeIds} onEnable={onEnableRecipe} />
-                </ResultBody>}
+                  {somersloops(shownResult.somersloops)}
+                </>; }}</ResultBody>}
         {result.status === 'infeasible' && result.feasibleAlternative && <section className="panel feasible-alternative" aria-labelledby="alternative-title"><div className="section-heading"><div><h3 id="alternative-title">{text.reachableOutput}</h3></div><span className="status-badge stale">{text.orderShare(displayNumber(result.feasibleAlternative.fraction * 100))}</span></div><p className="hint">{text.alternativeHint}</p>{result.feasibleAlternative.products.map(product => <div className="output-row" key={product.itemId}><ItemIcon item={item(product.itemId)} size={36} /><div><strong>{itemName(product.itemId)}</strong></div><strong className="output-rate">{displayNumber(product.rate)}<small>{unit(item(product.itemId))}</small></strong></div>)}<div className="simple-row"><span>{text.alternativePower}</span><strong>{text.mw(format(result.feasibleAlternative.power))}</strong></div>{!!result.feasibleAlternative.bottlenecks.length && <div className="alternative-bottlenecks"><h4>{text.bottlenecks}</h4><ul>{result.feasibleAlternative.bottlenecks.map((bottleneck, index) => <li key={index}>{renderMessage(bottleneck, t)}</li>)}</ul></div>}</section>}
         <DiagnosticsBlock stale={stale} result={result} notes={hasSolution(result) ? [...resourceNotes, ...(result.modelNotes ?? []).map(note => renderMessage(note, t))] : null} />
       </div>}
-    {hasSolution(result) && <><BatchResult catalog={catalog} plan={plan} result={result} />{!!(plan.somersloopBudget || result.somersloops) && <section className="panel"><p>{text.somersloops(result.somersloops ?? 0, plan.somersloopBudget ?? 0)}</p></section>}</>}<CatalogStatus catalog={catalog} />
+    {hasSolution(result) && <><BatchResult catalog={catalog} plan={plan} result={result} />{(!model || empty) && somersloops(result.somersloops)}</>}<CatalogStatus catalog={catalog} />
   </div></ResultSectionsContext.Provider>;
 }
