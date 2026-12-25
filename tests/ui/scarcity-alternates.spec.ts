@@ -1,5 +1,5 @@
 import { catalog } from './catalog';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { createDefaultPlan } from '../../packages/domain/defaults';
 import { chooseMaximum, variantContainer } from './chooseVariant';
 import { openSection } from './sections';
@@ -80,6 +80,7 @@ test('третья карточка и рейтинг альтернатив с 
   await expect(ranking.getByRole('button', { name: /Проверить/ })).toHaveCount(0);
   const screw = ranking.getByRole('row').filter({ hasText: 'Альт.: литой винт' });
   await expect(screw).toContainText('Дешевле по порядку целей', { timeout: 60000 });
+  await expect(ranking.getByRole('rowgroup').filter({ hasText: 'Альт.: литой винт' }).getByRole('button', { name: 'Винты', exact: true })).toBeVisible();
   await page.screenshot({ path: 'output/playwright/alternates-ranking.png', fullPage: true });
   await screw.getByRole('button', { name: 'Разрешить в плане', exact: true }).click();
   await expect(page.locator('.status-badge').filter({ hasText: 'Требуется пересчёт' })).toBeVisible();
@@ -246,7 +247,7 @@ test('точки обзора Парето с одним планом и раз�
   /** Every counted candidate has its row. */
   const names = async () => {
     await expect(section.locator('table')).toBeVisible({ timeout: 60000 });
-    const rows = await section.locator('tbody th').allInnerTexts();
+    const rows = await section.locator('tbody th[scope="row"]').allInnerTexts();
     expect(rows.length).toBe(Number(await section.locator('.count-badge').innerText()));
     return rows.sort();
   };
@@ -298,4 +299,94 @@ test('сбой оценки не повторяется сам ни при см�
   await expect.poll(() => workers(page)).toMatchObject({ started: 3, live: 0 });
   await calculateButton(page).click();
   await expect.poll(async () => (await workers(page)).started, { timeout: 30000 }).toBe(4);
+});
+
+const alternatesLink = (scope: Page | Locator) => scope.getByRole('button', { name: /^Альтернативы: Винты · \d+$/ });
+const recipeCard = (page: Page, name: string) => page.getByRole('region', { name: 'Рецепт', exact: true }).locator('.recipe-card').filter({ has: page.getByRole('heading', { name, exact: true }) });
+const fitsWidth = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+async function evaluated(page: Page) {
+  await expect(page.locator('[data-section="alternates"] table')).toBeAttached({ timeout: 60000 });
+}
+
+test('из узла схемы на страницу винта: вывод и числа те же, что в таблице; включение делает расчёт прежним', async ({ page }) => {
+  test.setTimeout(120000);
+  await seed(page);
+  await page.goto('/');
+  await calculateButton(page).click();
+  await chooseMaximum(page);
+  await evaluated(page);
+  const ranking = await openSection(page, 'Что дадут альтернативы');
+  const cells = await ranking.getByRole('row').filter({ hasText: 'Альт.: литой винт' }).getByRole('cell').allInnerTexts();
+  const [verdict, , machines, power, weighted] = cells;
+  const rows = await ranking.locator('tbody').filter({ has: page.getByRole('button', { name: 'Винты', exact: true }) }).locator('th[scope="row"]').count();
+  await page.getByRole('tab', { name: 'Схема', exact: true }).click();
+  await page.locator('.schematic-node-button').filter({ hasText: 'Винты' }).first().click();
+  const link = alternatesLink(page.locator('.schematic-details'));
+  await expect(link).toHaveText(`Альтернативы: Винты · ${rows}`);
+  await expect(page.locator(':is(label, summary, button) .alternates-link, .schematic-node .alternates-link')).toHaveCount(0);
+  await link.click();
+  await expect(page).toHaveURL(/item=screw$/);
+  const effect = recipeCard(page, 'Альт.: литой винт').locator('.recipe-effect');
+  const numbers = `${verdict} · машины ${machines}, мощность ${power} МВт, взвешенное сырьё ${weighted}`;
+  await expect(effect).toHaveText(`${numbers} · к рассчитанному плану`);
+  await expect(recipeCard(page, 'Винты').locator('.recipe-effect')).toHaveCount(0);
+  await page.getByRole('checkbox', { name: 'Включить рецепт Альт.: литой винт', exact: true }).check({ force: true });
+  await expect(effect).toHaveText(`${numbers} · по прежнему расчёту`);
+  await page.goBack();
+  await expect(page.locator('.status-badge').filter({ hasText: 'Требуется пересчёт' })).toBeVisible();
+  await expect(link).toBeFocused();
+});
+
+test('ссылки инструкции появляются после оценки и не сдвигают шаги; отменённая оценка чисел не показывает', async ({ page }) => {
+  test.setTimeout(150000);
+  await seed(page);
+  const release = await holdEvaluation(page);
+  await page.goto('/?screen=recipes&item=screw');
+  await expect(page.locator('.recipe-card').first()).toBeVisible();
+  await expect(page.locator('.recipe-effect')).toHaveCount(0);
+  await nav(page, 'Цели и ограничения');
+  await calculateButton(page).click();
+  await chooseMaximum(page);
+  const ranking = await openSection(page, 'Что дадут альтернативы');
+  const effect = recipeCard(page, 'Альт.: литой винт').locator('.recipe-effect');
+  const openScrew = () => page.locator('.production-step').getByRole('button', { name: 'Винты', exact: true }).first().click();
+  await expect(ranking.getByRole('button', { name: 'Отменить', exact: true })).toBeVisible({ timeout: 30000 });
+  await openScrew();
+  await expect(effect).toHaveText('Оцениваем…');
+  await page.goBack();
+  await ranking.getByRole('button', { name: 'Отменить', exact: true }).click();
+  await expect(page.locator('.alternates-link')).toHaveCount(0);
+  await openScrew();
+  await expect(effect).toHaveText('Оценка не завершена: польза не установлена');
+  await page.goBack();
+  const steps = page.locator('.production-step');
+  const tops = () => steps.evaluateAll(nodes => nodes.map(node => Math.round(node.getBoundingClientRect().top - nodes[0].getBoundingClientRect().top)));
+  const before = await tops();
+  await ranking.getByRole('button', { name: 'Повторить', exact: true }).click();
+  release();
+  await evaluated(page);
+  await expect(alternatesLink(steps.filter({ has: page.locator('summary').filter({ hasText: 'Винты' }) }).first())).toBeVisible();
+  expect(await tops()).toEqual(before);
+});
+
+test('390 px: таблица по продуктам и страница предмета не шире экрана, группа названа и после прокрутки таблицы', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seed(page);
+  await page.goto('/');
+  await calculateButton(page).click();
+  await chooseMaximum(page);
+  await evaluated(page);
+  const ranking = await openSection(page, 'Что дадут альтернативы');
+  const product = ranking.getByRole('button', { name: 'Винты', exact: true });
+  await expect(product).toBeVisible();
+  expect(await fitsWidth(page)).toBe(true);
+  const table = ranking.locator('.table-scroll');
+  expect(await table.evaluate(node => { node.scrollLeft = node.scrollWidth; return node.scrollLeft; })).toBeGreaterThan(0);
+  const [frame, name] = [(await table.boundingBox())!, (await product.boundingBox())!];
+  expect(name.x).toBeGreaterThanOrEqual(frame.x);
+  expect(name.x + name.width).toBeLessThanOrEqual(frame.x + frame.width);
+  await product.click();
+  await expect(page.locator('.recipe-effect').first()).toBeVisible();
+  expect(await fitsWidth(page)).toBe(true);
 });

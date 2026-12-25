@@ -6,6 +6,7 @@ import { buildSchematic, filterSchematicFlows, SCHEMATIC_MIN_FLOW_SHARE, type Ma
 import { builtCount, constructionDependencies, type BuiltRanges } from '../../../packages/domain/constructionProgress';
 import { unit } from './controls';
 import { ItemLink } from './ItemLink';
+import { AlternatesLink } from './AlternatesLink';
 import { ItemPageContext, type OpenItem } from './screenUrl';
 import { useT } from './i18n';
 import { errorText } from './i18n/errorText';
@@ -288,7 +289,7 @@ function SchematicView({ catalog, graph, built, mark, dependencies, manual, tran
           <button type="button" className="text-button" key={JSON.stringify([m.id, m.index, m.itemId])} onClick={() => goTo(m)}>{(m.itemId !== undefined && item(m.itemId)) ? itemName(m.itemId) : t.schematic.wellLink} ← {renderMessage(m.label, t)}</button>)}</div>}
         {active.configurations.length > 0 && <div className="schematic-configurations">{active.configurations.map(g => <div key={g.id}><strong>{t.schematic.configuration(renderMessage(g.name, t), g.count)}</strong>{g.recipeId && <span>{t.schematic.recipe(gameName('recipe', g.recipeId, catalog.recipes.find(r => r.id === g.recipeId)?.name ?? g.recipeId))}</span>}<span>{t.schematic.configurationSettings(displayClock(g.clock, clockLimit), number(g.activeDuty * 100), g.somersloops ?? 0)}</span><span>{t.schematic.configurationPower(number(g.activePower), number(g.averagePower), number(g.peakPower))}</span>{g.powerEstimated && <span>{t.schematic.powerEstimated}</span>}{beltGroups && <BeltGroups catalog={catalog} group={g} transport={transport} />}</div>)}</div>}
         {([[t.construction.input, active.inputs], [t.construction.output, active.outputs]] as const).map(([title, flows]) => flows.length > 0 && <p key={title}>{title}: {flows.map((f, index) => <Fragment key={f.itemId}>{index > 0 && ', '}<ItemLink catalog={catalog} itemId={f.itemId} /></Fragment>)}</p>)}
-        {active.outputs.filter(f => f.rate > 0).map(f => <p key={f.itemId}>{chainButton(f.itemId)}</p>)}
+        {active.outputs.filter(f => f.rate > 0).map(f => <p key={f.itemId}>{chainButton(f.itemId)}{active.configurations.length > 0 && <AlternatesLink catalog={catalog} itemId={f.itemId} />}</p>)}
         <h4>{t.schematic.connectionsTitle}</h4>
         {!!incident.length && <label>{t.schematic.selectEdge} <select value={selectedEdge ?? ''} onChange={e => setSelectedEdge(e.target.value || null)}><option value="">{t.schematic.allConnections}</option>{incident.map(e =>
           <option key={e.id} value={e.id}>{nodeLabel(e.from)} → {nodeLabel(e.to)} · {edgeText(e)}</option>)}</select></label>}

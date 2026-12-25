@@ -4,6 +4,7 @@ import type { RecipeProgress } from '../../../packages/domain/recipeProgress';
 import { format, ItemIcon } from './controls';
 import { recipeAvailability, recipeMetrics, type QuantityMode } from './recipeCatalog';
 import { ItemLink } from './ItemLink';
+import { AlternateEffectNote } from './AlternateEffectNote';
 import { useT } from './i18n';
 import { gameName } from './i18n/gameNames';
 import { renderMessage } from './i18n/renderMessage';
@@ -36,6 +37,7 @@ function ManufacturingRecipeCard({ catalog, plan, recipe, mode, clock, toggle, c
       <span className="recipe-power">{t.recipes.power(format(metrics.power, 3))}{metrics.estimated ? '*' : ''}</span>
       <label className="switch"><input type="checkbox" aria-label={t.recipes.enableRecipe(gameName('recipe', recipe.id, recipe.name))} checked={a.enabled} disabled={!a.opened && !a.enabled} onChange={e => toggle(e.target.checked)} /><span /></label>
     </div>
+    {currentItemId !== undefined && recipe.alternate && <AlternateEffectNote plan={plan} recipe={recipe} />}
     <details className="recipe-more"><summary>{t.recipes.moreAndCompare}</summary>
       <div className="recipe-tags"><span>{gameName('category', recipe.category, recipe.category)}</span>{plan.world && <span>{a.opened ? t.recipes.openedInWorld : t.recipes.tagClosed}</span>}<span>{a.enabled ? t.recipes.enabledInPlan : t.recipes.disabledInPlan}</span></div>
       {showProgress && <p className="hint">{renderMessage(progress.section, t)} · {renderMessage(progress.step, t)}</p>}

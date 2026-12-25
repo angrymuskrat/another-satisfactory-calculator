@@ -345,6 +345,41 @@
   text-decoration: underline dotted var(--border-hover);
   text-underline-offset: 3px;
 }
+.alternates-link {
+  display: inline-block;
+  margin-inline-start: var(--space-3);
+  font-size: var(--text-sm);
+  vertical-align: top;
+}
+.schematic-details .alternates-link {
+  display: block;
+  margin: 0;
+}
+.alternates-table th[scope="rowgroup"] {
+  padding: var(--space-3) 0 var(--space-2);
+}
+.alternates-product {
+  position: sticky;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.recipe-effect {
+  margin: var(--space-2) 0 0 48px;
+}
+.recipe-effect strong {
+  color: var(--text-2);
+}
+@media (max-width: 720px) {
+  .recipe-effect {
+    margin-left: 0;
+  }
+  .alternates-link {
+    display: block;
+    margin: 0;
+  }
+}
 .item-link:hover {
   color: var(--accent-hover);
   text-decoration: underline solid currentColor;

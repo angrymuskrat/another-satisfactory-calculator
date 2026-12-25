@@ -1,8 +1,9 @@
-import { useContext } from 'react';
-import type { Catalog, Plan } from '../../../packages/domain/types';
-import { hasSolution } from '../../../packages/domain/types';
-import { type AnalysisVariant, type Benefit, type Delta } from '../../../packages/solver/analysis';
-import { format } from './controls';
+import { useContext, useMemo } from 'react';
+import type { Catalog, Plan, Result } from '../../../packages/domain/types';
+import type { AnalysisVariant } from '../../../packages/solver/analysis';
+import { ItemIcon } from './controls';
+import { alternateGroups, alternateOutcome, signed } from './alternateGroups';
+import { ItemLink } from './ItemLink';
 import { AlternatesContext } from './useAlternates';
 import { useT } from './i18n';
 import { FieldHelp } from './FieldHelp';
@@ -10,10 +11,8 @@ import { Section } from './ResultSection';
 import { gameName } from './i18n/gameNames';
 import { renderMessage } from './i18n/renderMessage';
 
-const signed = (value: number, digits = 2) => Math.abs(value) < 1e-6 ? '0' : `${value > 0 ? '+' : '−'}${format(Math.abs(value), digits)}`;
-
 /** Ranks disabled alternates for the solved chain; enabling one only changes the plan's recipe list. */
-export function AlternatesRanking({ catalog, plan, stale, allowedRecipeIds = plan.settings.enabledRecipeIds, onEnable }: { catalog: Catalog; plan: Plan; stale: boolean; allowedRecipeIds?: readonly string[]; onEnable?: (recipeId: string) => void }) {
+export function AlternatesRanking({ catalog, plan, result, stale, allowedRecipeIds = plan.settings.enabledRecipeIds, onEnable }: { catalog: Catalog; plan: Plan; result: Result; stale: boolean; allowedRecipeIds?: readonly string[]; onEnable?: (recipeId: string) => void }) {
   const t = useT();
   const text = t.alternatesRanking;
   const alternates = useContext(AlternatesContext);
@@ -26,7 +25,7 @@ export function AlternatesRanking({ catalog, plan, stale, allowedRecipeIds = pla
   const item = (id: string) => catalog.items.find(i => i.id === id);
   const outputGain = (v: AnalysisVariant) => v.comparison?.outputs.filter(o => plan.targets.some(t => t.itemId === o.itemId)) ?? [];
   const newResources = (v: AnalysisVariant) => v.comparison?.sources.filter(s => s.before < 1e-9 && s.after > 1e-9).map(s => gameName('item', s.itemId, item(s.itemId)?.name ?? s.itemId)) ?? [];
-  const cell = (value: Delta | undefined, digits = 2) => value ? signed(value.delta, digits) : '—';
+  const groups = useMemo(() => report ? alternateGroups(catalog, report, result) : [], [catalog, report, result]);
   return <Section id="alternates" title={text.title} count={count}>
     <FieldHelp label={text.title}><p>{text.hint}</p></FieldHelp>
     {stale && <p className="hint">{text.afterRecalculation}</p>}
@@ -39,22 +38,24 @@ export function AlternatesRanking({ catalog, plan, stale, allowedRecipeIds = pla
     {alternates && (running || failure !== null || report?.complete === false) && <button type="button" className="secondary-button" disabled={!running && stale} onClick={running ? alternates.cancel : alternates.retry}>{running ? text.cancel : text.retry}</button>}
     {report && !unchecked && <>
       <p className="hint">{text.baseline}</p>
-      <div className="table-scroll"><table><caption className="sr-only">{text.caption}</caption>
+      <div className="table-scroll"><table className="alternates-table"><caption className="sr-only">{text.caption}</caption>
         <thead><tr><th scope="col">{text.colAlternative}</th><th scope="col">{text.colResult}</th><th scope="col">{text.colOutput}</th><th scope="col">{text.colMachines}</th><th scope="col">{text.colPower}</th><th scope="col">{text.colWeighted}</th>{onEnable && <th scope="col"><span className="sr-only">{text.colAction}</span></th>}</tr></thead>
-        <tbody>{report.variants.map(v => {
-          const c = v.comparison, fresh = newResources(v);
-          const enabled = allowedRecipeIds.includes(v.id);
-          const unused = v.benefit === 'none' && hasSolution(v.result) && !v.result.steps.some(s => s.recipeId === v.id);
-          return <tr key={v.id}>
-            <th scope="row">{renderMessage(v.label, t)}{!!fresh.length && <small className="hint">{text.newResources(fresh.join(', '))}</small>}</th>
-            <td>{unused ? text.unused : hasSolution(v.result) || v.result.status === 'infeasible' ? text.verdicts[v.benefit] : v.result.status === 'timeout' ? text.timeout : text.error}{c && c.resourceCost.delta > 1e-6 && (v.benefit === 'output' || v.benefit === 'cost') && <small className="hint">{text.moreWeighted}</small>}</td>
-            <td>{outputGain(v).map(o => <span key={o.id}>{signed(o.delta, 3)}</span>)}{!c && '—'}</td>
-            <td>{c ? signed(c.physical.total.delta, 0) : '—'}</td>
-            <td>{cell(c?.power)}</td>
-            <td>{cell(c?.resourceCost)}</td>
-            {onEnable && <td>{!unused && <button type="button" className="secondary-button" disabled={stale || enabled} onClick={() => onEnable(v.id)}>{enabled ? text.allowed : text.allowInPlan}</button>}</td>}
-          </tr>;
-        })}</tbody>
+        {groups.map(group => <tbody key={group.itemId}>
+          <tr><th scope="rowgroup" colSpan={onEnable ? 7 : 6}><span className="alternates-product"><ItemIcon item={item(group.itemId)} size={24} /><ItemLink catalog={catalog} itemId={group.itemId} /></span></th></tr>
+          {group.variants.map(v => {
+            const { unused, verdict, machines, power, weighted } = alternateOutcome(t, v), c = v.comparison, fresh = newResources(v);
+            const enabled = allowedRecipeIds.includes(v.id);
+            return <tr key={v.id}>
+              <th scope="row">{renderMessage(v.label, t)}{!!fresh.length && <small className="hint">{text.newResources(fresh.join(', '))}</small>}</th>
+              <td>{verdict}{c && c.resourceCost.delta > 1e-6 && (v.benefit === 'output' || v.benefit === 'cost') && <small className="hint">{text.moreWeighted}</small>}</td>
+              <td>{outputGain(v).map(o => <span key={o.id}>{signed(o.delta, 3)}</span>)}{!c && '—'}</td>
+              <td>{machines}</td>
+              <td>{power}</td>
+              <td>{weighted}</td>
+              {onEnable && <td>{!unused && <button type="button" className="secondary-button" disabled={stale || enabled} onClick={() => onEnable(v.id)}>{enabled ? text.allowed : text.allowInPlan}</button>}</td>}
+            </tr>;
+          })}
+        </tbody>)}
       </table></div>
       <ul className="hint">{notes.map((note, i) => <li key={i}>{note}</li>)}</ul>
       {onEnable && <p className="hint">{text.allowHint}</p>}

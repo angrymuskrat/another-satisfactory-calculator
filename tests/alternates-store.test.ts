@@ -44,7 +44,7 @@ describe('раздел «Что дадут альтернативы»', () => {
   const alternate = catalog.recipes.find(r => r.alternate && r.outputs.some(f => f.itemId === plan.targets[0].itemId))!;
   const live = (html: string) => html.match(/<p class="sr-only" aria-live="polite">([^<]*)<\/p>/)?.[1];
   const show = (state: AlternatesState, stale = false, ids = [alternate.id]) => renderToStaticMarkup(createElement(AlternatesContext.Provider, { value: { ...state, candidates: { ids, omitted: 0 }, cancel: () => undefined, retry: () => undefined } },
-    createElement(AlternatesRanking, { catalog, plan, stale, onEnable: () => undefined })));
+    createElement(AlternatesRanking, { catalog, plan, result: baseline, stale, onEnable: () => undefined })));
   const button = (html: string, name: string) => html.match(new RegExp(`<button[^>]*>${name}</button>`))?.[0];
   const variant = { id: alternate.id, label: msg('analysis.alternate', { recipe: { ref: 'recipe', id: alternate.id } }), candidateIds: [alternate.id], result: baseline, summary: null, comparison: null, benefit: 'unknown' as const };
 
