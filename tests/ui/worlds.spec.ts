@@ -125,7 +125,7 @@ test('выключенный добытчик сохраняется вмест�
   await page.getByRole('button', { name: /^Открыть / }).click();
   await page.getByRole('button', { name: 'Технологии', exact: true }).click();
   await page.getByRole('checkbox', { name: /Буровая установка ур\. 2/ }).uncheck();
-  await openWorlds(page);
+  await page.getByRole('button', { name: 'Миры и фабрики', exact: true }).click();
   const unsaved = page.getByRole('status').filter({ hasText: 'несохранённые изменения' });
   await expect(unsaved).toBeVisible();
   await page.getByRole('button', { name: /^Сохранить фабрику «/ }).click();
