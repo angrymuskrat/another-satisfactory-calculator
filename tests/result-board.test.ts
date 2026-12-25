@@ -25,7 +25,13 @@ it('«Дальше строим» называет нагнетатель скв
   const order = buildOrder(model, graph), progress = constructionDependencies(graph), step = nextBuildStep(order, progress, {});
   const html = renderToStaticMarkup(createElement(ResultBoard, { catalog, plan, result, model, order, built: {}, progress, step, view: 'review', onMark: () => undefined, onShow: () => undefined, onOpenSection: () => undefined }));
   expect(html.match(/<p class="board-next-name">([^<]*)/)![1]).toBe('Нагнетатель давления скважины');
-  expect(html).not.toContain('resource-well');
+  let withoutIconPaths = html;
+  for (const id of ['resource-well-pressurizer', 'resource-well-extractor']) {
+    const src = `src="/icons/${id}.png"`;
+    expect(html).toContain(src);
+    withoutIconPaths = withoutIconPaths.replaceAll(src, '');
+  }
+  expect(withoutIconPaths).not.toContain('resource-well');
 });
 
 it('«Построено» — группа с кнопкой на каждую группу зданий, одна в порядке Tab', () => {

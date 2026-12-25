@@ -25,7 +25,7 @@ function ExtractorTile({ extractor: { id, icon, power, well }, catalog, plan, se
     checkbox.current?.focus();
   };
   return <div className={'building-tile' + (enabled && unlocked ? '' : ' off') + (limit !== undefined ? ' limited' : '')}>
-    <label className="building-card"><ItemIcon item={{ icon, name }} size={45} /><span><strong>{name}</strong><small>{power ? t.technologies.powerAtFull(format(power)) : t.technologies.noOwnPower}</small></span><input ref={checkbox} type="checkbox" aria-label={t.technologies.availableLabel(name)} checked={enabled} onChange={e => setPlan({ ...plan, settings: setExtractorEnabled(settings, id, e.target.checked) })} /></label>
+    <label className="building-card"><ItemIcon item={{ icon }} size={45} /><span><strong>{name}</strong><small>{power ? t.technologies.powerAtFull(format(power)) : t.technologies.noOwnPower}</small></span><input ref={checkbox} type="checkbox" aria-label={t.technologies.availableLabel(name)} checked={enabled} onChange={e => setPlan({ ...plan, settings: setExtractorEnabled(settings, id, e.target.checked) })} /></label>
     {world && <p className="hint">{unlocked ? t.technologies.minerOpened : well ? t.technologies.wellNotOpened : t.technologies.minerNotOpened}</p>}
     {limit !== undefined && <p className="hint">{t.technologies.savedLimit(format(limit))} <button type="button" className="text-button" aria-label={t.technologies.removeLimitLabel(name)} onClick={removeLimit}>{t.technologies.removeLimit}</button></p>}
   </div>;

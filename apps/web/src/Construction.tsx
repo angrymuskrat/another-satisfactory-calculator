@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import type { Catalog } from '../../../packages/domain/types';
 import type { ConstructionGroup, ConstructionModel } from '../../../packages/domain/construction';
 import { orderDependencies } from '../../../packages/domain/dependencies';
-import { format, ItemIcon, unit } from './controls';
+import { format, ItemIcon, machineForIcon, unit } from './controls';
 import { displayNumber } from './displayNumber';
 import { useLocale, useT } from './i18n';
 import { NOTES_LANGUAGE } from './i18n/localized';
@@ -76,9 +76,10 @@ export const Construction = memo(function Construction({ catalog, model, destina
     const done = builtCount(saved.ranges, parts);
     const groupName = renderMessage(group.name, t);
     const progressId = `${progressIdBase}-${encodeURIComponent(group.id)}`;
+    const flowItem = item(group.averageOutputs[0]?.itemId ?? group.averageInputs[0]?.itemId ?? '');
     const machine = group.kind === 'extraction' ? catalog.miners.find(b => b.id === group.buildingId) : catalog.buildings.find(b => b.id === group.buildingId);
     return <details className="production-step" key={group.id} open>
-      <summary><span className="step-title"><span className="step-number">{index}</span><ItemIcon item={item(group.averageOutputs[0]?.itemId ?? group.averageInputs[0]?.itemId ?? '')} size={32} /><span><strong>{groupName}</strong><small>{machine ? gameName(group.kind === 'extraction' ? 'miner' : 'building', machine.id, machine.name) : undefined}</small></span></span><span>{group.count}</span><span>{format(group.averagePower)}</span></summary>
+      <summary><span className="step-title"><span className="step-number">{index}</span><ItemIcon item={flowItem ?? machineForIcon(catalog, group.buildingId)} size={32} /><span><strong>{groupName}</strong><small>{machine ? gameName(group.kind === 'extraction' ? 'miner' : 'building', machine.id, machine.name) : undefined}</small></span></span><span>{group.count}</span><span>{format(group.averagePower)}</span></summary>
       <div className="step-details">{group.generatedPower !== undefined && <p>{t.construction.generatedPower(format(group.generatedPower))}</p>}
         <div className="full-width"><p>{t.construction.machinesAndClock(<CopyNumber value={group.count} label={t.construction.machineCountLabel(groupName)} />, <CopyNumber value={group.clock} label={t.construction.clockLabel(groupName)} suffix="%" clockLimit={clockLimit} />)}</p>
           <p>{t.construction.existingLine(group.existing ?? 0, group.count - (group.existing ?? 0), group.somersloops ?? 0)}</p><p>{t.construction.dutyLine(<CopyNumber value={group.activeDuty * 100} label={t.construction.dutyLabel(groupName)} suffix="%" />)}</p>

@@ -9,6 +9,7 @@ import { plainText } from '../packages/domain/messages';
 import type { Catalog, Plan, Result, Source } from '../packages/domain/types';
 import gameCatalog from '../packages/game-data/catalog.json';
 import { BuildingSummary } from '../apps/web/src/BuildingSummary';
+import { Construction } from '../apps/web/src/Construction';
 import { setActiveLocale } from '../apps/web/src/i18n/active';
 import { render } from './renderError';
 
@@ -80,6 +81,13 @@ describe('сводка по типам зданий', () => {
 });
 
 describe('панель «Завод по типам»', () => {
+  it('показывает иконки каждого типа здания, включая добытчиков', () => {
+    const markup = html(wholeFactory());
+    for (const id of ['constructor', 'smelter', 'coal-generator', 'miner-mk1', 'water-extractor', 'awesome-sink']) {
+      expect(markup).toContain(`src="/icons/${id}.png"`);
+    }
+  });
+
   it('показывает построено / всего и рецепты с частотой на языке интерфейса', () => {
     const model = wholeFactory(), plate = model.production.find(g => g.recipeId === 'iron-plate')!;
     const built = markBuilt({}, [{ id: plate.id, first: 0, count: 2 }], true);
@@ -122,10 +130,24 @@ describe('панель «Завод по типам»', () => {
 
   it('нагнетатель и экстракторы скважины названы, а не показаны идентификатором', () => {
     const well: Source = { id: 'well', itemId: 'water', kind: 'well', limit: null, count: 1, purity: 1, minerId: '', clock: 100, well: { satellites: [{ purity: 1, count: 3 }] } };
-    const shown = text(html(factory([], [well])));
+    const model = factory([], [well]);
+    const summary = html(model);
+    const shown = text(summary);
     expect(shown).toContain('Экстрактор скважины 0 / 3');
     expect(shown).toContain('Нагнетатель давления скважины 0 / 1');
     expect(shown).not.toContain('resource-well');
+    expect(summary).toContain('src="/icons/resource-well-pressurizer.png"');
+    expect(summary).toContain('src="/icons/resource-well-extractor.png"');
+  });
+
+  it('в инструкции для нагнетателя без потоков видна иконка здания', () => {
+    const model = factory([], [{ ...node('water', ''), kind: 'well', well: { satellites: [{ purity: 1, count: 1 }] } }]);
+    const instruction = renderToStaticMarkup(createElement(Construction, {
+      catalog, model, destinations: { products: [] }, progress: null, clockLimit: 100,
+      marks: { built: {}, error: '', mark: () => {}, markParts: () => {} }, view: 'instruction', onView: () => {},
+    }));
+    expect(instruction).toContain('src="/icons/resource-well-pressurizer.png"');
+    expect(instruction).toContain('src="/icons/water.png"');
   });
 
   it('полная стоимость перечисляет материалы без оговорки о неизвестных машинах', () => {

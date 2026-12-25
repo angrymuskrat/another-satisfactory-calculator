@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Box, ChevronDown, Search, X } from 'lucide-react';
-import type { Item } from '../../../packages/domain/types';
+import { extractors } from '../../../packages/domain/extractors';
+import type { Catalog, Item } from '../../../packages/domain/types';
 import { activeLocale, messages, useT } from './i18n';
 import { formatNumber } from './i18n/format';
 import { gameName, searchNames } from './i18n/gameNames';
@@ -13,7 +14,11 @@ export function downloadJson(raw: string, name: string) {
   const url = URL.createObjectURL(new Blob([raw], { type: 'application/json' }));
   const a = document.createElement('a'); a.href = url; a.download = name; a.click(); URL.revokeObjectURL(url);
 }
-export function ItemIcon({ item, size = 32 }: { item?: { icon?: string; name: string }; size?: number }) {
+export function machineForIcon(catalog: Catalog, id: string) {
+  return catalog.buildings.find(b => b.id === id) ?? extractors(catalog).find(e => e.id === id);
+}
+
+export function ItemIcon({ item, size = 32 }: { item?: { icon?: string }; size?: number }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [item?.icon]);
   return <span className="item-icon" style={{ width: size, height: size }}>{item?.icon && !failed ? <img loading="lazy" decoding="async" src={item.icon} alt="" onError={() => setFailed(true)} /> : <Box size={size * .6} />}</span>;
