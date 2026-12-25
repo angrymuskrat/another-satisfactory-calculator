@@ -238,6 +238,8 @@ export function alternatesOf(catalog: Catalog, report: AnalysisReport, itemId: s
 
 ### Task 9: TECH-3 — четыре иконки из игры
 
+**Выполнено иначе:** все 174 иконки извлечены из сборки 27395895 вместе с обновлением данных, поэтому `game-icons.json` не понадобился: происхождение и суммы — в `source/icon-manifest.json`.
+
 **Блокер:** нужны PNG `awesome-sink`, `coal-generator`, `fuel-generator`, `resource-well-pressurizer` из сборки 24656030. Остальные задачи от этой не зависят.
 
 **Files:** Create `packages/game-data/source/game-icons.json`; Modify `scripts/import-game-data.mjs`, `source/provenance.json`, `THIRD_PARTY_NOTICES.md`; Test `tests/catalog.test.ts`

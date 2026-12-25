@@ -194,7 +194,8 @@ miners/children в Catalog.unlocks, многоуровневое замыкан�
 
 `p2-mechanics.json` генерируется `node scripts/import-p2-mechanics.mjs` и основным
 `pnpm data:import` из закреплённых `source/Docs-en-US.json.gz`. Содержит слоты
-усилителей, коэффициенты скважин, SHA-256 источника и исходные свойства классов.
+усилителей, коэффициенты скважин, пути иконок двух её зданий (из
+`source/icon-manifest.json`), SHA-256 источника и исходные свойства классов.
 Основной `catalog.json` вручную не изменяется.
 
 Расхождение Smelter устранено по assets: при `mOverrideProductionShardSlotSize=False`
