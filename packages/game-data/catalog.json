@@ -1889,7 +1889,8 @@
           "itemId": "concrete",
           "amount": 250
         }
-      ]
+      ],
+      "icon": "/icons/nuclear-power-plant.png"
     }
   ],
   "recipes": [
@@ -9353,6 +9354,7 @@
         "uranium",
         "sam"
       ],
+      "icon": "/icons/miner-mk1.png",
       "buildCost": [
         {
           "itemId": "portable-miner",
@@ -9385,6 +9387,7 @@
         "uranium",
         "sam"
       ],
+      "icon": "/icons/miner-mk2.png",
       "buildCost": [
         {
           "itemId": "portable-miner",
@@ -9421,6 +9424,7 @@
         "uranium",
         "sam"
       ],
+      "icon": "/icons/miner-mk3.png",
       "buildCost": [
         {
           "itemId": "portable-miner",
@@ -9452,6 +9456,7 @@
       "resourceIds": [
         "crude-oil"
       ],
+      "icon": "/icons/oil-pump.png",
       "buildCost": [
         {
           "itemId": "motor",
@@ -9475,6 +9480,7 @@
       "resourceIds": [
         "water"
       ],
+      "icon": "/icons/water-extractor.png",
       "buildCost": [
         {
           "itemId": "copper-sheet",

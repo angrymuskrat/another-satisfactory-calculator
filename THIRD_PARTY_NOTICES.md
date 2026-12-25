@@ -28,8 +28,11 @@ Coffee Stain Studios / соответствующим правообладате
 CommunityResources из локально установленного Satisfactory, Steam build `24656030`.
 Исходная кодировка UTF-16LE с BOM сохранена. Данные игры не объявляются Apache-2.0.
 SHA256, дата и происхождение хранятся в `packages/game-data/source/provenance.json`.
-Иконки скопированы без изменения; их оригинальные пути и Git blob SHA записаны в
-`packages/game-data/source/icon-manifest.json`.
+169 иконок в `apps/web/public/icons/` (предметы, здания и добытчики) скопированы
+без изменения из каталога `images/` репозитория
+[KirkMcDonald/satisfactory-calculator](https://github.com/KirkMcDonald/satisfactory-calculator)
+на commit `c5664fc8fba4ff7dcb3f29f84f74278f497e9bb6`; их оригинальные пути и Git blob SHA
+записаны в `packages/game-data/source/icon-manifest.json`.
 
 Дополнительная проверка мощности проведена по
 [Converter](https://satisfactory.wiki.gg/wiki/Converter),

@@ -36,6 +36,20 @@ describe('официальный каталог', () => {
     const pure = c.recipes.find(r => r.id === 'alt-pure-iron-ingot')!;
     expect(pure.inputs.find(i => i.itemId === 'water')?.amount).toBe(4);
   });
+  it('иконка есть у каждого добытчика и её файл совпадает с манифестом', () => {
+    const c = read(), manifest = JSON.parse(readFileSync('packages/game-data/source/icon-manifest.json', 'utf8'));
+    for (const id of ['miner-mk1', 'miner-mk2', 'miner-mk3', 'oil-pump', 'water-extractor']) expect(c.miners.find(m => m.id === id)!.icon).toBe(`/icons/${id}.png`);
+    expect(c.buildings.find(b => b.id === 'nuclear-power-plant')!.icon).toBe('/icons/nuclear-power-plant.png');
+    expect(c.buildings.filter(b => !b.icon).map(b => b.id)).toEqual(['awesome-sink', 'coal-generator', 'fuel-generator']);
+    const mechanics = JSON.parse(readFileSync('packages/game-data/p2-mechanics.json', 'utf8'));
+    expect(mechanics.well.icons).toEqual({ 'resource-well-extractor': '/icons/resource-well-extractor.png' });
+    const audit = JSON.parse(readFileSync('packages/game-data/audit-report.json', 'utf8'));
+    expect(audit.missingIcons).toEqual(expect.arrayContaining(['awesome-sink', 'coal-generator', 'fuel-generator', 'resource-well-pressurizer']));
+    for (const entry of manifest) {
+      const data = readFileSync(`apps/web/public/icons/${entry.id}.png`);
+      expect(createHash('sha1').update(`blob ${data.length}\0`).update(data).digest('hex'), entry.id).toBe(entry.gitBlobSha);
+    }
+  });
   it('не разрешает утилизировать жидкости и радиоактивные отходы', () => {
     const c = read();
     for (const id of ['water', 'uranium-waste', 'plutonium-waste']) expect(c.items.find(i => i.id === id)?.sinkable).toBe(false);

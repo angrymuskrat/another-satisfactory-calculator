@@ -112,6 +112,9 @@
           }
         ]
       }
+    },
+    "icons": {
+      "resource-well-extractor": "/icons/resource-well-extractor.png"
     }
   },
   "evidence": {

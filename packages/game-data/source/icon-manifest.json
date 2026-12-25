@@ -970,5 +970,47 @@
     "upstreamPath": "images/Quantum Encoder.png",
     "gitBlobSha": "68282a40ad5743766bcec8b796d25082d9c1fa68",
     "size": 17887
+  },
+  {
+    "id": "miner-mk1",
+    "upstreamPath": "images/Miner MK1.png",
+    "gitBlobSha": "f4767cf57f27b1cc05c081fb9d28ea069bc60f46",
+    "size": 14800
+  },
+  {
+    "id": "miner-mk2",
+    "upstreamPath": "images/Miner MK2.png",
+    "gitBlobSha": "77eadf9c2fc9e5aa037c49407835176514c679ce",
+    "size": 16554
+  },
+  {
+    "id": "miner-mk3",
+    "upstreamPath": "images/Miner MK3.png",
+    "gitBlobSha": "4adab1dbf68a72eb50e9899f150a4ac710d8baed",
+    "size": 18152
+  },
+  {
+    "id": "oil-pump",
+    "upstreamPath": "images/Oil Extractor.png",
+    "gitBlobSha": "a06882aedf6a9314afa149d34f4c19b95dc3805d",
+    "size": 16112
+  },
+  {
+    "id": "water-extractor",
+    "upstreamPath": "images/Water Extractor.png",
+    "gitBlobSha": "344c1ec8ef9a9efd198307f6755723e147710258",
+    "size": 19699
+  },
+  {
+    "id": "nuclear-power-plant",
+    "upstreamPath": "images/Nuclear Power Plant.png",
+    "gitBlobSha": "cb74e17b9bc845842e770e64ba3ead7fc8ae51a9",
+    "size": 19991
+  },
+  {
+    "id": "resource-well-extractor",
+    "upstreamPath": "images/Resource Well Extractor.png",
+    "gitBlobSha": "734efe48bd29b4ba68423357c0e6d34c9ce62257",
+    "size": 16865
   }
 ]

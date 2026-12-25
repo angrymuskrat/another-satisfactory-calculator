@@ -21,7 +21,7 @@
     "recipes": 286,
     "alternates": 110,
     "excluded": 596,
-    "icons": 162
+    "icons": 169
   },
   "recipeClasses": {
     "iron-plate": "Recipe_IronPlate_C",
@@ -3512,7 +3512,10 @@
   ],
   "missingIcons": [
     "biochemical-sculptor",
-    "awesome-sink"
+    "awesome-sink",
+    "coal-generator",
+    "fuel-generator",
+    "resource-well-pressurizer"
   ],
   "variablePower": [
     {

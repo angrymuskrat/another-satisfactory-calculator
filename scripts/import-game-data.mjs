@@ -126,33 +126,26 @@ const miners = up.miners.map(u => {
 const belts = up.belts.map((u, i) => { const game = byClass.get(beltClass(i)); return {id:u.key_name, name:localized(game), rate:Number(game.mSpeed)/2}; });
 const pipes = up.pipes.map((u,i) => {const game = byClass.get(pipeClass(i)); return {id:u.key_name, name:localized(game), rate:Number(game.mFlowLimit)*60}; });
 
+// У upstream эти файлы названы иначе, чем здания в Docs.
+const iconFiles = {
+  'miner-mk1': 'Miner MK1', 'miner-mk2': 'Miner MK2', 'miner-mk3': 'Miner MK3',
+  'oil-pump': 'Oil Extractor', 'water-extractor': 'Water Extractor',
+  'nuclear-power-plant': 'Nuclear Power Plant', 'resource-well-extractor': 'Resource Well Extractor',
+};
 const iconTasks = [];
-for (const entry of [...items, ...buildings]) {
-  const u = upstreamItems.get(entry.id) || up.buildings.find(b => b.key_name === entry.id);
-  const asset = tree.find(f => f.path === `images/${u?.name || entry.nameEn}.png`);
-  if (!asset) {report.missingIcons.push(entry.id); continue;}
-  entry.icon = `/icons/${entry.id}.png`;
-  iconTasks.push({id:entry.id, upstreamPath:asset.path, gitBlobSha:asset.sha, size:asset.size});
+function addIcon(id, name) {
+  const file = Object.hasOwn(iconFiles, id) ? iconFiles[id] : name;
+  const asset = tree.find(f => f.path === `images/${file}.png`);
+  if (!asset) {report.missingIcons.push(id); return {};}
+  iconTasks.push({id, upstreamPath:asset.path, gitBlobSha:asset.sha, size:asset.size});
+  return {icon: `/icons/${id}.png`};
 }
-if (process.argv.includes('--download-icons')) {
-  mkdirSync(path('apps/web/public/icons'), {recursive:true});
-  const queue = [...iconTasks];
-  await Promise.all(Array.from({length:8}, async () => {
-    while(queue.length) {
-      const asset = queue.shift(), dest = path(`apps/web/public/icons/${asset.id}.png`);
-      if (existsSync(dest)) continue;
-      const url = `https://raw.githubusercontent.com/KirkMcDonald/satisfactory-calculator/c5664fc8fba4ff7dcb3f29f84f74278f497e9bb6/${asset.upstreamPath.split('/').map(encodeURIComponent).join('/')}`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`Icon HTTP ${res.status}: ${url}`);
-      const data = Buffer.from(await res.arrayBuffer());
-      const sha = createHash('sha1').update(`blob ${data.length}\0`).update(data).digest('hex');
-      if (sha !== asset.gitBlobSha) throw new Error(`Icon checksum: ${asset.id}`);
-      writeFileSync(dest, data);
-    }
-  }));
+for (const entry of [...items, ...buildings, ...miners]) {
+  const u = upstreamItems.get(entry.id) || up.buildings.find(b => b.key_name === entry.id);
+  Object.assign(entry, addIcon(entry.id, u?.name || entry.nameEn));
 }
 const catalog = { version: `steam-${overrides.steamBuildId}-v1`, provenance: {source: 'Satisfactory CommunityResources Docs en-US/ru; https://github.com/KirkMcDonald/satisfactory-calculator', commit: pinned.upstream.commit, importedAt: overrides.importedAt, verified: false, notes: overrides.notes}, items, buildings, recipes, miners, belts, pipes, categories: [] };
-report.counts = { upstreamRecipes:up.recipes.length, gameRecipes:en.filter(c=>c.nativeClass.endsWith(".FGRecipe'")).length, items:items.length, buildings:buildings.length, recipes:recipes.length, alternates:recipes.filter(r=>r.alternate).length, excluded:report.excluded.length, icons:iconTasks.length };
+report.counts = { upstreamRecipes:up.recipes.length, gameRecipes:en.filter(c=>c.nativeClass.endsWith(".FGRecipe'")).length, items:items.length, buildings:buildings.length, recipes:recipes.length, alternates:recipes.filter(r=>r.alternate).length, excluded:report.excluded.length };
 report.itemClasses = Object.fromEntries([...mappedItems].map(([className,id])=>[id,className]));
 report.buildingClasses = Object.fromEntries([...gameBuildings].map(([className,id])=>[id,className]));
 report.verification = { quantitiesAndDuration:'game-docs', buildingPower:'game-docs', recipePowerRanges:'game-docs', averagePower:'game-description-and-official-wiki', itemLocalization:'game-ru-docs', menuCategories:'approximate-manual', mineralsOilWater:'game-docs', transport:'game-docs; belt mSpeed/2, pipe mFlowLimit*60', resourceWellNodes:'unsupported' };
@@ -174,6 +167,30 @@ const progression = importP1Data({ en, ru, catalog, report, hashes, pinned, pars
 importMenuAssets({ source: json(sourcePath + 'menu-assets.json'), catalog, report, pinned });
 importResearchAssets({ source: json(sourcePath + 'research-assets.json'), catalog, progression, report, en, ru, pinned });
 const generation = importGeneration({ en, ru, catalog, report, progression, pinned, hashes, parseIngredients, generationRules: overrides.generation });
+for (const id of ['coal-generator', 'fuel-generator', 'nuclear-power-plant']) {
+  const building = catalog.buildings.find(b => b.id === id);
+  Object.assign(building, addIcon(id, building.nameEn));
+}
+// Здания скважин не входят в catalog.buildings: их пути читает import-p2-mechanics.mjs из манифеста.
+for (const id of ['resource-well-pressurizer', 'resource-well-extractor']) addIcon(id);
+report.counts.icons = iconTasks.length;
+if (process.argv.includes('--download-icons')) {
+  mkdirSync(path('apps/web/public/icons'), {recursive:true});
+  const queue = [...iconTasks];
+  await Promise.all(Array.from({length:8}, async () => {
+    while(queue.length) {
+      const asset = queue.shift(), dest = path(`apps/web/public/icons/${asset.id}.png`);
+      if (existsSync(dest)) continue;
+      const url = `https://raw.githubusercontent.com/KirkMcDonald/satisfactory-calculator/c5664fc8fba4ff7dcb3f29f84f74278f497e9bb6/${asset.upstreamPath.split('/').map(encodeURIComponent).join('/')}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`Icon HTTP ${res.status}: ${url}`);
+      const data = Buffer.from(await res.arrayBuffer());
+      const sha = createHash('sha1').update(`blob ${data.length}\0`).update(data).digest('hex');
+      if (sha !== asset.gitBlobSha) throw new Error(`Icon checksum: ${asset.id}`);
+      writeFileSync(dest, data);
+    }
+  }));
+}
 output('packages/game-data/generation.json', generation);
 output('packages/game-data/catalog.json', catalog);
 output('packages/game-data/audit-report.json', report);

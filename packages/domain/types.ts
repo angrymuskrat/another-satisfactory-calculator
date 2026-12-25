@@ -39,6 +39,7 @@ export interface Recipe {
 export interface Miner {
   buildCost?: Ingredient[];
   id: string; name: string; rate: number; power: number; resourceIds: string[];
+  icon?: string;
 }
 export interface Transport { id: string; name: string; rate: number }
 export interface Catalog {
