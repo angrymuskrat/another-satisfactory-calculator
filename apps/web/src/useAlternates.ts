@@ -53,7 +53,8 @@ export function useAlternates(catalog: Catalog, solver: ReturnType<typeof useSol
 
   useEffect(() => { if (finished) setReports(stored => rememberReport(stored, { planJson, candidates, report: finished })); }, [finished, planJson, candidates]);
   useEffect(() => { if (failed && !cancelled) setFailures(known => ({ ...known, [key]: failed })); }, [failed, cancelled, key]);
-  useEffect(() => { if (solving) { forgetCancel(); setFailures({}); } }, [solving, forgetCancel]);
+  const solveStarted = useEffectEvent(() => { forgetCancel(); setFailures({}); });
+  useEffect(() => { if (solving) solveStarted(); }, [solving]);
   const due = target !== null && !stale && !report && !running && failure === null;
   const start = useEffectEvent(() => calculate({ kind: 'alternates', candidates }));
   useEffect(() => { if (due) start(); }, [due, key]);

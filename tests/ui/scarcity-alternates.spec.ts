@@ -207,7 +207,7 @@ test('прерванный повтор оставляет неполный ре
   await expect(ranking.locator('> summary')).toBeFocused();
 });
 
-test('отмена оценки в одной фабрике не отменяет её в другой, а отмена в обеих держится', async ({ page }) => {
+test('отмена оценки в одной фабрике не отменяет её в другой; отмены в обеих держатся и при расчёте соседней', async ({ page }) => {
   test.setTimeout(150000);
   const withAlternate = structuredClone(plan);
   withAlternate.settings.enabledRecipeIds.push('alt-screw');
@@ -245,6 +245,14 @@ test('отмена оценки в одной фабрике не отменяе
   await expect(other.getByRole('button', { name: 'Отменить', exact: true })).toBeVisible({ timeout: 30000 });
   await expect(other.getByRole('alert')).toHaveCount(0);
   await other.getByRole('button', { name: 'Отменить', exact: true }).click();
+  await openFactory(0);
+  await expect(page.locator('p.hint', { hasText: 'Отчёт восстановлен из браузера' })).toBeVisible();
+  await expect((await openSection(page, 'Что дадут альтернативы')).getByRole('alert')).toHaveText('Анализ отменён.');
+
+  await openFactory(1);
+  await page.route(/solver\.worker/, async route => { await new Promise(resolve => setTimeout(resolve, 10000)); await route.continue().catch(() => {}); });
+  await calculateButton(page).click();
+  await expect(calculateButton(page)).toHaveCount(0);
   await openFactory(0);
   await expect(page.locator('p.hint', { hasText: 'Отчёт восстановлен из браузера' })).toBeVisible();
   await expect((await openSection(page, 'Что дадут альтернативы')).getByRole('alert')).toHaveText('Анализ отменён.');
