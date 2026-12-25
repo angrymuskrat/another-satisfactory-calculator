@@ -8,6 +8,7 @@ import type { useWorldWorkspace } from './useWorldWorkspace';
 import { ResearchGuide, ResearchChainView } from './Research';
 import { researchDescription } from '../../../packages/domain/research';
 import { downloadJson as download, normalize } from './controls';
+import { canonicalJson } from './reportCache';
 import { useT } from './i18n';
 import { errorText } from './i18n/errorText';
 import { lazyText, LocalizedError, type LazyText } from './i18n/localized';
@@ -56,7 +57,7 @@ export function Worlds({ catalog, plan, setPlan, store, activeFactoryId, setActi
   const edit = (next: World) => { setDraft(next); setPreview(null); };
   const world = workspace.worlds.find(w => w.id === selectedWorld);
   const active = workspace.factories.find(f => f.id === activeFactoryId);
-  const dirty = active && JSON.stringify(active.plan) !== JSON.stringify(plan);
+  const dirty = active && canonicalJson(active.plan) !== canonicalJson(plan);
   const save = async (next: Workspace, notice: LazyText) => { await store.save(next); setMessage(notice); };
   const addWorld = async (fromPlan: boolean) => {
     const created = createWorld(catalog, name, randomId(), fromPlan ? plan : undefined);

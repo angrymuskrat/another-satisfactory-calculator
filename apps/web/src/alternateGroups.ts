@@ -25,14 +25,14 @@ export const alternatesOf = (catalog: Catalog, report: AnalysisReport, itemId: s
 
 export type AlternateEffect =
   | { kind: 'evaluated'; variant: AnalysisVariant; stale: boolean } | { kind: 'timeout' | 'not-checked'; stale: boolean }
-  | { kind: 'failed' | 'running' | 'waiting' };
+  | { kind: 'failed' | 'running' | 'waiting' | 'after-recalculation' };
 
 export function alternateEffect(state: AlternatesState & { candidates: AlternateCandidates }, recipeId: string): AlternateEffect | null {
   const { plan, stale, candidates } = state;
   if (!plan || plan.settings.enabledRecipeIds.includes(recipeId)) return null;
   if (!candidates.ids.length) return state.kind === 'failed' ? { kind: 'failed' } : null;
   if (!candidates.ids.includes(recipeId)) return { kind: 'not-checked', stale };
-  if (state.kind === 'idle') return { kind: 'waiting' };
+  if (state.kind === 'idle') return { kind: stale ? 'after-recalculation' : 'waiting' };
   if (state.kind !== 'ready') return { kind: state.kind };
   const { report } = state, variant = report.variants.find(entry => entry.id === recipeId);
   const { status } = variant?.result ?? report.baseline;

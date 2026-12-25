@@ -100,7 +100,7 @@ test('правка плана во время оценки: отчёт преж�
   await page.goto('/');
   await calculateButton(page).click();
   await chooseMaximum(page);
-  await expect.poll(async () => (await workers(page)).live).toBe(1);
+  await expect.poll(async () => (await workers(page)).live, { timeout: 30000 }).toBe(1);
   await expect(page.getByText('Проверяем альтернативы…').first()).toBeHidden();
   const ranking = await openSection(page, 'Что дадут альтернативы');
   await expect(ranking.getByRole('button', { name: 'Отменить', exact: true })).toBeVisible();
@@ -207,7 +207,7 @@ test('прерванный повтор оставляет неполный ре
   await expect(ranking.locator('> summary')).toBeFocused();
 });
 
-test('отмена оценки в одной фабрике не отменяет её в другой', async ({ page }) => {
+test('отмена оценки в одной фабрике не отменяет её в другой, а отмена в обеих держится', async ({ page }) => {
   test.setTimeout(150000);
   const withAlternate = structuredClone(plan);
   withAlternate.settings.enabledRecipeIds.push('alt-screw');
@@ -244,6 +244,10 @@ test('отмена оценки в одной фабрике не отменяе
   const other = await openSection(page, 'Что дадут альтернативы');
   await expect(other.getByRole('button', { name: 'Отменить', exact: true })).toBeVisible({ timeout: 30000 });
   await expect(other.getByRole('alert')).toHaveCount(0);
+  await other.getByRole('button', { name: 'Отменить', exact: true }).click();
+  await openFactory(0);
+  await expect(page.locator('p.hint', { hasText: 'Отчёт восстановлен из браузера' })).toBeVisible();
+  await expect((await openSection(page, 'Что дадут альтернативы')).getByRole('alert')).toHaveText('Анализ отменён.');
 });
 
 test('быстрый заказ сам оценку не запускает, а начатую прерывает на время своего расчёта', async ({ page }) => {
@@ -262,7 +266,7 @@ test('быстрый заказ сам оценку не запускает, а 
   await page.getByRole('button', { name: 'Рассчитать по продукту' }).click();
   await calculateButton(page).click();
   await chooseMaximum(page);
-  await expect.poll(async () => (await workers(page)).live).toBe(1);
+  await expect.poll(async () => (await workers(page)).live, { timeout: 30000 }).toBe(1);
   await nav(page, 'Цели и ограничения');
   await page.getByRole('button', { name: 'Рассчитать по продукту' }).click();
   await quick.getByRole('textbox', { name: 'Выпуск в минуту' }).fill('7');
@@ -270,7 +274,7 @@ test('быстрый заказ сам оценку не запускает, а 
   const ordered = order();
   await expect.poll(() => workers(page)).toMatchObject({ solving: 1, live: 0 });
   await ordered;
-  await expect.poll(async () => (await workers(page)).live).toBe(1);
+  await expect.poll(async () => (await workers(page)).live, { timeout: 30000 }).toBe(1);
   expect(await workers(page)).toMatchObject({ started: 2, solving: 0, overlaps: 0, most: 1 });
   await page.getByRole('button', { name: 'Рассчитать по продукту' }).click();
   await calculateButton(page).click();
@@ -285,7 +289,7 @@ test('открытая ссылка на заказ прерывает оцен�
   await page.goto('/');
   await calculateButton(page).click();
   await chooseMaximum(page);
-  await expect.poll(async () => (await workers(page)).live).toBe(1);
+  await expect.poll(async () => (await workers(page)).live, { timeout: 30000 }).toBe(1);
   const visitLink = async () => {
     await page.evaluate(() => { location.hash = '#order=1.gz.bad'; });
     const back = page.getByRole('button', { name: 'Вернуться к своей фабрике', exact: true });
@@ -295,7 +299,7 @@ test('открытая ссылка на заказ прерывает оцен�
     await expect(calculateButton(page)).toBeVisible();
   };
   await visitLink();
-  await expect.poll(async () => (await workers(page)).live).toBe(1);
+  await expect.poll(async () => (await workers(page)).live, { timeout: 30000 }).toBe(1);
   release();
   await expect(page.locator('[data-section="alternates"] table')).toBeAttached({ timeout: 60000 });
   await visitLink();

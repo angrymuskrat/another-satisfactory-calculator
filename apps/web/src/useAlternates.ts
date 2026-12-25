@@ -28,13 +28,14 @@ export function findReport(reports: readonly StoredReport[], planJson: string, c
   return reports.find(r => keyOf(r) === key)?.report ?? null;
 }
 
-export function useAlternates(catalog: Catalog, solver: ReturnType<typeof useSolver>, scope: string): AlternatesState & { candidates: AlternateCandidates; cancel: () => void; retry: () => void } {
+export function useAlternates(catalog: Catalog, solver: ReturnType<typeof useSolver>, scope: string): AlternatesState & { candidates: AlternateCandidates; canRetry: boolean; cancel: () => void; retry: () => void } {
   const t = useT();
   const { selected, running: solving, stale } = solver;
   const solverBusy = useSolverBusy();
   const [reports, setReports] = useState<StoredReport[]>([]);
-  const [cancelledScope, setCancelledScope] = useState<string | null>(null);
-  const cancelled = cancelledScope === scope;
+  const [cancelledScopes, setCancelledScopes] = useState<readonly string[]>([]);
+  const cancelled = cancelledScopes.includes(scope);
+  const forgetCancel = useCallback(() => setCancelledScopes(scopes => scopes.filter(other => other !== scope)), [scope]);
   const [failures, setFailures] = useState<Readonly<Record<string, LazyText>>>({});
   const plan = selected && hasSolution(selected.result) ? selected.plan : null;
   const planJson = useMemo(() => plan ? JSON.stringify(plan) : '', [plan]);
@@ -52,26 +53,27 @@ export function useAlternates(catalog: Catalog, solver: ReturnType<typeof useSol
 
   useEffect(() => { if (finished) setReports(stored => rememberReport(stored, { planJson, candidates, report: finished })); }, [finished, planJson, candidates]);
   useEffect(() => { if (failed && !cancelled) setFailures(known => ({ ...known, [key]: failed })); }, [failed, cancelled, key]);
-  useEffect(() => { if (solving) { setCancelledScope(null); setFailures({}); } }, [solving]);
+  useEffect(() => { if (solving) { forgetCancel(); setFailures({}); } }, [solving, forgetCancel]);
   const due = target !== null && !stale && !report && !running && failure === null;
   const start = useEffectEvent(() => calculate({ kind: 'alternates', candidates }));
   useEffect(() => { if (due) start(); }, [due, key]);
 
-  const cancel = useCallback(() => { stop(); setCancelledScope(scope); }, [stop, scope]);
+  const cancel = useCallback(() => { stop(); setCancelledScopes(scopes => [...scopes, scope]); }, [stop, scope]);
+  const canRetry = target !== null && !stale;
   const retry = useCallback(() => {
-    if (stale) return;
-    setCancelledScope(null);
+    if (!canRetry) return;
+    forgetCancel();
     setFailures(({ [key]: _, ...others }) => others);
     calculate({ kind: 'alternates', candidates });
-  }, [calculate, candidates, key, stale]);
+  }, [calculate, candidates, key, canRetry, forgetCancel]);
   return useMemo(() => {
     const progress: AlternatesProgress = unlisted ? { kind: 'failed', message: t.alternatesRanking.candidatesFailed }
       : !evaluable ? { kind: 'idle' }
       : running ? { kind: 'running' }
       : report ? { kind: 'ready', report, ...(evaluationFailure !== null && { retryFailure: evaluationFailure }) }
       : failure !== null ? { kind: 'failed', message: failure } : { kind: 'idle' };
-    return { ...progress, plan, stale, candidates, cancel, retry };
-  }, [t, unlisted, plan, evaluable, running, report, stale, failure, evaluationFailure, candidates, cancel, retry]);
+    return { ...progress, plan, stale, candidates, canRetry, cancel, retry };
+  }, [t, unlisted, plan, evaluable, running, report, stale, failure, evaluationFailure, candidates, canRetry, cancel, retry]);
 }
 
 export const AlternatesContext = createContext<ReturnType<typeof useAlternates> | null>(null);

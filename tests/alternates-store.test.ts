@@ -46,7 +46,7 @@ describe('раздел «Что дадут альтернативы»', () => {
   const plan = createDefaultPlan(catalog);
   const alternate = catalog.recipes.find(r => r.alternate && r.outputs.some(f => f.itemId === plan.targets[0].itemId))!;
   const live = (html: string) => html.match(/<p class="sr-only" aria-live="polite">([^<]*)<\/p>/)?.[1];
-  const show = (state: AlternatesProgress, stale = false, ids = [alternate.id]) => renderToStaticMarkup(createElement(AlternatesContext.Provider, { value: { ...state, plan, stale, candidates: { ids, omitted: 0 }, cancel: () => undefined, retry: () => undefined } },
+  const show = (state: AlternatesProgress, stale = false, ids = [alternate.id], canRetry = !stale) => renderToStaticMarkup(createElement(AlternatesContext.Provider, { value: { ...state, plan, stale, canRetry, candidates: { ids, omitted: 0 }, cancel: () => undefined, retry: () => undefined } },
     createElement(AlternatesRanking, { catalog, plan, result: baseline, stale, onEnable: () => undefined })));
   const button = (html: string, name: string) => html.match(new RegExp(`<button[^>]*>${name}</button>`))?.[0];
   const variant = { id: alternate.id, label: msg('analysis.alternate', { recipe: { ref: 'recipe', id: alternate.id } }), candidateIds: [alternate.id], result: baseline, summary: null, comparison: null, benefit: 'unknown' as const };
@@ -66,6 +66,9 @@ describe('раздел «Что дадут альтернативы»', () => {
     expect(failed).toContain('Анализ отменён.');
     expect(button(failed, 'Повторить')).not.toContain('disabled');
     expect(button(show({ kind: 'failed', message: 'Анализ отменён.' }, true), 'Повторить')).toContain('disabled');
+  });
+  it('пока решатель занят, повтор недоступен', () => {
+    expect(button(show({ kind: 'ready', report: report({ complete: false, variants: [variant] }) }, false, undefined, false), 'Повторить')).toContain('disabled');
   });
   it('слишком большой план: причина и повтор вместо пустой таблицы', () => {
     const html = show({ kind: 'ready', report: report({ complete: false, omittedCandidates: 5, notes: [msg('analysis.noteAlternatesTooLarge')] }) });
@@ -99,7 +102,7 @@ describe('раздел «Что дадут альтернативы»', () => {
   it('разрешение после пересчёта обещано только там, где его можно дать', () => {
     const state: AlternatesProgress = { kind: 'ready', report: report({ variants: [variant] }) };
     expect(show(state, true)).toContain('проверятся заново. Тогда их можно будет разрешить в плане.');
-    const overview = renderToStaticMarkup(createElement(AlternatesContext.Provider, { value: { ...state, plan, stale: true, candidates: { ids: [alternate.id], omitted: 0 }, cancel: () => undefined, retry: () => undefined } },
+    const overview = renderToStaticMarkup(createElement(AlternatesContext.Provider, { value: { ...state, plan, stale: true, canRetry: false, candidates: { ids: [alternate.id], omitted: 0 }, cancel: () => undefined, retry: () => undefined } },
       createElement(AlternatesRanking, { catalog, plan, result: baseline, stale: true })));
     expect(overview).toContain('проверятся заново.</p>');
   });
@@ -116,13 +119,17 @@ describe('раздел «Что дадут альтернативы»', () => {
 describe('влияние альтернативы на странице предмета', () => {
   const plan = createDefaultPlan(catalog), recipe = catalog.recipes.find(r => r.id === 'alt-screw')!;
   const variant: AnalysisVariant = { id: recipe.id, label: msg('analysis.alternate', { recipe: { ref: 'recipe', id: recipe.id } }), candidateIds: [recipe.id], result: baseline, summary: null, comparison: null, benefit: 'unknown' };
-  const note = (state: AlternatesProgress, stale: boolean, ids = [recipe.id]) => renderToStaticMarkup(createElement(AlternatesContext.Provider, { value: { ...state, plan, stale, candidates: { ids, omitted: 0 }, cancel: () => undefined, retry: () => undefined } },
+  const note = (state: AlternatesProgress, stale: boolean, ids = [recipe.id]) => renderToStaticMarkup(createElement(AlternatesContext.Provider, { value: { ...state, plan, stale, canRetry: !stale, candidates: { ids, omitted: 0 }, cancel: () => undefined, retry: () => undefined } },
     createElement(AlternateEffectNote, { plan, recipe }))).replace(/<[^>]+>/g, '');
 
   it('тайм-аут не выдан за отсутствие пользы, а после правки плана подписан прежним расчётом', () => {
     const state: AlternatesProgress = { kind: 'ready', report: report({ variants: [variant] }) };
     expect(note(state, false)).toBe('Не успели оценить: это не означает, что пользы нет');
     expect(note(state, true)).toBe('Не успели оценить: это не означает, что пользы нет · по прежнему расчёту');
+  });
+  it('прерванная правкой плана оценка сама не продолжится, и это сказано', () => {
+    expect(note({ kind: 'idle' }, false)).toBe('Ещё не оценена');
+    expect(note({ kind: 'idle' }, true)).toBe('Не оценена: проверится после пересчёта плана');
   });
   it('не вошедшая в проверку после правки плана подписана прежним расчётом', () => {
     const state: AlternatesProgress = { kind: 'ready', report: report() };

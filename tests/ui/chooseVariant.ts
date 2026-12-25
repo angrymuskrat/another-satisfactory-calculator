@@ -1,9 +1,10 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
-/** Existing detail tests explicitly accept the first (maximum/compact) proposal.
+/** Accepts the maximum/compact proposal; it may be solved after the other cards.
  * A lone solved variant is shown on its own once the search ends, so its card can vanish before the click. */
 export async function chooseMaximum(page: Page) {
-  const choice = page.getByRole('button', { name: 'Использовать вариант', exact: true }).first();
+  const title = page.getByRole('heading', { name: /^(Максимальный выпуск|Компактный план)$/ });
+  const choice = page.getByRole('columnheader').or(page.getByRole('article')).filter({ has: title }).getByRole('button', { name: 'Использовать вариант', exact: true });
   const accept = page.getByRole('button', { name: 'Принять вариант', exact: true });
   await expect(choice.or(accept).or(page.locator('.result-board')).or(page.locator('.result-problem')).or(page.locator('.results-column .alert.error')).first()).toBeVisible({ timeout: 30000 });
   if (await accept.isVisible()) await accept.click();

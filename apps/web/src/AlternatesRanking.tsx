@@ -44,7 +44,7 @@ export function AlternatesRanking({ catalog, plan, result, stale, allowedRecipeI
     {failure !== null && <p role="alert">{failure}</p>}
     {unchecked && <div className="alert warning"><div>{notes.map((note, i) => <p key={i}>{note}</p>)}</div></div>}
     {report && !unchecked && !report.complete && <p className="alert warning">{text.incomplete}</p>}
-    {alternates && !unlisted && (running || failure !== null || report?.complete === false) && <button ref={keepFocusOnRemoval} type="button" className="secondary-button" disabled={!running && stale} onClick={running ? alternates.cancel : alternates.retry}>{running ? text.cancel : text.retry}</button>}
+    {alternates && !unlisted && (running || failure !== null || report?.complete === false) && <button ref={keepFocusOnRemoval} type="button" className="secondary-button" disabled={!running && !alternates.canRetry} onClick={running ? alternates.cancel : alternates.retry}>{running ? text.cancel : text.retry}</button>}
     {report && !unchecked && <>
       <p className="hint">{text.baseline}</p>
       <div className="table-scroll"><table className="alternates-table"><caption className="sr-only">{text.caption}</caption>

@@ -1230,6 +1230,7 @@ export const en: Messages = {
       previous: 'from the previous calculation',
       running: 'Evaluating…',
       waiting: 'Not evaluated yet',
+      'after-recalculation': 'Not evaluated: it will be checked after the plan is recalculated',
       timeout: 'Not evaluated in time: this does not mean there is no benefit',
       failed: 'Evaluation did not finish: benefit not determined',
       'not-checked': 'Not evaluated: not among the alternates checked for this plan',
