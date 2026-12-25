@@ -4,19 +4,14 @@ interface ButtonPlace { text: string; heading: string; index: number; count: num
 
 const main = () => document.getElementById('main-content');
 
-function headingOf(button: HTMLElement): string {
-  for (let node = button.parentElement; node; node = node.parentElement) {
-    const heading = node.querySelector('h1, h2, h3, h4, h5');
-    if (heading) return heading.textContent ?? '';
-  }
-  return '';
-}
+/** Только имя карточки: в заголовках панелей и групп бывают счётчики, которые меняются, пока игрок на другом экране. */
+const cardHeadingOf = (button: HTMLElement) => button.closest('article')?.querySelector('h1, h2, h3, h4, h5')?.textContent ?? '';
 
 const sameButtons = (text: string, heading: string) => [...main()?.querySelectorAll('button') ?? []]
-  .filter(button => button.textContent === text && button.checkVisibility() && headingOf(button) === heading);
+  .filter(button => button.textContent === text && button.checkVisibility() && cardHeadingOf(button) === heading);
 
 export function placeOf(button: HTMLElement): ScreenPlace {
-  const text = button.textContent ?? '', heading = headingOf(button);
+  const text = button.textContent ?? '', heading = cardHeadingOf(button);
   const same = sameButtons(text, heading), index = same.indexOf(button as HTMLButtonElement);
   return { top: window.scrollY, ...(index >= 0 && { button: { text, heading, index, count: same.length } }) };
 }

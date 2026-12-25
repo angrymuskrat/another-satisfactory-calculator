@@ -10,7 +10,7 @@ import { buildComplexity } from '../domain/complexity';
 import { sourceLabel } from '../domain/sourceLabel';
 import { compareResidueRoutes, sinkAvailable, type ResidueRequest, type ResidueReport } from './residues';
 
-export type AnalysisRequest = { kind: 'objectives' } | { kind: 'expansion' } | { kind: 'recipes'; recipeIds: string[] } | { kind: 'constraints'; candidateIds?: string[] } | { kind: 'alternates' } | ResidueRequest;
+export type AnalysisRequest = { kind: 'objectives' } | { kind: 'expansion' } | { kind: 'recipes'; recipeIds: string[] } | { kind: 'constraints'; candidateIds?: string[] } | { kind: 'alternates'; candidates?: AlternateCandidates } | ResidueRequest;
 export type Benefit = 'output' | 'feasibility' | 'reachable-output' | 'cost' | 'none' | 'unknown';
 type Change =
   | { kind: 'source-limit' | 'source-node'; id: string; value: number }
@@ -57,8 +57,9 @@ function limitedBuilding(catalog: Catalog, id: string): MessageRef | string {
 }
 
 export const ALTERNATE_LIMIT = 24;
+export interface AlternateCandidates { ids: string[]; omitted: number }
 /** Disabled alternates the world allows that produce an item of the solved chain; a recipe without such an output cannot change the plan alone. */
-export function alternateCandidates(catalog: Catalog, input: Plan, baseline: Result): { ids: string[]; omitted: number } {
+export function alternateCandidates(catalog: Catalog, input: Plan, baseline: Result): AlternateCandidates {
   const plan = effectivePlan(catalog, input);
   const items = new Set([...plan.targets.map(t => t.itemId), ...baseline.steps.flatMap(s => [...s.inputs, ...s.outputs].map(f => f.itemId))]);
   const ids = catalog.recipes.filter(r => r.alternate && !input.settings.enabledRecipeIds.includes(r.id)
@@ -239,7 +240,12 @@ export function analyze(catalog: Catalog, input: Plan, highs: Parameters<typeof 
     for (const objective of ['power', 'smooth-power', 'resources', 'buildings'] as const) add(objective, objectiveLabels[objective], { ...structuredClone(plan), settings: { ...structuredClone(plan.settings), objective } });
     report.notes.push(msg('analysis.noteObjectives'));
   } else if (request.kind === 'alternates') {
-    const { ids, omitted } = alternateCandidates(catalog, plan, baseline);
+    const { ids, omitted } = request.candidates ?? alternateCandidates(catalog, plan, baseline);
+    if (baseline.status === 'timeout' || baseline.status === 'error') {
+      report.omittedCandidates = ids.length + omitted;
+      report.notes = baseline.status === 'timeout' ? [msg('analysis.noteAlternatesTooLarge')] : [msg('analysis.noteAlternatesFailed'), baseline.message];
+      return report;
+    }
     report.omittedCandidates = omitted;
     for (const id of ids) {
       const variant = structuredClone(plan);

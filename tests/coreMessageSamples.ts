@@ -126,6 +126,8 @@ export const samples: { [K in MessageCode]: Message } = {
   'analysis.noteAlternates': msg('analysis.noteAlternates'),
   'analysis.noteNoAlternates': msg('analysis.noteNoAlternates'),
   'analysis.noteAlternatesOmitted': msg('analysis.noteAlternatesOmitted', { checked: 24, omitted: 3 }),
+  'analysis.noteAlternatesTooLarge': msg('analysis.noteAlternatesTooLarge'),
+  'analysis.noteAlternatesFailed': msg('analysis.noteAlternatesFailed'),
   'analysis.noteRecipes': msg('analysis.noteRecipes'),
   'analysis.noteConstraints': msg('analysis.noteConstraints'),
   'analysis.noteOtherChecksSkipped': msg('analysis.noteOtherChecksSkipped', { count: 116 }),

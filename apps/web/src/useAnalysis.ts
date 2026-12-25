@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Catalog, Plan } from '../../../packages/domain/types';
 import type { AnalysisReport, AnalysisRequest } from '../../../packages/solver/analysis';
 import type { AnalysisResponse } from './analysis.worker';
@@ -13,9 +13,10 @@ function lazyError(response: AnalysisResponse): LazyText | null {
   return null;
 }
 
-export function useAnalysis(catalog: Catalog, plan: Plan) {
+/** Без плана анализ не запускается, а начатый останавливается. `scope` различает анализы одного плана. */
+export function useAnalysis(catalog: Catalog, plan: Plan | null, scope = '') {
   const t = useT();
-  const fingerprint = JSON.stringify({ catalog, plan });
+  const fingerprint = useMemo(() => JSON.stringify({ catalog, plan, scope }), [catalog, plan, scope]);
   const [state, setState] = useState<{ fingerprint: string; report: AnalysisReport | null; running: boolean; error: LazyText | null }>({ fingerprint, report: null, running: false, error: null });
   const worker = useRef<Worker | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -32,6 +33,7 @@ export function useAnalysis(catalog: Catalog, plan: Plan) {
     stop(); setState({ fingerprint, report: null, running: false, error: lazyText(m => m.useAnalysis.cancelled) });
   }, [fingerprint, stop]);
   const calculate = useCallback((request: AnalysisRequest) => {
+    if (!plan) return;
     stop(); setState({ fingerprint, report: null, running: true, error: null });
     const fail = (error: LazyText) => { stop(); setState({ fingerprint, report: null, running: false, error }); };
     try {
@@ -44,11 +46,12 @@ export function useAnalysis(catalog: Catalog, plan: Plan) {
       };
       instance.onerror = event => { if (worker.current === instance) fail(lazyText(m => event.message || m.useAnalysis.loadFailed)); };
       instance.onmessageerror = () => { if (worker.current === instance) fail(lazyText(m => m.useAnalysis.unreadable)); };
-      timer.current = setTimeout(() => { if (worker.current === instance) fail(lazyText(m => m.useAnalysis.timeout)); }, request.kind === 'alternates' || request.kind === 'residues' ? 60000 : 25000);
+      timer.current = setTimeout(() => { if (worker.current === instance) fail(lazyText(m => request.kind === 'alternates' ? m.alternatesRanking.timedOut : m.useAnalysis.timeout)); }, request.kind === 'alternates' || request.kind === 'residues' ? 60000 : 25000);
       instance.postMessage({ catalog, plan, request });
     } catch (error) { fail(lazyText(m => errorText(error, m, m.useAnalysis.startFailed))); }
   }, [catalog, plan, fingerprint, stop]);
   // Hide stale data on the first render, before the effect terminates the old worker.
+  const failure = state.fingerprint === fingerprint ? state.error : null;
   return { report: state.fingerprint === fingerprint ? state.report : null, running: state.fingerprint === fingerprint && state.running,
-    error: state.fingerprint === fingerprint ? state.error?.render(t) ?? null : null, calculate, cancel };
+    failure, error: failure?.render(t) ?? null, calculate, cancel };
 }

@@ -8,6 +8,7 @@ import type { SolverMessage } from './solver.worker';
 import solverBuild from './solver.worker?worker&url';
 import { parseCatalogPlan } from './planStorage';
 import { solverPlan } from './solverPlan';
+import { solverStarted, solverStopped } from './solverActivity';
 import { canonicalJson, readCachedReport, writeCachedReport } from './reportCache';
 import { useT } from './i18n';
 import { renderMessage } from './i18n/renderMessage';
@@ -58,7 +59,8 @@ export function useSolver(catalog: Catalog, plan: Plan, kind: 'variants' | 'orde
   const acceptedChoice = useRef<{ id: string; planJson: string } | null>(null);
   const live = (input: string) => input === requestInput.current || input === acceptedInput.current;
   const stop = useCallback(() => {
-    worker.current?.terminate(); worker.current = null;
+    if (worker.current) { worker.current.terminate(); solverStopped(worker.current); }
+    worker.current = null;
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
   }, []);
@@ -135,6 +137,7 @@ export function useSolver(catalog: Catalog, plan: Plan, kind: 'variants' | 'orde
       requestInput.current = fingerprint; acceptedInput.current = null;
       const instance = new Worker(new URL('./solver.worker.ts', import.meta.url), { type: 'module' });
       worker.current = instance;
+      solverStarted(instance);
       instance.onmessage = (event: MessageEvent<SolverMessage>) => {
         if (worker.current !== instance) return;
         if (event.data.requestId !== requestId) return;

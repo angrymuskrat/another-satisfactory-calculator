@@ -1,5 +1,5 @@
 import { catalog } from './catalog';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { createDefaultPlan } from '../../packages/domain/defaults';
 import { chooseMaximum, variantContainer } from './chooseVariant';
 import { openSection } from './sections';
@@ -7,9 +7,52 @@ import { openSection } from './sections';
 const plan = createDefaultPlan(catalog);
 plan.mode = 'target';
 plan.targets[0].rate = 10;
-const seed = (page: import('@playwright/test').Page) => page.addInitScript(value => {
+const seed = (page: Page, value = plan) => page.addInitScript(value => {
   if (!localStorage.getItem('seeded')) { localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)); localStorage.setItem('seeded', '1'); }
-}, plan);
+}, value);
+const twoVariants = createDefaultPlan(catalog);
+twoVariants.targets = [{ itemId: 'modular-frame', rate: 1, weight: 1, scale: 1 }];
+twoVariants.sources = ['iron-ore', 'copper-ore'].map((itemId, index) => ({ id: itemId, itemId, kind: 'flow', limit: index ? 60 : 120, count: 1, purity: 1, minerId: 'miner-mk1', clock: 100 }));
+twoVariants.settings.enabledRecipeIds = ['iron-ingot', 'copper-ingot', 'iron-plate', 'iron-rod', 'wire', 'screw', 'reinforced-iron-plate', 'modular-frame', 'alt-modular-frame2', 'alt-stitched-iron-plate', 'alt-screw', 'alt-iron-wire', 'alt-bolted-iron-plate'];
+twoVariants.settings.beltId = 'belt2';
+
+interface Watch { started: number; live: number; solving: number; overlaps: number; most: number }
+/** Counts evaluation workers and every moment one is alive together with a solver worker. */
+async function watchWorkers(page: Page) {
+  await page.addInitScript(() => {
+    const Original = window.Worker;
+    const watch = { started: 0, live: 0, solving: 0, overlaps: 0, most: 0 };
+    (window as unknown as { workerWatch: Watch }).workerWatch = watch;
+    window.Worker = class extends Original {
+      kind: 'live' | 'solving' | null;
+      constructor(url: string | URL, options?: WorkerOptions) {
+        super(url, options);
+        this.kind = String(url).includes('analysis.worker') ? 'live' : String(url).includes('solver.worker') ? 'solving' : null;
+        if (!this.kind) return;
+        watch[this.kind]++;
+        if (this.kind === 'live') watch.started++;
+        watch.most = Math.max(watch.most, watch.live);
+        if (this.kind === 'live' && watch.solving) watch.overlaps++;
+      }
+      terminate() {
+        if (this.kind) watch[this.kind]--;
+        this.kind = null;
+        super.terminate();
+      }
+    };
+  });
+}
+const workers = (page: Page) => page.evaluate(() => (window as unknown as { workerWatch: Watch }).workerWatch);
+/** Evaluation workers load only after `open`, so the running state lasts as long as the test needs. */
+async function holdEvaluation(page: Page) {
+  let open = () => {};
+  const gate = new Promise<void>(resolve => { open = resolve; });
+  await page.route(/analysis\.worker/, async route => { await gate; await route.continue().catch(() => {}); });
+  return () => open();
+}
+const nav = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
+const calculateButton = (page: Page) => page.getByRole('button', { name: 'Рассчитать', exact: true });
+const allowButtons = (page: Page) => page.locator('[data-section="alternates"]').getByRole('button', { name: 'Разрешить в плане', exact: true });
 
 test('веса по редкости карты по умолчанию и переключение наборов', async ({ page }) => {
   await seed(page);
@@ -34,7 +77,7 @@ test('третья карточка и рейтинг альтернатив с 
   await expect(resources.or(page.getByText('Все режимы дали одинаковый план', { exact: false })).or(page.getByText('«Экономия редкого сырья» совпадает', { exact: false })).first()).toBeVisible({ timeout: 30000 });
   await chooseMaximum(page);
   const ranking = await openSection(page, 'Что дадут альтернативы');
-  await ranking.getByRole('button', { name: /Проверить альтернативы/ }).click();
+  await expect(ranking.getByRole('button', { name: /Проверить/ })).toHaveCount(0);
   const screw = ranking.getByRole('row').filter({ hasText: 'Альт.: литой винт' });
   await expect(screw).toContainText('Дешевле по порядку целей', { timeout: 60000 });
   await page.screenshot({ path: 'output/playwright/alternates-ranking.png', fullPage: true });
@@ -45,4 +88,214 @@ test('третья карточка и рейтинг альтернатив с 
   await expect(screw.getByRole('button', { name: 'Разрешён', exact: true })).toBeDisabled();
   for (const allow of await ranking.getByRole('button', { name: 'Разрешить в плане', exact: true }).all()) await expect(allow).toBeDisabled();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('ficsit-plan-v1')!).settings.enabledRecipeIds.includes('alt-screw'))).toBe(true);
+});
+
+test('правка плана во время оценки: отчёт прежнего плана без разрешений, после пересчёта — новый', async ({ page }) => {
+  test.setTimeout(150000);
+  await seed(page);
+  await watchWorkers(page);
+  const release = await holdEvaluation(page);
+  await page.goto('/');
+  await calculateButton(page).click();
+  await chooseMaximum(page);
+  await expect.poll(async () => (await workers(page)).live).toBe(1);
+  await expect(page.getByText('Проверяем альтернативы…').first()).toBeHidden();
+  const ranking = await openSection(page, 'Что дадут альтернативы');
+  await expect(ranking.getByRole('button', { name: 'Отменить', exact: true })).toBeVisible();
+  await page.getByRole('textbox', { name: 'Название плана' }).fill('Другой');
+  await expect(page.locator('.stale-notice')).toBeVisible();
+  release();
+  await expect(ranking.getByRole('table')).toBeVisible({ timeout: 60000 });
+  expect(await allowButtons(page).count()).toBeGreaterThan(0);
+  for (const allow of await allowButtons(page).all()) await expect(allow).toBeDisabled();
+  expect((await workers(page)).started).toBe(1);
+  await calculateButton(page).click();
+  await chooseMaximum(page);
+  await expect(allowButtons(page).first()).toBeEnabled({ timeout: 60000 });
+  expect(await workers(page)).toMatchObject({ started: 2, live: 0, overlaps: 0, most: 1 });
+});
+
+test('второй вариант оценивается один раз, возврат к первому берёт готовый отчёт', async ({ page }) => {
+  test.setTimeout(150000);
+  await seed(page, twoVariants);
+  await watchWorkers(page);
+  await page.goto('/');
+  await calculateButton(page).click();
+  const shown = page.getByRole('group', { name: 'Показанный вариант', exact: true });
+  const variant = (name: string) => shown.getByRole('button', { name, exact: true });
+  await expect(variant('Максимальный выпуск')).toHaveAttribute('aria-pressed', 'true', { timeout: 30000 });
+  const table = page.locator('[data-section="alternates"] table');
+  await openSection(page, 'Что дадут альтернативы');
+  await expect(table).toBeVisible({ timeout: 60000 });
+  const first = await table.innerText();
+  await variant('Экономия энергии').click();
+  await expect(table).toHaveCount(0);
+  await expect(table).toBeVisible({ timeout: 60000 });
+  await variant('Максимальный выпуск').click();
+  await expect(table).toHaveText(first, { useInnerText: true });
+  await variant('Экономия энергии').click();
+  await expect(table).toBeVisible();
+  expect(await workers(page)).toMatchObject({ started: 2, live: 0, overlaps: 0, most: 1 });
+});
+
+test('«Отменить» держится до следующего расчёта и при смене варианта, «Повторить» запускает оценку', async ({ page }) => {
+  test.setTimeout(150000);
+  await seed(page, twoVariants);
+  await watchWorkers(page);
+  await holdEvaluation(page);
+  await page.goto('/');
+  await calculateButton(page).click();
+  const shown = page.getByRole('group', { name: 'Показанный вариант', exact: true });
+  await expect(shown).toBeVisible({ timeout: 30000 });
+  const ranking = await openSection(page, 'Что дадут альтернативы');
+  const cancel = ranking.getByRole('button', { name: 'Отменить', exact: true }), retry = ranking.getByRole('button', { name: 'Повторить', exact: true });
+  await cancel.click();
+  await expect(ranking.getByRole('alert')).toHaveText('Анализ отменён.');
+  expect(await workers(page)).toMatchObject({ started: 1, live: 0 });
+  await shown.getByRole('button', { name: 'Экономия энергии', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Экономия энергии', exact: true })).toBeVisible();
+  await expect(retry).toBeVisible();
+  expect(await workers(page)).toMatchObject({ started: 1, live: 0 });
+  await retry.click();
+  await expect(cancel).toBeVisible();
+  expect(await workers(page)).toMatchObject({ started: 2, live: 1 });
+  await cancel.click();
+  await expect(retry).toBeVisible();
+  await calculateButton(page).click();
+  await expect(shown).toBeVisible({ timeout: 30000 });
+  await expect(cancel).toBeVisible({ timeout: 30000 });
+  expect(await workers(page)).toMatchObject({ started: 3, live: 1, overlaps: 0, most: 1 });
+});
+
+test('быстрый заказ сам оценку не запускает, а начатую прерывает на время своего расчёта', async ({ page }) => {
+  await seed(page);
+  await watchWorkers(page);
+  await holdEvaluation(page);
+  await page.goto('/');
+  const quick = page.getByRole('region', { name: 'Рассчитать по продукту' });
+  const order = async () => {
+    await quick.getByRole('button', { name: 'Рассчитать заказ' }).click();
+    await expect(quick.getByRole('region', { name: 'Результат заказа' }).getByRole('heading', { name: 'Первый производственный блок' })).toBeVisible({ timeout: 30000 });
+  };
+  await page.getByRole('button', { name: 'Рассчитать по продукту' }).click();
+  await order();
+  expect((await workers(page)).started).toBe(0);
+  await page.getByRole('button', { name: 'Рассчитать по продукту' }).click();
+  await calculateButton(page).click();
+  await chooseMaximum(page);
+  await expect.poll(async () => (await workers(page)).live).toBe(1);
+  await nav(page, 'Цели и ограничения');
+  await page.getByRole('button', { name: 'Рассчитать по продукту' }).click();
+  await quick.getByRole('textbox', { name: 'Выпуск в минуту' }).fill('7');
+  await page.route(/solver\.worker/, async route => { await new Promise(resolve => setTimeout(resolve, 1500)); await route.continue(); });
+  const ordered = order();
+  await expect.poll(() => workers(page)).toMatchObject({ solving: 1, live: 0 });
+  await ordered;
+  await expect.poll(async () => (await workers(page)).live).toBe(1);
+  expect(await workers(page)).toMatchObject({ started: 2, solving: 0, overlaps: 0, most: 1 });
+  await page.getByRole('button', { name: 'Рассчитать по продукту' }).click();
+  await calculateButton(page).click();
+  await expect.poll(() => workers(page)).toMatchObject({ solving: 1, live: 0 });
+});
+
+test('открытая ссылка на заказ прерывает оценку личного плана, возврат её начинает заново; готовый отчёт переживает просмотр ссылки', async ({ page }) => {
+  test.setTimeout(150000);
+  await seed(page);
+  await watchWorkers(page);
+  const release = await holdEvaluation(page);
+  await page.goto('/');
+  await calculateButton(page).click();
+  await chooseMaximum(page);
+  await expect.poll(async () => (await workers(page)).live).toBe(1);
+  const visitLink = async () => {
+    await page.evaluate(() => { location.hash = '#order=1.gz.bad'; });
+    const back = page.getByRole('button', { name: 'Вернуться к своей фабрике', exact: true });
+    await expect(back).toBeVisible();
+    await expect.poll(async () => (await workers(page)).live).toBe(0);
+    await back.click();
+    await expect(calculateButton(page)).toBeVisible();
+  };
+  await visitLink();
+  await expect.poll(async () => (await workers(page)).live).toBe(1);
+  release();
+  await expect(page.locator('[data-section="alternates"] table')).toBeAttached({ timeout: 60000 });
+  await visitLink();
+  await expect(page.locator('[data-section="alternates"] table')).toBeAttached();
+  expect(await workers(page)).toMatchObject({ started: 2, live: 0, overlaps: 0, most: 1 });
+});
+
+test('точки обзора Парето с одним планом и разными цепочками получают каждая свой отчёт, в том числе при смене точки во время оценки', async ({ page }) => {
+  test.setTimeout(150000);
+  const pareto = createDefaultPlan(catalog);
+  pareto.mode = 'target';
+  pareto.settings.pareto = true;
+  pareto.targets = [{ itemId: 'wire', rate: 30, weight: 1, scale: 1 }];
+  pareto.settings.enabledRecipeIds = ['iron-ingot', 'copper-ingot', 'wire', 'alt-iron-wire'];
+  pareto.sources = ['iron-ore', 'copper-ore', 'water'].map(itemId => ({ id: itemId, itemId, kind: 'flow', limit: 100, count: 1, purity: 1, minerId: '', clock: 100 }));
+  await seed(page, pareto);
+  await watchWorkers(page);
+  const release = await holdEvaluation(page);
+  await page.goto('/');
+  await calculateButton(page).click();
+  const points = page.getByRole('button', { name: /^Использовать:/ });
+  await expect(points.first()).toBeEnabled({ timeout: 65000 });
+  await expect(calculateButton(page)).toBeVisible({ timeout: 65000 });
+  expect(await points.count()).toBeGreaterThan(1);
+  const section = page.locator('[data-section="alternates"]');
+  const back = () => page.getByRole('button', { name: 'Вернуться к вариантам', exact: true }).click();
+  /** Every counted candidate has its row. */
+  const names = async () => {
+    await expect(section.locator('table')).toBeVisible({ timeout: 60000 });
+    const rows = await section.locator('tbody th').allInnerTexts();
+    expect(rows.length).toBe(Number(await section.locator('.count-badge').innerText()));
+    return rows.sort();
+  };
+  await points.first().click();
+  await openSection(page, 'Что дадут альтернативы');
+  await expect.poll(() => workers(page)).toMatchObject({ started: 1, live: 1 });
+  await back();
+  await points.last().click();
+  await expect.poll(() => workers(page)).toMatchObject({ started: 2, live: 1 });
+  release();
+  const last = await names();
+  await back();
+  await points.first().click();
+  const first = await names();
+  expect(first).not.toEqual(last);
+  await back();
+  await points.last().click();
+  expect(await names()).toEqual(last);
+  expect(await workers(page)).toMatchObject({ started: 3, live: 0, overlaps: 0, most: 1 });
+});
+
+test('сбой оценки не повторяется сам ни при смене варианта, ни после быстрого заказа', async ({ page }) => {
+  test.setTimeout(150000);
+  await seed(page, twoVariants);
+  await watchWorkers(page);
+  await page.route(/analysis\.worker/, route => route.abort());
+  await page.goto('/');
+  await calculateButton(page).click();
+  const shown = page.getByRole('group', { name: 'Показанный вариант', exact: true });
+  const variant = (name: string) => shown.getByRole('button', { name, exact: true });
+  await expect(variant('Максимальный выпуск')).toHaveAttribute('aria-pressed', 'true', { timeout: 30000 });
+  const ranking = await openSection(page, 'Что дадут альтернативы');
+  const retry = ranking.getByRole('button', { name: 'Повторить', exact: true });
+  await expect(ranking.getByRole('alert')).toBeVisible({ timeout: 30000 });
+  await variant('Экономия энергии').click();
+  await expect.poll(() => workers(page)).toMatchObject({ started: 2, live: 0 });
+  await expect(retry).toBeVisible();
+  await variant('Максимальный выпуск').click();
+  await expect(retry).toBeVisible();
+  await nav(page, 'Цели и ограничения');
+  await page.getByRole('button', { name: 'Рассчитать по продукту' }).click();
+  const quick = page.getByRole('region', { name: 'Рассчитать по продукту' });
+  await quick.getByRole('button', { name: 'Рассчитать заказ' }).click();
+  await expect(quick.getByRole('region', { name: 'Результат заказа' }).getByRole('heading', { name: 'Первый производственный блок' })).toBeVisible({ timeout: 30000 });
+  await nav(page, 'Результаты');
+  await expect(retry).toBeVisible();
+  expect((await workers(page)).started).toBe(2);
+  await retry.click();
+  await expect.poll(() => workers(page)).toMatchObject({ started: 3, live: 0 });
+  await calculateButton(page).click();
+  await expect.poll(async () => (await workers(page)).started, { timeout: 30000 }).toBe(4);
 });

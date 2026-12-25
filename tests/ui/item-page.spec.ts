@@ -264,6 +264,18 @@ test('второе «Назад» — из списка в результаты 
   await expect(page.locator('main')).toBeFocused();
 });
 
+test('«Назад» к найденному предмету возвращает фокус, хотя счётчики списка изменились', async ({ page }) => {
+  await page.goto('/?screen=recipes');
+  await search(page).fill('винт');
+  const group = page.locator('details.recipe-group').first(), summary = group.locator('> summary');
+  const before = await summary.innerText(), name = await group.getByRole('heading', { level: 3 }).first().innerText();
+  await foundItem(page, 'Винты').click();
+  await enable(page, name).click({ force: true });
+  await page.goBack();
+  await expect(summary).not.toHaveText(before);
+  await expect(foundItem(page, 'Винты')).toBeFocused();
+});
+
 test('список без прежних фильтров: фокус не уходит на такую же ссылку в чужой карточке', async ({ page }) => {
   await page.goto('/?screen=recipes');
   await search(page).fill('железный прут');

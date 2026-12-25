@@ -125,4 +125,30 @@ describe('рейтинг альтернатив', () => {
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(plan).toEqual(original);
   });
+  it('истёкший срок: ни одной пробы, все кандидаты числятся непроверенными, причина названа', () => {
+    const plan = plates();
+    const candidates = alternateCandidates(catalog, plan, solve(catalog, plan, highs));
+    expect(candidates.ids.length).toBeGreaterThan(0);
+    const report = analyze(catalog, plan, highs, { kind: 'alternates', candidates: { ids: candidates.ids, omitted: 2 } }, performance.now() - 1);
+    expect(report.baseline.status).toBe('timeout');
+    expect(report.variants).toEqual([]);
+    expect(report.complete).toBe(false);
+    expect(report.omittedCandidates).toBe(candidates.ids.length + 2);
+    expect(report.notes.map(n => n.code)).toEqual(['analysis.noteAlternatesTooLarge']);
+  });
+  it('исходный план с ошибкой решателя не назван слишком большим', () => {
+    const plan = plates();
+    const broken = { ...highs, solve: () => { throw new Error('сбой решателя'); } } as typeof highs;
+    const report = analyze(catalog, plan, broken, { kind: 'alternates', candidates: { ids: ['alt-screw'], omitted: 0 } }, performance.now() + 60000);
+    expect(report.baseline.status).toBe('error');
+    expect(report.variants).toEqual([]);
+    expect(report.complete).toBe(false);
+    expect(report.omittedCandidates).toBe(1);
+    expect(report.notes.map(n => n.code)).toEqual(['analysis.noteAlternatesFailed', report.baseline.message.code]);
+  });
+  it('проверяются именно переданные кандидаты показанного решения', () => {
+    const report = analyze(catalog, plates(), highs, { kind: 'alternates', candidates: { ids: ['alt-screw'], omitted: 3 } }, performance.now() + 60000);
+    expect(report.variants.map(v => v.id)).toEqual(['alt-screw']);
+    expect(report.omittedCandidates).toBe(3);
+  });
 });
