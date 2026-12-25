@@ -50,15 +50,15 @@ export function useFactoryAutosave({ catalog, store, factoryId, setFactoryId, pl
   const [copyKept, setCopyKept] = useState(true);
   const [restoredLoad, setRestoredLoad] = useState(0);
   const session = useRef<Session | null>(null);
+  /** Кто открывал каждую фабрику последним: поздний ответ прежней сессии не должен затирать копию следующей. */
+  const newest = useRef(new Map<string, Session>());
   const storeRef = useRef(store);
   storeRef.current = store;
   // Пока фабрику меняет другое действие, запись ждёт: иначе она сравнила бы хранилище со старой основой.
   const hold = useRef<Promise<void> | null>(null);
 
   const keepCopy = (current: Session) => {
-    // Поздний ответ закрытой сессии не должен затирать копию той, что открыла эту фабрику снова.
-    const replaced = session.current !== current && session.current?.scope === current.scope;
-    if (current.discarded || replaced) return false;
+    if (current.discarded || newest.current.get(current.scope) !== current) return false;
     const kept = writeUnsaved(browserStorage(), { scope: current.scope, base: current.base.plan, plan: current.handled, at: new Date().toISOString(), ...(current.sent.length && { sent: current.sent }) });
     if (kept) current.copied = current.handled;
     if (session.current === current) setCopyKept(kept);
@@ -101,7 +101,7 @@ export function useFactoryAutosave({ catalog, store, factoryId, setFactoryId, pl
         if (next.kind !== 'saving') setProblem(next.kind === 'saved' ? null : next);
       },
     }) };
-    session.current = current;
+    session.current = current; newest.current.set(scope, current);
     setState({ kind: 'saved', at: null }); setProblem(null); setCopyKept(true);
     const unsaved = copy ? readUnsaved(browserStorage(), scope, catalog) : null;
     const edited = unsaved && [unsaved.plan, ...unsaved.sent ?? []].some(plan => !samePlan(plan, unsaved.base));
@@ -152,7 +152,8 @@ export function useFactoryAutosave({ catalog, store, factoryId, setFactoryId, pl
       const factory = saved.factories.find(f => f.id === base?.id);
       if (current && factory) { current.base = factory; current.sent = []; current.handled = factory.plan; }
     };
-    const sameContent = (a: Workspace, b: Workspace) => canonicalJson([a.worlds, a.factories]) === canonicalJson([b.worlds, b.factories]);
+    const content = ({ worlds, factories }: Workspace) => canonicalJson(base
+      ? [factories.find(f => f.id === base.id) ?? null, worlds.find(w => w.id === base.worldId) ?? null] : [worlds, factories]);
     let release = () => {}, foreign: { remote: Factory | null } | null = null, attempted: Workspace | undefined;
     hold.current = new Promise(resolve => { release = resolve; });
     try {
@@ -167,7 +168,7 @@ export function useFactoryAutosave({ catalog, store, factoryId, setFactoryId, pl
       if (foreign || !attempted) throw error;
       // Ответ мог потеряться после записи.
       const latest = await storeRef.current.refresh().catch(() => null);
-      if (latest && sameContent(latest, attempted)) { adopt(latest); return latest; }
+      if (latest && content(latest) === content(attempted)) { adopt(latest); return latest; }
       const plan = attempted.factories.find(f => f.id === base?.id)?.plan;
       if (current && plan) current.sent = withSent(current.sent, plan);
       throw error;

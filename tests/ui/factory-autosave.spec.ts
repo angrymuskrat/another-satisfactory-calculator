@@ -433,7 +433,7 @@ test('390 px: состояние и полоса сбоя видны, переп
 const OWNER = '11111111-1111-4111-8111-111111111111';
 /** Сервер с проверкой ревизии, у которого можно задержать запись, потерять ответ, уронить её применить уже после обрыва связи (`late`) или отказывать после ближайшей (`last`). */
 async function fakeAccount(page: Page) {
-  const server = { workspace: seedWorkspace(), revision: 1, delay: 0, mode: 'ok' as 'ok' | 'down' | 'lose' | 'hang' | 'late' | 'last', names: () => server.workspace.factories.map(f => f.name) };
+  const server = { workspace: seedWorkspace(), revision: 1, delay: 0, onLost: () => {}, mode: 'ok' as 'ok' | 'down' | 'lose' | 'hang' | 'late' | 'last', names: () => server.workspace.factories.map(f => f.name) };
   const elsewhere = (name: string, rate: number) => {
     const next = structuredClone(server.workspace), factory = next.factories[0]!;
     factory.name = factory.plan.name = name; factory.plan.targets[0]!.rate = rate;
@@ -455,7 +455,7 @@ async function fakeAccount(page: Page) {
     if (late) return;
     if (stale) return route.fulfill({ status: 409, json: { code: 'api.workspaceConflict' } });
     if (server.mode === 'last') server.mode = 'down';
-    if (server.mode === 'lose') { server.mode = 'ok'; return route.abort(); }
+    if (server.mode === 'lose') { server.mode = 'ok'; server.onLost(); return route.abort(); }
     return route.fulfill(answer());
   });
   await page.addInitScript(({ key, value }) => { if (!localStorage.getItem(key)) localStorage.setItem(key, value); }, { key: ACTIVE, value: JSON.stringify({ owner: OWNER, factoryId: 'steel' }) });
@@ -899,4 +899,50 @@ test('медленный сервер: выход дожидается запи�
   await button(page, 'Выйти').click();
   await expect(button(page, 'Войти')).toBeVisible({ timeout: 10_000 });
   expect(server.names()).toEqual(['Медленно', 'Моторы']);
+});
+
+test('вопрос о выходе закрылся, пока печатают имя: фокус остаётся в поле', async ({ page }) => {
+  const { server } = await fakeAccount(page);
+  await nav(page, 'Профили');
+  server.mode = 'down';
+  await planName(page).fill('Сбой');
+  await button(page, 'Выйти').click();
+  const ask = page.getByRole('group', { name: 'Выход без сохранения' });
+  await expect(ask).toBeVisible();
+  server.mode = 'ok';
+  await planName(page).fill('Новая');
+  await settled(page);
+  await expect(ask).toHaveCount(0);
+  await expect(planName(page)).toBeFocused();
+});
+
+test('ответ на быструю настройку потерян, а соседняя фабрика изменилась: настройка всё равно применена', async ({ page }) => {
+  const { server } = await fakeAccount(page);
+  server.mode = 'lose';
+  server.onLost = () => {
+    const next = structuredClone(server.workspace);
+    next.factories[1]!.name = next.factories[1]!.plan.name = 'Моторы 2';
+    server.workspace = next; server.revision++;
+  };
+  await applySetup(page);
+  await expect(page.locator('.recipe-setup').getByRole('status')).toBeVisible();
+  await expect(page.locator('.recipe-setup').getByRole('alert')).toHaveCount(0);
+});
+
+test('фабрику открыли и закрыли ещё раз до ответа: в копии последняя правка', async ({ page }) => {
+  const { server } = await fakeAccount(page), copy = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)!).entries[0].plan.name, UNSAVED);
+  const reset = async () => { await button(page, 'Сбросить план').click(); await button(page, 'Сбросить').click(); await expect(planName(page)).toHaveValue('Моя первая фабрика'); };
+  server.delay = 9000; server.mode = 'last';
+  await planName(page).fill('А');
+  await page.waitForRequest(request => request.method() === 'PUT' && request.url().endsWith('/api/workspace'));
+  await planName(page).fill('Б');
+  await reset();
+  await nav(page, 'Миры и фабрики');
+  await button(page, 'Открыть Сталь').click();
+  await expect(planName(page)).toHaveValue('Б');
+  await planName(page).fill('В');
+  await reset();
+  await expect.poll(server.names, { timeout: 12_000 }).toEqual(['А', 'Моторы']);
+  await page.waitForTimeout(500);
+  expect(await copy()).toBe('В');
 });
