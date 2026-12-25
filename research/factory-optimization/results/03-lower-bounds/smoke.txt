@@ -1,0 +1,62 @@
+1/1 feasible solution given by solution candidate storage, new primal bound 2.040000e+02
+
+presolving:
+(round 1, fast)       62 del vars, 61 del conss, 0 add conss, 1178 chg bounds, 0 chg sides, 5 chg coeffs, 0 upgd conss, 0 impls, 0 clqs, 0 implints
+(round 2, fast)       72 del vars, 87 del conss, 0 add conss, 1539 chg bounds, 1 chg sides, 5 chg coeffs, 0 upgd conss, 0 impls, 0 clqs, 0 implints
+(round 3, fast)       93 del vars, 96 del conss, 0 add conss, 1556 chg bounds, 1 chg sides, 5 chg coeffs, 0 upgd conss, 0 impls, 0 clqs, 0 implints
+(round 4, fast)       101 del vars, 98 del conss, 0 add conss, 1558 chg bounds, 1 chg sides, 5 chg coeffs, 0 upgd conss, 0 impls, 0 clqs, 0 implints
+(round 5, fast)       103 del vars, 98 del conss, 0 add conss, 1613 chg bounds, 1 chg sides, 5 chg coeffs, 0 upgd conss, 0 impls, 0 clqs, 0 implints
+(round 6, exhaustive) 103 del vars, 103 del conss, 0 add conss, 1613 chg bounds, 3 chg sides, 5 chg coeffs, 0 upgd conss, 0 impls, 0 clqs, 0 implints
+(round 7, exhaustive) 103 del vars, 103 del conss, 0 add conss, 1613 chg bounds, 3 chg sides, 5 chg coeffs, 264 upgd conss, 0 impls, 0 clqs, 0 implints
+(round 8, medium)     103 del vars, 104 del conss, 0 add conss, 1613 chg bounds, 3 chg sides, 5 chg coeffs, 264 upgd conss, 0 impls, 0 clqs, 0 implints
+(round 9, exhaustive) 104 del vars, 104 del conss, 0 add conss, 1613 chg bounds, 3 chg sides, 5 chg coeffs, 264 upgd conss, 0 impls, 0 clqs, 0 implints
+   (0.0s) dualsparsify: 150 nonzeros canceled
+(round 10, exhaustive) 104 del vars, 104 del conss, 0 add conss, 1613 chg bounds, 3 chg sides, 286 chg coeffs, 264 upgd conss, 0 impls, 0 clqs, 0 implints
+(round 11, fast)       110 del vars, 183 del conss, 65 add conss, 1678 chg bounds, 48 chg sides, 286 chg coeffs, 264 upgd conss, 0 impls, 0 clqs, 0 implints
+(round 12, fast)       120 del vars, 191 del conss, 65 add conss, 2104 chg bounds, 49 chg sides, 286 chg coeffs, 264 upgd conss, 0 impls, 0 clqs, 0 implints
+(round 13, fast)       123 del vars, 191 del conss, 65 add conss, 2190 chg bounds, 49 chg sides, 286 chg coeffs, 264 upgd conss, 0 impls, 0 clqs, 0 implints
+(round 14, exhaustive) 123 del vars, 194 del conss, 65 add conss, 2191 chg bounds, 50 chg sides, 286 chg coeffs, 264 upgd conss, 0 impls, 0 clqs, 0 implints
+(round 15, fast)       124 del vars, 195 del conss, 65 add conss, 2191 chg bounds, 50 chg sides, 286 chg coeffs, 264 upgd conss, 0 impls, 0 clqs, 0 implints
+(round 16, fast)       124 del vars, 195 del conss, 65 add conss, 2205 chg bounds, 50 chg sides, 286 chg coeffs, 264 upgd conss, 0 impls, 0 clqs, 0 implints
+(round 17, exhaustive) 124 del vars, 195 del conss, 65 add conss, 2205 chg bounds, 50 chg sides, 286 chg coeffs, 344 upgd conss, 0 impls, 0 clqs, 0 implints
+(round 18, medium)     124 del vars, 196 del conss, 65 add conss, 2205 chg bounds, 50 chg sides, 286 chg coeffs, 344 upgd conss, 0 impls, 0 clqs, 0 implints
+(round 19, exhaustive) 128 del vars, 196 del conss, 65 add conss, 2205 chg bounds, 50 chg sides, 286 chg coeffs, 344 upgd conss, 0 impls, 0 clqs, 0 implints
+   (0.0s) dualsparsify: 28 nonzeros canceled
+(round 20, exhaustive) 128 del vars, 196 del conss, 65 add conss, 2205 chg bounds, 50 chg sides, 381 chg coeffs, 344 upgd conss, 0 impls, 0 clqs, 0 implints
+(round 21, fast)       128 del vars, 282 del conss, 123 add conss, 2233 chg bounds, 50 chg sides, 381 chg coeffs, 344 upgd conss, 0 impls, 0 clqs, 0 implints
+(round 22, exhaustive) 128 del vars, 282 del conss, 123 add conss, 2233 chg bounds, 50 chg sides, 381 chg coeffs, 374 upgd conss, 0 impls, 0 clqs, 0 implints
+   (0.0s) symmetry computation started: requiring (bin +, int +, cont +), (fixed: bin -, int -, cont -)
+   (0.0s) no symmetry present (symcode time: 0.00)
+presolving (23 rounds: 23 fast, 12 medium, 10 exhaustive):
+ 128 deleted vars, 282 deleted constraints, 123 added constraints, 2233 tightened bounds, 0 added holes, 50 changed sides, 381 changed coefficients
+ 0 implications, 0 cliques, 0 implied integral variables (0 bin, 0 int, 0 cont)
+presolved problem has 565 variables (1 bin, 239 int, 325 cont) and 455 constraints
+    241 constraints of type <varbound>
+    214 constraints of type <linear>
+transformed objective value is always integral (scale: 1)
+Presolving Time: 0.00
+
+ time | node  | left  |LP iter|LP it/n|mem/heur|mdpt |vars |cons |rows |cuts |sepa|confs|strbr|  dualbound   | primalbound  |  gap   | compl.
+  0.0s|     1 |     0 |   551 |     - |  6655k |   0 | 565 | 455 | 454 |   0 |  0 |   0 |   0 | 1.903436e+02 | 2.040000e+02 |   7.17%| unknown
+  0.0s|     1 |     0 |   556 |     - |  6876k |   0 | 565 | 455 | 454 |   0 |  0 |   0 |   0 | 1.903436e+02 | 2.040000e+02 |   7.17%| unknown
+  0.0s|     1 |     0 |   580 |     - |  7599k |   0 | 565 | 455 | 469 |  15 |  1 |   0 |   0 | 1.917671e+02 | 2.040000e+02 |   6.38%| unknown
+  0.0s|     1 |     0 |   580 |     - |  7623k |   0 | 565 | 455 | 469 |  15 |  1 |   0 |   0 | 1.917671e+02 | 2.040000e+02 |   6.38%| unknown
+  0.0s|     1 |     0 |   595 |     - |  7862k |   0 | 565 | 455 | 480 |  26 |  2 |   0 |   0 | 1.929483e+02 | 2.040000e+02 |   5.73%| unknown
+  0.0s|     1 |     0 |   595 |     - |  7901k |   0 | 565 | 455 | 480 |  26 |  2 |   0 |   0 | 1.929483e+02 | 2.040000e+02 |   5.73%| unknown
+  0.0s|     1 |     0 |   618 |     - |  8123k |   0 | 565 | 455 | 491 |  37 |  3 |   0 |   0 | 1.932928e+02 | 2.040000e+02 |   5.54%| unknown
+  0.0s|     1 |     0 |   618 |     - |  8171k |   0 | 565 | 455 | 491 |  37 |  3 |   0 |   0 | 1.932928e+02 | 2.040000e+02 |   5.54%| unknown
+  0.0s|     1 |     0 |   643 |     - |  8774k |   0 | 565 | 455 | 501 |  47 |  4 |   0 |   0 | 1.937597e+02 | 2.040000e+02 |   5.29%| unknown
+  0.0s|     1 |     0 |   644 |     - |  9039k |   0 | 565 | 456 | 501 |  47 |  4 |   1 |   0 | 1.937597e+02 | 2.040000e+02 |   5.29%| unknown
+  0.0s|     1 |     0 |   681 |     - |  9224k |   0 | 565 | 456 | 510 |  56 |  5 |   1 |   0 | 1.940198e+02 | 2.040000e+02 |   5.14%| unknown
+  0.0s|     1 |     0 |   684 |     - |  9228k |   0 | 565 | 456 | 510 |  56 |  5 |   1 |   0 | 1.940198e+02 | 2.040000e+02 |   5.14%| unknown
+  0.0s|     1 |     0 |   711 |     - |  9524k |   0 | 565 | 456 | 519 |  65 |  6 |   1 |   0 | 1.942627e+02 | 2.040000e+02 |   5.01%| unknown
+  0.0s|     1 |     0 |   711 |     - |  9751k |   0 | 565 | 456 | 519 |  65 |  6 |   1 |   0 | 1.942627e+02 | 2.040000e+02 |   5.01%| unknown
+  1.0s|     1 |     0 |   711 |     - |    10M |   0 | 565 | 456 | 523 |  69 |  7 |   1 |   0 | 1.942627e+02 | 2.040000e+02 |   5.01%| unknown
+(node 1) LP solver hit time limit in LP 10 -- using pseudo solution instead
+
+SCIP Status        : solving was interrupted [time limit reached]
+Solving Time (sec) : 1.00
+Solving Nodes      : 1
+Primal Bound       : +2.04000000000000e+02 (1 solutions)
+Dual Bound         : +1.94262670154398e+02
+Gap                : 5.01 %
