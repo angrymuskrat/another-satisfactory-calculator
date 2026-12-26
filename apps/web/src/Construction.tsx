@@ -15,6 +15,7 @@ import { CopyNumber } from './CopyNumber';
 import { ItemLink } from './ItemLink';
 import { AlternatesLink } from './AlternatesLink';
 import { BeltGroups } from './BeltGroups';
+import { MachineMultiple, type MultipleEdit } from './MachineMultiple';
 import type { SchematicDestinations, SchematicMode } from '../../../packages/domain/schematic';
 import { builtCount, type constructionDependencies } from '../../../packages/domain/constructionProgress';
 import { matchesBuildFilter, type BuildFilter } from '../../../packages/domain/buildFilter';
@@ -25,9 +26,9 @@ import { defaultScope, type ConstructionMarks } from './useConstructionMarks';
 export type ConstructionView = 'instruction' | SchematicMode;
 
 // Пропсы должны быть стабильны между рендерами: иначе большая инструкция перерисовывается на каждое нажатие клавиши в плане.
-export const Construction = memo(function Construction({ catalog, model, destinations, scope = defaultScope, residueItemIds, marks, progress, view, onView, nextId, focus, onFocused, clockLimit }: {
+export const Construction = memo(function Construction({ catalog, model, destinations, scope = defaultScope, residueItemIds, marks, progress, view, onView, nextId, focus, onFocused, clockLimit, edit }: {
   catalog: Catalog; model: ConstructionModel; destinations: SchematicDestinations; scope?: string; residueItemIds?: readonly string[]; clockLimit: number;
-  marks: ConstructionMarks; progress: ReturnType<typeof constructionDependencies> | null; view: ConstructionView; onView: (view: ConstructionView) => void;
+  marks: Pick<ConstructionMarks, 'built' | 'error' | 'mark' | 'markParts'>; edit?: MultipleEdit; progress: ReturnType<typeof constructionDependencies> | null; view: ConstructionView; onView: (view: ConstructionView) => void;
   nextId?: string; focus?: string | null; onFocused?: () => void;
 }) {
   const t = useT();
@@ -87,6 +88,7 @@ export const Construction = memo(function Construction({ catalog, model, destina
           <label><input type="checkbox" aria-label={t.construction.builtLabel(groupName)} aria-describedby={progressId} checked={done === group.count} ref={el => { if (el) el.indeterminate = done > 0 && done < group.count; }} onChange={e => markKeepingFocus(e.currentTarget, parts, e.target.checked ? group.count : 0)} /> {t.construction.builtLabel(groupName)} · <span id={progressId}>{t.construction.builtProgress(done, group.count)}</span></label>
         </div>
         {([['inputs', group.activeInputs, group.averageInputs], ['outputs', group.activeOutputs, group.averageOutputs]] as const).map(([direction, active, average]) => { const title = direction === 'inputs' ? t.construction.input : t.construction.output; return <div key={direction}><h4>{title}</h4>{!active.length && <p className="hint">{group.kind === 'sink' && direction === 'outputs' ? t.construction.sinkNoOutputs : t.construction.noFlows}</p>}{active.map((flow, index) => <div key={flow.itemId}><strong><ItemLink catalog={catalog} itemId={flow.itemId} /></strong>{direction === 'outputs' && <AlternatesLink catalog={catalog} itemId={flow.itemId} />}<p>{t.construction.oneMachine(<CopyNumber value={flow.rate} label={t.construction.oneMachineLabel(groupName, title, name(flow.itemId))} suffix={unit(item(flow.itemId))} />)}</p><p>{t.construction.groupAverage(<CopyNumber value={average[index].rate} label={t.construction.groupAverageLabel(groupName, title, name(flow.itemId))} suffix={unit(item(flow.itemId))} />)}</p></div>)}</div>; })}
+        {edit && <MachineMultiple edit={edit} group={group} built={saved.ranges} />}
         {!model.beltRouting && <BeltGroups catalog={catalog} group={group} transport={model.transport} />}
         <div className="full-width"><p>{t.construction.activePower(<CopyNumber value={group.activePower} label={t.construction.activePowerLabel(groupName)} suffix={t.construction.megawatt} />)}</p><p>{t.construction.averageAndPeak(<CopyNumber value={group.averagePower} label={t.construction.averagePowerLabel(groupName)} suffix={t.construction.megawatt} />, <CopyNumber value={group.peakPower} label={t.construction.peakPowerLabel(groupName)} suffix={t.construction.megawatt} />)}</p>{group.powerEstimated && <p className="hint">{t.construction.powerEstimated}</p>}</div>
       </div>

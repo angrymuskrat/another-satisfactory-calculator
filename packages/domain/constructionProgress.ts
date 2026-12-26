@@ -61,6 +61,20 @@ export function markFirst(current: BuiltRanges, parts: MachineSpan[], count: num
   return markBuilt(markBuilt(current, parts, false), firstMachines(parts, count), true);
 }
 
+/** Drops the marks of machines beyond the given counts; blocks without a count keep theirs. */
+export function clipBuilt(built: BuiltRanges, counts: Record<string, number>): BuiltRanges {
+  return Object.fromEntries(Object.entries(built).flatMap(([id, ranges]) => {
+    const count = counts[id];
+    const kept = count === undefined ? ranges : ranges.map((r): Range => intersection(r, [0, count])).filter(([a, b]) => b > a);
+    return kept.length ? [[id, kept]] : [];
+  }));
+}
+
+/** Marks of machines beyond the given counts: what `clipBuilt` would drop. */
+export function excessMarks(built: BuiltRanges, counts: Record<string, number>) {
+  return Object.entries(counts).reduce((sum, [id, count]) => sum + (built[id] ?? []).reduce((over, [a, b]) => over + Math.max(0, b - Math.max(a, count)), 0), 0);
+}
+
 export function builtCount(built: BuiltRanges, parts: MachineSpan[]) {
   return parts.reduce((sum, part) => sum + part.count - size(subtract(spanRange(part), built[part.id] ?? [])), 0);
 }

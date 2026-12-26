@@ -76,6 +76,30 @@ test('«Переставить»: отметки выбранного вариа
   expect(await count('Экономия энергии')).toBeGreaterThan(0);
 });
 
+test('«Переставить» считает машины, построенные сверх расчётного числа', async ({ page }) => {
+  await page.addInitScript(value => { if (!localStorage.getItem('seeded')) { localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)); localStorage.setItem('seeded', '1'); } }, plan);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+  await showVariantCards(page);
+  const table = page.getByRole('region', { name: comparisonName });
+  await expect(columnChoose(table, 'Экономия энергии')).toBeEnabled({ timeout: 30000 });
+  await columnChoose(table, 'Максимальный выпуск').click();
+  const block = page.locator('.production-step').filter({ has: page.locator('.step-title small', { hasText: /^Конструктор$/ }) }).first();
+  const machines = block.locator('> summary > span:nth-child(2)');
+  const calculated = Number(await machines.innerText());
+  await block.locator('.machine-multiple > summary').click();
+  await block.getByRole('textbox', { name: 'Кратно' }).fill('100');
+  await block.getByRole('button', { name: 'Только этот блок', exact: true }).click();
+  await expect(machines).toHaveText('100');
+  await block.getByRole('checkbox', { name: /^Построено: / }).check();
+  await page.getByRole('button', { name: 'Вернуться к вариантам', exact: true }).click();
+  await table.getByRole('button', { name: 'Переставить', exact: true }).click();
+  const row = table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'Построенных машин не на месте', exact: true }) });
+  const count = async (title: string) => Number((await (await variantCell(page, title, row)).innerText()).split('\n')[0].replace(/\D/g, ''));
+  expect(await count('Максимальный выпуск')).toBe(0);
+  expect(await count('Экономия энергии')).toBeGreaterThan(calculated);
+});
+
 test('1440 px: видна таблица сравнения; 390 px: карточки; одинаковые строки раскрываются с клавиатуры', async ({ page }) => {
   const lossless = structuredClone(plan); lossless.mode = 'target';
   await page.addInitScript(value => localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)), lossless);

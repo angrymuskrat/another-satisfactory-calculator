@@ -742,6 +742,70 @@ details.field-help[open] > summary.field-help-toggle {
 .field-help-body > p:last-child {
   margin-bottom: 0;
 }
+.machine-multiple {
+  min-width: 0;
+}
+.machine-multiple > summary {
+  cursor: pointer;
+  color: var(--text-2);
+}
+.machine-multiple-set {
+  margin-left: var(--space-2);
+  color: var(--accent-text);
+}
+.machine-multiple > .hint {
+  margin-top: var(--space-2) !important;
+}
+.machine-multiple-form {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+.machine-multiple-form label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.machine-multiple-form .number-field {
+  width: 80px;
+}
+.machine-multiple-form [role="status"] p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.machine-multiple-form .is-warning {
+  color: var(--warning-text);
+}
+.machine-multiple-form .is-refused {
+  color: var(--danger);
+}
+.machine-multiple-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+.machine-multiple-actions button {
+  white-space: normal;
+}
+/* Пустой блок остаётся в разметке ради role="status", но не должен добавлять отступ колонки. */
+.machine-multiple-notice:not(:has(.alert)) {
+  position: absolute;
+}
+.machine-multiple-notice:focus {
+  outline: none;
+}
+.machine-multiple-notice .alert {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.machine-multiple-notice .alert > :first-child {
+  flex: 1 1 260px;
+  margin: 0;
+}
+.machine-multiple-notice ul {
+  margin: 0 0 8px;
+  padding-left: var(--space-5);
+}
 .belt-groups {
   margin: var(--space-2) 0;
   min-width: 0;

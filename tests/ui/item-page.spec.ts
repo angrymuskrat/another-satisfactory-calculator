@@ -163,7 +163,7 @@ test('из третьего шага инструкции и обратно: в�
   await calculate(page);
   await openSection(page, 'Готовая продукция');
   const steps = page.locator('.production-step');
-  await steps.first().locator('summary').click();
+  await steps.first().locator('> summary').click();
   const openStates = () => page.locator('.result-sections details').evaluateAll(nodes => nodes.map(node => (node as HTMLDetailsElement).open));
   const before = await openStates(), link = itemLink(steps.nth(2));
   const from = await follow(page, link);
