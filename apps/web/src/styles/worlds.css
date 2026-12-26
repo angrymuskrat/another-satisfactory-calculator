@@ -1,0 +1,189 @@
+.topbar {
+  position: sticky;
+  top: var(--rail-height,0px);
+  z-index: 25;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.topbar-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+  min-height: 52px;
+  padding: 0 var(--page-gutter);
+}
+.breadcrumbs {
+  flex-shrink: 0;
+}
+.save-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  font-size: var(--text-sm);
+}
+.save-status-who {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 4em;
+  color: var(--text-2);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.save-status-who > :not(.save-status-separator) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Место отдаёт сначала мир: различают фабрики по имени. */
+.save-status-world {
+  flex-shrink: 1000;
+  color: var(--text-3);
+  font-weight: 400;
+}
+.save-status-separator {
+  flex-shrink: 0;
+  color: var(--text-3);
+  white-space: pre;
+}
+.save-status-what {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-3);
+}
+.save-status-what::before {
+  content: "";
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--green);
+  border-radius: 50%;
+  background: var(--green);
+}
+.save-status[data-state="saving"] .save-status-what::before {
+  border-color: var(--text-3);
+  background: transparent;
+}
+.save-status[data-state="draft"] .save-status-what {
+  color: var(--warning-text);
+}
+.save-status[data-state="draft"] .save-status-what::before {
+  border-color: var(--warning-text);
+  background: var(--warning-text);
+}
+.save-status:is([data-state="failed"], [data-state="invalid"], [data-state="conflict"]) .save-status-what {
+  color: var(--danger);
+  font-weight: 600;
+}
+.save-status:is([data-state="failed"], [data-state="invalid"], [data-state="conflict"]) .save-status-what::before {
+  border-color: var(--danger);
+  background: var(--danger);
+}
+.save-status-time {
+  font-family: var(--font-number);
+  font-variant-numeric: tabular-nums;
+}
+.save-problem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+  padding: 10px var(--page-gutter);
+  border-top: 1px solid var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+.save-problem p {
+  flex: 1 1 380px;
+  max-width: 90ch;
+  margin: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.save-problem strong {
+  color: var(--danger);
+  font-weight: 600;
+}
+.draft-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3) var(--space-5);
+  max-width: var(--planner-measure);
+  margin-bottom: var(--space-5);
+  border: 4px solid transparent;
+  border-image: var(--hazard-warning) 4;
+}
+.draft-notice p {
+  flex: 1 1 380px;
+  max-width: 70ch;
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+.draft-notice label {
+  flex: 0 1 240px;
+  min-width: 0;
+}
+.draft-notice select {
+  width: 100%;
+}
+.unsaved-ask {
+  margin: var(--space-3) 0;
+  padding: var(--space-4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  overflow-wrap: anywhere;
+}
+.unsaved-ask .toolbar-actions {
+  flex-wrap: wrap;
+  margin: var(--space-3) 0 0;
+}
+main[inert] {
+  opacity: 0.55;
+}
+/* Крошки повторяют заголовок страницы, а имя открытой фабрики больше нигде не видно. Порог в em: крупному тексту тесно и на широком окне. */
+@media (max-width: 62.5em) {
+  .topbar .breadcrumbs {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  /* Полоса сбоя прокручивается вместе со страницей: вместе с липкими строками она закрыла бы половину экрана. */
+  .topbar {
+    display: contents;
+  }
+  .topbar-line {
+    position: sticky;
+    top: var(--rail-height,0px);
+    /* Выше направляющей: переключатель языка закреплён в её строке. */
+    z-index: 31;
+    min-height: 0;
+    padding-block: 5px;
+    background: var(--surface-nav-veil);
+    border-bottom: 1px solid var(--border-strong);
+  }
+  .topbar-line:not(:has(.save-status)) {
+    display: contents;
+  }
+  .topbar-actions {
+    flex: 1;
+    margin: 0;
+  }
+  .save-status {
+    flex: 1;
+    justify-content: space-between;
+  }
+  .save-status-world,
+  .save-status-separator {
+    display: none;
+  }
+  .save-problem p,
+  .save-problem button,
+  .draft-notice :is(p, label, button) {
+    flex: 1 1 100%;
+  }
+}

@@ -73,14 +73,6 @@
   flex: 1;
   min-width: 0;
 }
-.topbar {
-  height: 67px;
-  border-bottom: 1px solid var(--border-subtle);
-  padding: 0 39px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
 .breadcrumbs {
   display: flex;
   align-items: center;
@@ -92,24 +84,12 @@
   font-weight: 400;
   color: var(--text-2);
 }
-.local-status {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-sm);
-  color: var(--text-3);
-}
-.local-status > span {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--green);
-}
 .topbar-actions {
   display: flex;
   align-items: center;
   gap: var(--space-5);
   margin-left: auto;
+  min-width: 0;
 }
 .language-switch {
   position: relative;

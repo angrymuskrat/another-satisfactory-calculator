@@ -21,9 +21,10 @@ test('гость: legacy план, две фабрики, изолированн
   await expect(page.getByRole('button', { name: 'Изменить прогресс Общий мир', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Сохранить копию текущего плана', exact: true }).click();
   await expect.poll(async () => (await workspace(page)).factories.length).toBe(1);
-  await page.getByRole('textbox', { name: 'Название плана', exact: true }).fill('Вторая фабрика');
   await page.getByRole('button', { name: 'Сохранить копию текущего плана', exact: true }).click();
-  await expect.poll(async () => (await workspace(page)).factories.length).toBe(2);
+  await expect.poll(async () => (await workspace(page)).factories.map(f => f.name)).toEqual(['Старый локальный план', 'Старый локальный план']);
+  await page.getByRole('textbox', { name: 'Название плана', exact: true }).fill('Вторая фабрика');
+  await expect.poll(async () => (await workspace(page)).factories.map(f => f.name)).toEqual(['Старый локальный план', 'Вторая фабрика']);
   const before = await workspace(page);
   expect(before.factories[0].plan.settings).toEqual(legacy.settings);
   expect(before.factories[0].plan.sources).toEqual(legacy.sources);
@@ -116,19 +117,15 @@ test('миры на ширине 390: русские подписи и отсу�
   await page.screenshot({ path: 'output/playwright/worlds-mobile-390.png', fullPage: true });
 });
 
-test('выключенный добытчик сохраняется вместе с фабрикой, и она не числится изменённой', async ({ page }) => {
+test('выключенный добытчик сохраняется вместе с фабрикой без отдельной кнопки', async ({ page }) => {
   await page.goto('/'); await openWorlds(page);
   await page.getByRole('textbox', { name: 'Название мира', exact: true }).fill('Мир');
   await page.getByRole('button', { name: 'Создать мир из настроек плана', exact: true }).click();
   await page.getByRole('button', { name: 'Сохранить копию текущего плана', exact: true }).click();
   await expect.poll(async () => (await workspace(page))?.factories.length).toBe(1);
-  await page.getByRole('button', { name: /^Открыть / }).click();
   await page.getByRole('button', { name: 'Технологии', exact: true }).click();
   await page.getByRole('checkbox', { name: /Буровая установка ур\. 2/ }).uncheck();
-  await page.getByRole('button', { name: 'Миры и фабрики', exact: true }).click();
-  const unsaved = page.getByRole('status').filter({ hasText: 'несохранённые изменения' });
-  await expect(unsaved).toBeVisible();
-  await page.getByRole('button', { name: /^Сохранить фабрику «/ }).click();
-  await expect.poll(async () => (await workspace(page)).factories[0].plan.settings.disabledExtractorIds).toEqual(['miner-mk2']);
-  await expect(unsaved).toHaveCount(0);
+  await expect(page.locator('.save-status')).toContainText('Сохраняется');
+  await expect(page.locator('.save-status')).toContainText('Сохранено');
+  expect((await workspace(page)).factories[0].plan.settings.disabledExtractorIds).toEqual(['miner-mk2']);
 });

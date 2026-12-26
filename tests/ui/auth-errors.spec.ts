@@ -57,6 +57,7 @@ test('требования доступны до отправки, конфли�
   await page.getByRole('button', { name: 'Профили', exact: true }).click();
   await page.getByRole('textbox', { name: 'Название сохраняемого плана' }).fill('План');
   await page.getByRole('button', { name: 'Сохранить текущий' }).click();
-  await expect(page.getByRole('alert')).toContainText('Запись изменена в другой вкладке.');
-  await expect(page.getByRole('alert')).not.toContainText('логин');
+  const alert = page.getByRole('main').getByRole('alert');
+  await expect(alert).toContainText('Запись изменена в другой вкладке.');
+  await expect(alert).not.toContainText('логин');
 });

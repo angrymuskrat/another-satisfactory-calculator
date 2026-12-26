@@ -787,6 +787,10 @@ details.field-help[open] > summary.field-help-toggle {
 .machine-multiple-actions button {
   white-space: normal;
 }
+/* Пустой блок остаётся в разметке ради role="status", но не должен добавлять отступ колонки. */
+.machine-multiple-notice:not(:has(.alert)) {
+  position: absolute;
+}
 .machine-multiple-notice:focus {
   outline: none;
 }
