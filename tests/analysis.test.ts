@@ -268,6 +268,8 @@ describe('сравнение без петлевиков', () => {
   });
   it('план без запаса и без линий возвращается без поля линий', () => {
     const { plan } = amplifierFixture();
-    expect(withoutAmplifiers(plan)).toEqual({ ...plan, somersloopBudget: 0 });
+    const stripped = withoutAmplifiers(plan);
+    expect(stripped).toStrictEqual({ ...plan, somersloopBudget: 0 });
+    expect('lines' in stripped).toBe(false);
   });
 });

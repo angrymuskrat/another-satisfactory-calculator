@@ -1316,9 +1316,13 @@ main {
   gap: var(--space-5);
 }
 .technology-controls {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-5);
+}
+.technology-controls > .panel {
+  flex: 1 1 280px;
+  min-width: 0;
 }
 .technology-controls .panel > label {
   display: block;

@@ -1,4 +1,5 @@
 import { MAX_CLOCK_PERCENT, MIN_CLOCK_PERCENT } from '../../../packages/domain/gameMechanics';
+import { useState } from 'react';
 import { Gauge, Infinity as Loop, MoveRight } from 'lucide-react';
 import { amplifierStockVisible, amplifiersLockedInWorld } from '../../../packages/domain/amplifierStock';
 import type { PlanProps } from './Planner';
@@ -13,6 +14,8 @@ const range = (values: number[]) => Math.min(...values) === Math.max(...values) 
 export function Technologies({ catalog, plan, setPlan }: PlanProps) {
   const t = useT();
   const current = plan.settings;
+  // The panel must not vanish on the keystroke that zeroes a stock the world no longer allows; it goes away with the screen.
+  const [stockShown] = useState(() => amplifierStockVisible(plan));
   const limitOf = (id: string) => current.buildingLimits && Object.hasOwn(current.buildingLimits, id) ? current.buildingLimits[id] : undefined;
   const settings = (patch: Partial<typeof current>) => setPlan({ ...plan, settings: { ...plan.settings, ...patch } });
   const setLimit = (id: string, value: number | null) => {
@@ -23,7 +26,7 @@ export function Technologies({ catalog, plan, setPlan }: PlanProps) {
   return <div className="technology-view"><div className="technology-controls">
     <section className="panel"><div className="section-heading"><h2><MoveRight size={19} />{t.technologies.transport}</h2></div><label><span className="field-label">{t.technologies.maxBelt}</span><select value={plan.settings.beltId} onChange={e => settings({ beltId: e.target.value })}>{catalog.belts.map(b => <option key={b.id} value={b.id}>{t.technologies.beltOption(gameName('belt', b.id, b.name), format(b.rate))}</option>)}</select></label><label><span className="field-label">{t.technologies.maxPipe}</span><select value={plan.settings.pipeId} onChange={e => settings({ pipeId: e.target.value })}>{catalog.pipes.map(b => <option key={b.id} value={b.id}>{t.technologies.pipeOption(gameName('pipe', b.id, b.name), format(b.rate))}</option>)}</select></label><p className="hint">{t.technologies.transportHint}</p></section>
     <section className="panel"><div className="section-heading"><h2><Gauge size={19} />{t.technologies.clockLimit}</h2></div><label><span className="field-label">{t.technologies.maxClock}</span><NumberField label={t.technologies.clockLabel} value={plan.settings.clock} min={MIN_CLOCK_PERCENT} max={MAX_CLOCK_PERCENT} suffix="%" onChange={clock => settings({ clock })} /></label><input type="range" min={MIN_CLOCK_PERCENT} max={MAX_CLOCK_PERCENT} aria-label={t.technologies.clockSlider} value={plan.settings.clock} onChange={e => settings({ clock: Number(e.target.value) })} /><div className="range-labels"><span>{MIN_CLOCK_PERCENT}%</span><button onClick={() => settings({ clock: 100 })}>100%</button><span>{MAX_CLOCK_PERCENT}%</span></div><p className="hint">{t.technologies.clockHint}</p></section>
-    {amplifierStockVisible(plan) && <section className="panel"><div className="section-heading"><h2><Loop size={19} />{t.technologies.amplifiers}</h2></div><label><span className="field-label">{t.technologies.somersloopsAvailable}</span><NumberField label={t.technologies.somersloopsAvailable} value={plan.somersloopBudget ?? 0} step={1} max={1000000} suffix={t.technologies.pcs} onChange={somersloopBudget => setPlan({ ...plan, somersloopBudget })} /></label><p className="hint">{t.technologies.amplifiersHint}</p>{amplifiersLockedInWorld(plan) && <p className="hint">{t.technologies.amplifiersLocked}</p>}</section>}
+    {(stockShown || amplifierStockVisible(plan)) && <section className="panel"><div className="section-heading"><h2><Loop size={19} />{t.technologies.amplifiers}</h2></div><label><span className="field-label">{t.technologies.somersloopsAvailable}</span><NumberField label={t.technologies.somersloopsAvailable} value={plan.somersloopBudget ?? 0} step={1} max={1000000} suffix={t.technologies.pcs} onChange={somersloopBudget => setPlan({ ...plan, somersloopBudget })} /></label><p className="hint">{t.technologies.amplifiersHint}</p>{amplifiersLockedInWorld(plan) && <p className="hint">{(plan.somersloopBudget ?? 0) > 0 ? t.technologies.amplifiersLocked : t.technologies.amplifiersLockedZero}</p>}</section>}
   </div><section className="panel"><div className="section-heading"><h2>{t.technologies.availableBuildings}</h2></div><p className="hint">{t.technologies.buildingsHint}</p><p className="hint">{t.technologies.variablePowerHint}</p>
     <div className="building-grid">{catalog.buildings.map(b => {
       const enabled = plan.settings.enabledBuildingIds.includes(b.id), limit = limitOf(b.id);

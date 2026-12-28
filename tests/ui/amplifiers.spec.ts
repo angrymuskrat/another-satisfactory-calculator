@@ -9,6 +9,15 @@ async function openScreen(page: Page, name: string) {
   await nav(page).getByRole('button', { name, exact: true }).click();
   await expect(page.locator('.lazy-screen-loading')).toHaveCount(0);
 }
+/** One built constructor with a Somersloop: 15 ingots/min give 30 rods/min at 16 MW; without it, 15 rods at 4 MW. */
+function amplifiedLine(name: string) {
+  const plan = createDefaultPlan(catalog);
+  plan.targets = [{ itemId: 'iron-rod', rate: 1, weight: 1, scale: 1 }];
+  plan.sources = [{ id: 'ingot', name: 'Store', itemId: 'iron-ingot', kind: 'flow', limit: 15, count: 1, purity: 1, minerId: '', clock: 100, importPower: 2 }];
+  plan.settings.enabledRecipeIds = ['iron-rod'];
+  plan.lines = [{ id: 'old', name, recipeId: 'iron-rod', count: 1, clock: 100, duty: 1, somersloops: 1, locked: true }]; plan.expansion = 'keep'; plan.somersloopBudget = 1;
+  return plan;
+}
 const stockField = (page: Page) => page.getByRole('textbox', { name: 'Доступно петлевиков', exact: true });
 
 test('запас петлевиков задаётся на «Технологиях» третьей панелью и переживает перезагрузку', async ({ page }) => {
@@ -27,7 +36,7 @@ test('запас петлевиков задаётся на «Технологи
   await openScreen(page, 'Цели и ограничения');
   await page.getByText('Расширение фабрики и усилители', { exact: true }).click();
   await expect(page.getByLabel('Способ расширения', { exact: true })).toBeVisible();
-  await expect(page.getByLabel('Бюджет петлевиков', { exact: true })).toHaveCount(0);
+  await expect(stockField(page)).toHaveCount(0);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await openScreen(page, 'Технологии');
@@ -55,22 +64,22 @@ test('в мире без усилителя производства панел�
   await expect(stockField(page)).toHaveValue('3');
   await expect(page.locator('.technology-controls')).toContainText('В мире усилители производства не открыты');
   await stockField(page).fill('0');
+  await expect(stockField(page)).toBeFocused();
+  await expect(page.locator('.technology-controls')).toContainText('запас обнулён, панель скроется при уходе с экрана');
+  await openScreen(page, 'Цели и ограничения');
+  await openScreen(page, 'Технологии');
   await expect(stockField(page)).toHaveCount(0);
 });
 
 test('результаты называют, куда поставлены петлевики, и по кнопке сравнивают с планом без них', async ({ page }) => {
-  const plan = createDefaultPlan(catalog);
-  plan.targets = [{ itemId: 'iron-rod', rate: 1, weight: 1, scale: 1 }];
-  plan.sources = [{ id: 'ingot', name: 'Со склада фабрики', itemId: 'iron-ingot', kind: 'flow', limit: 15, count: 1, purity: 1, minerId: '', clock: 100, importPower: 2 }];
-  plan.settings.enabledRecipeIds = ['iron-rod'];
-  plan.lines = [{ id: 'old', name: 'Старый конструктор', recipeId: 'iron-rod', count: 1, clock: 100, duty: 1, somersloops: 1, locked: true }]; plan.expansion = 'keep'; plan.somersloopBudget = 1;
+  const plan = amplifiedLine('Старый конструктор');
   await page.addInitScript(p => { if (!localStorage.getItem('ficsit-plan-v1')) localStorage.setItem('ficsit-plan-v1', JSON.stringify(p)); }, plan);
   await page.goto('/');
   await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
   await chooseMaximum(page);
   const report = page.getByRole('region', { name: 'Петлевики', exact: true });
   await expect(report).toContainText('1 из 1 занято', { timeout: 30000 });
-  await expect(report.getByRole('row', { name: /Старый конструктор/ })).toContainText('111');
+  await expect(report.getByRole('row', { name: /Старый конструктор/ }).getByRole('cell')).toHaveText(['1', '1', '1']);
   await expect(report).not.toContainText('Осталось');
 
   const compare = report.getByRole('button', { name: 'Сравнить без петлевиков', exact: true });
@@ -78,9 +87,10 @@ test('результаты называют, куда поставлены пе�
   await page.keyboard.press('Enter');
   const output = report.getByRole('row', { name: /^Выпуск: Железный прут/ });
   await expect(output).toContainText('на 15 больше', { timeout: 30000 });
-  await expect(report).toContainText('Тот же заказ без петлевиков. Оба плана оптимальны.');
-  await expect(report.getByRole('row', { name: /^Машины/ })).toContainText('без изменений');
-  await expect(report.getByRole('row', { name: /^Средняя мощность, МВт/ })).toContainText('больше');
+  await expect(report).toContainText('Те же ресурсы и ограничения без петлевиков. Оба плана оптимальны.');
+  await expect(report.getByRole('row', { name: /^Машины производства/ }).getByRole('cell')).toHaveText(['1', '1', 'без изменений']);
+  await expect(report.getByRole('row', { name: /^Сырьё: Железный слиток/ }).getByRole('cell')).toHaveText(['15', '15', 'без изменений']);
+  await expect(report.getByRole('row', { name: /^Средняя мощность, МВт/ })).toContainText('на 12 больше');
   const hide = report.getByRole('button', { name: 'Скрыть сравнение', exact: true });
   await expect(hide).toBeFocused();
   await page.keyboard.press('Enter');
@@ -99,3 +109,24 @@ test('результаты называют, куда поставлены пе�
   await expect(page.getByRole('region', { name: 'Петлевики', exact: true })).toContainText('1 из 1 занято');
   await expect(page.getByRole('button', { name: 'Сравнить без петлевиков', exact: true })).toHaveCount(0);
 });
+
+test.describe('английский браузер', () => {
+  test.use({ locale: 'en-US' });
+
+  test('панель, раздел и сравнение — на английском', async ({ page }) => {
+    const plan = amplifiedLine('Old constructor');
+    await page.addInitScript(p => { if (!localStorage.getItem('ficsit-plan-v1')) localStorage.setItem('ficsit-plan-v1', JSON.stringify(p)); }, plan);
+    await page.goto('/');
+    await page.getByRole('navigation').getByRole('button', { name: 'Technologies', exact: true }).click();
+    await expect(page.locator('.technology-controls > .panel').nth(2).getByRole('heading', { name: 'Amplifiers', exact: true })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Somersloops available', exact: true })).toHaveValue('1');
+    await page.getByRole('button', { name: 'Calculate', exact: true }).click();
+    const report = page.getByRole('region', { name: 'Somersloops', exact: true });
+    await expect(report).toContainText('1 of 1 in use', { timeout: 30000 });
+    await report.getByRole('button', { name: 'Compare without Somersloops', exact: true }).click();
+    await expect(report.getByRole('row', { name: /^Output: Iron Rod/ })).toContainText('15 more', { timeout: 30000 });
+    await expect(report).toContainText('The same resources and limits without Somersloops. Both plans are optimal.');
+    expect(await report.innerText()).not.toMatch(/[\u0400-\u04ff]/);
+  });
+});
+

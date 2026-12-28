@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createHighs } from '../packages/solver/highs';
 import { analyze } from '../packages/solver/analysis';
-import { amplifierComparisonRows } from '../apps/web/src/amplifierComparison';
+import { amplifierComparisonRows, amplifierDifference } from '../apps/web/src/amplifierComparison';
+import { format } from '../apps/web/src/controls';
 import { fixture } from './p2Fixture';
 
 let highs: Awaited<ReturnType<typeof createHighs>>;
@@ -22,6 +23,13 @@ describe('строки сравнения «с петлевиками / без»
       ['machines', 1, 2], ['item:ore', 30, 60], ['power', 16, 8], ['peak', 16, 8],
     ]);
   });
+  it('узел руды: меньше руды — меньше буров, строка добычи появляется только при разнице', () => {
+    const { catalog, plan } = order();
+    catalog.miners = [{ id: 'mk1', name: 'Mk1', rate: 30, power: 5, resourceIds: ['ore'] }];
+    plan.sources = [{ id: 'ore', itemId: 'ore', kind: 'node', limit: null, count: 2, purity: 1, minerId: 'mk1', clock: 100 }];
+    const table = rows(analyze(catalog, plan, highs, { kind: 'amplifiers' }));
+    expect(table?.slice(0, 3)).toEqual([['machines', 1, 2], ['extraction', 1, 2], ['item:ore', 30, 60]]);
+  });
   it('два источника одной руды складываются в одну строку', () => {
     const { catalog, plan } = order();
     plan.sources = [{ ...plan.sources[0], limit: 20 }, { ...plan.sources[0], id: 'ore2', limit: 100 }];
@@ -36,5 +44,17 @@ describe('строки сравнения «с петлевиками / без»
   it('невыполнимый без петлевиков заказ строк не даёт', () => {
     const { catalog, plan } = order(); plan.sources[0].limit = 30;
     expect(amplifierComparisonRows(analyze(catalog, plan, highs, { kind: 'amplifiers' }))).toBeNull();
+  });
+});
+
+describe('разница словами', () => {
+  const row = (withAmplifiers: number, without: number) => ({ id: 'machines' as const, withAmplifiers, without });
+  it('меньше и больше считаются от плана с петлевиками', () => {
+    expect(amplifierDifference(row(1, 2), format)).toEqual({ kind: 'less', amount: '1' });
+    expect(amplifierDifference(row(16, 8), format)).toEqual({ kind: 'more', amount: '8' });
+  });
+  it('разница, которая печатается нулём, — без изменений', () => {
+    expect(amplifierDifference(row(60, 60), format)).toEqual({ kind: 'same' });
+    expect(amplifierDifference(row(60, 60 + 1e-9), format)).toEqual({ kind: 'same' });
   });
 });
