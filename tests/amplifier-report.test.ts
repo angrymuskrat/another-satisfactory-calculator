@@ -6,79 +6,88 @@ import { solve } from '../packages/solver/solve';
 import { buildConstruction } from '../packages/domain/construction';
 import { hasSolution, type Plan, type Result } from '../packages/domain/types';
 import { AmplifierReport } from '../apps/web/src/AmplifierReport';
+import { editedModel } from '../apps/web/src/MachineMultiple';
+import type { MachineMultiples } from '../packages/solver/machineMultiples';
 import { fixture } from './p2Fixture';
 
 let highs: Awaited<ReturnType<typeof createHighs>>;
 beforeAll(async () => { highs = await createHighs(); });
 
-type Options = { afterSolve?: (plan: Plan) => void; patch?: Partial<Pick<Result, 'status' | 'searchProgress'>>; stale?: boolean; edited?: boolean; withoutModel?: boolean };
+type Options = { patch?: Partial<Pick<Result, 'status' | 'searchProgress'>>; stale?: boolean; multiples?: MachineMultiples; withoutModel?: boolean };
 function shown(edit: (plan: Plan) => void, options: Options = {}) {
   const { catalog, plan } = fixture(); edit(plan);
   const solved = solve(catalog, plan, highs);
   if (!hasSolution(solved)) throw new Error(solved.status);
-  options.afterSolve?.(plan);
-  const result = { ...solved, ...options.patch } as typeof solved;
-  const production = options.withoutModel ? null : buildConstruction(catalog, plan, solved).production;
-  const markup = renderToStaticMarkup(createElement(AmplifierReport, { catalog, plan, result, production, stale: !!options.stale, edited: options.edited }));
+  const base = { ...buildConstruction(catalog, plan, solved), fingerprint: '' };
+  const edited = editedModel(catalog, plan, base, solved, options.multiples ?? {});
+  expect(edited.errors).toEqual([]);
+  const result = { ...edited.result, ...options.patch } as typeof solved;
+  const markup = renderToStaticMarkup(createElement(AmplifierReport, { catalog, plan, result, production: options.withoutModel ? null : edited.model.production, stale: !!options.stale, edited: edited.result !== solved }));
   return { markup, text: markup.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(), result };
 }
 const minimumBuildings = (plan: Plan) => { plan.mode = 'target'; plan.targets[0].rate = 40; plan.settings.objective = 'buildings'; plan.sources[0].limit = 120; plan.somersloopBudget = 3; };
 const COMPARE = 'Сравнить без петлевиков';
+const PROVEN = 'Оптимум доказан: при цели и ограничениях этого плана больше петлевиков его не улучшают.';
 
 describe('раздел «Петлевики» в результатах', () => {
-  it('показывает итог, таблицу размещения и остаток доказанного оптимума с названием цели', () => {
+  it('показывает итог, таблицу размещения и остаток доказанного оптимума', () => {
     const { text, result } = shown(minimumBuildings);
     expect(result.status).toBe('optimal');
     expect(text).toContain('Петлевики Оптимум доказан 1 из 3 занято');
     expect(text).toContain('Рецепт Машин На машину Всего plate Конструктор 1 1 1');
-    expect(text).toContain('Осталось 2. При цели «меньше зданий» и заданных ограничениях дополнительные петлевики план не улучшают.');
+    expect(text).toContain('Осталось 2. ' + PROVEN);
     expect(text).toContain(COMPARE);
   });
-  it('завершённый расчёт с подбором частот не назван недосчитанным', () => {
+  it('завершённый расчёт с подбором частот не назван ни недосчитанным, ни доказанным', () => {
     const { text, result } = shown(plan => { minimumBuildings(plan); plan.settings.objective = 'smooth-power'; });
     expect(result.status).toBe('approximate');
     expect(text).toContain('Допустимое приближение');
     expect(text).toContain('Оптимум не доказан: размещение может быть не лучшим.');
     expect(text).not.toContain('Расчёт не доведён до конца');
-    expect(text).not.toContain('план не улучшают');
+    expect(text).not.toContain(PROVEN);
   });
-  it('прерванный поиск назван недосчитанным', () => {
+  it('результат с отметкой прерванного поиска назван недосчитанным (отметка подставлена)', () => {
     const { text } = shown(minimumBuildings, { patch: { status: 'approximate', searchProgress: { completedTiers: 1 } } });
     expect(text).toContain('Осталось 2. Расчёт не доведён до конца: размещение может быть не лучшим.');
+    expect(text).not.toContain(PROVEN);
+    expect(text).not.toContain('Оптимум не доказан');
   });
   it('цель «меньше энергии» не ставит ни одного: таблицы и кнопки сравнения нет', () => {
     const { text, markup, result } = shown(plan => { minimumBuildings(plan); plan.settings.objective = 'power'; });
     expect(result.somersloops ?? 0).toBe(0);
     expect(text).toContain('0 из 3 занято');
-    expect(text).toContain('Петлевики не поставлены. При цели «меньше энергии» и заданных ограничениях петлевики план не улучшают: усиленная машина потребляет вчетверо больше.');
+    expect(text).toContain('Петлевики не поставлены. ' + PROVEN);
     expect(markup).not.toContain('<table');
     expect(text).not.toContain(COMPARE);
   });
-  it('максимум выпуска: остаток назван целью «максимум выпуска», занятый целиком запас строки не даёт', () => {
-    expect(shown(plan => { plan.somersloopBudget = 3; }).text).toContain('Осталось 2. При цели «максимум выпуска» и заданных ограничениях дополнительные петлевики план не улучшают.');
+  it('занятый целиком запас строки об остатке не даёт', () => {
     const exact = shown(plan => { plan.somersloopBudget = 1; }).text;
     expect(exact).toContain('1 из 1 занято');
     expect(exact).not.toContain('Осталось');
-    expect(exact).not.toContain('не улучшают');
+    expect(exact).not.toContain('Оптимум доказан:');
   });
-  it('режим «оставить» отправляет к линиям, а не к цели', () => {
-    const { text } = shown(plan => {
-      plan.sources[0].limit = 60; plan.somersloopBudget = 1; plan.expansion = 'keep';
+  it('режим «оставить» отправляет к линиям и при подборе частот', () => {
+    const { text, result } = shown(plan => {
+      plan.settings.objective = 'smooth-power'; plan.sources[0].limit = 60; plan.somersloopBudget = 1; plan.expansion = 'keep';
       plan.lines = [{ id: 'old', name: 'Цех', recipeId: 'plate', count: 1, clock: 100, somersloops: 0, duty: 1, locked: false }];
     });
+    expect(result.status).toBe('approximate');
     expect(text).toContain('Петлевики не поставлены. В режиме «оставить» расчёт не ставит петлевики сам: их число задаётся у каждой линии.');
-    expect(text).not.toContain('не улучшают');
+    expect(text).not.toContain('размещение может быть не лучшим');
   });
-  it('после ручной правки числа машин остаток объяснён правкой, сравнение не предлагается', () => {
-    const { text } = shown(minimumBuildings, { patch: { status: 'approximate' }, edited: true });
-    expect(text).toContain('Осталось 2. Число машин изменено вручную.');
+  it('после правки «две усиленные машины» занято 2 из 3, остаток объяснён правкой, сравнение не предлагается', () => {
+    const { text } = shown(plan => { minimumBuildings(plan); plan.settings.objective = 'smooth-power'; }, { multiples: { 'boost:plate:1': 2 } });
+    expect(text).toContain('2 из 3 занято');
+    expect(text).toContain('plate Конструктор 2 1 2');
+    expect(text).toContain('Осталось 1. Число машин изменено вручную.');
     expect(text).not.toContain(COMPARE);
   });
-  it('вариант Парето не называет цель и не предлагает сравнение', () => {
-    const { text } = shown(minimumBuildings, { afterSolve: plan => { plan.settings.pareto = true; } });
-    expect(text).toContain('1 из 3 занято');
-    expect(text).toMatch(/Осталось 2\.$/);
-    expect(text).not.toContain(COMPARE);
+  it('план с поиском Парето сравнение не предлагает', () => {
+    const pareto = shown(plan => { minimumBuildings(plan); plan.settings.objective = 'smooth-power'; plan.settings.pareto = true; });
+    expect(pareto.result.somersloops).toBeGreaterThan(0);
+    expect(pareto.text).not.toContain(COMPARE);
+    const plain = shown(plan => { minimumBuildings(plan); plan.settings.objective = 'smooth-power'; });
+    expect(plain.text).toContain(COMPARE);
   });
   it('без запаса и без петлевиков в линиях раздела нет', () => {
     expect(shown(() => {}).markup).toBe('');

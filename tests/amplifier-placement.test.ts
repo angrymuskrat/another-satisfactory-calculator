@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { createHighs } from '../packages/solver/highs';
 import { solve } from '../packages/solver/solve';
 import { buildConstruction } from '../packages/domain/construction';
+import { applyMachineMultiples } from '../packages/solver/machineMultiples';
 import { amplifierPlacement, amplifierRemainder } from '../packages/domain/amplifierPlacement';
 import type { Plan } from '../packages/domain/types';
 import { fixture } from './p2Fixture';
@@ -45,61 +46,56 @@ describe('размещение петлевиков', () => {
 describe('остаток запаса петлевиков', () => {
   const solved = (edit: (plan: Plan) => void) => {
     const { catalog, plan } = fixture(); edit(plan);
-    const result = solve(catalog, plan, highs);
-    return { plan, result };
+    return { catalog, plan, result: solve(catalog, plan, highs) };
   };
   const order = (plan: Plan) => { plan.mode = 'target'; plan.targets[0].rate = 40; plan.settings.objective = 'buildings'; plan.sources[0].limit = 120; plan.somersloopBudget = 3; };
+  const keptLine = (objective: Plan['settings']['objective'], somersloops = 0) => solved(plan => {
+    plan.settings.objective = objective; plan.sources[0].limit = 60; plan.somersloopBudget = 1; plan.expansion = 'keep';
+    plan.lines = [{ id: 'old', name: 'Цех', recipeId: 'plate', count: 1, clock: 100, somersloops, duty: 1, locked: false }];
+  });
 
-  it('доказанный оптимум объясняет остаток целью плана', () => {
+  it('доказанный оптимум: один из трёх занят, остаток 2', () => {
     const { plan, result } = solved(order);
     expect(result.status).toBe('optimal');
-    expect(amplifierRemainder(plan, result, false)).toEqual({ kind: 'goal', left: 2, goal: 'buildings' });
+    expect(amplifierRemainder(plan, result, false)).toEqual({ kind: 'optimal', left: 2 });
   });
-  it('максимум выпуска назван целью, занятый целиком запас остатка не даёт', () => {
-    const limited = solved(plan => { plan.somersloopBudget = 3; });
-    expect(limited.result.somersloops).toBe(1);
-    expect(amplifierRemainder(limited.plan, limited.result, false)).toEqual({ kind: 'goal', left: 2, goal: 'maximize' });
-    const exact = solved(plan => { plan.somersloopBudget = 1; });
-    expect(amplifierRemainder(exact.plan, exact.result, false)).toEqual({ kind: 'none' });
+  it('занятый целиком запас остатка не даёт', () => {
+    const { plan, result } = solved(plan => { plan.somersloopBudget = 1; });
+    expect(result.somersloops).toBe(1);
+    expect(amplifierRemainder(plan, result, false)).toEqual({ kind: 'none' });
   });
   it('подбор частот завершён, но оптимум не доказан: остаток не списывается на недосчитанный расчёт', () => {
     const { plan, result } = solved(plan => { order(plan); plan.settings.objective = 'smooth-power'; });
     expect(result.status).toBe('approximate');
     expect(result.searchProgress).toBeUndefined();
-    expect(amplifierRemainder(plan, result, false)).toMatchObject({ kind: 'unproven' });
+    expect(amplifierRemainder(plan, result, false)).toEqual({ kind: 'unproven', left: 2 });
   });
-  it('прерванный поиск назван недосчитанным', () => {
+  it('результат с отметкой прерванного поиска назван недосчитанным (отметка подставлена: фикстура не успевает прерваться)', () => {
     const { plan, result } = solved(order);
     expect(amplifierRemainder(plan, { ...result, status: 'approximate', searchProgress: { completedTiers: 1 } }, false)).toEqual({ kind: 'unfinished', left: 2 });
+    expect(amplifierRemainder(plan, { ...result, status: 'approximate', searchProgress: { completedTiers: 1, stopped: 'numeric' } }, false)).toEqual({ kind: 'unfinished', left: 2 });
   });
-  it('ручная правка числа машин объясняет остаток сама', () => {
+  it('правка «две усиленные машины вместо одной» занимает второй петлевик и объясняет остаток сама', () => {
+    const { catalog, plan, result } = solved(plan => { order(plan); plan.settings.objective = 'smooth-power'; });
+    expect(result.somersloops).toBe(1);
+    const edited = applyMachineMultiples(catalog, plan, result, { 'boost:plate:1': 2 }).result!;
+    expect(edited.somersloops).toBe(2);
+    expect(amplifierRemainder(plan, edited, true)).toEqual({ kind: 'edited', left: 1 });
+  });
+  it('в режиме «оставить» запас не ставится на линию при любом статусе: выпуск 20, с петлевиком на линии был бы 40', () => {
+    const proven = keptLine('power');
+    expect(proven.result.status).toBe('optimal');
+    expect(proven.result.products[0].rate).toBeCloseTo(20, 5);
+    expect(keptLine('power', 1).result.products[0].rate).toBeCloseTo(40, 5);
+    expect(amplifierRemainder(proven.plan, proven.result, false)).toEqual({ kind: 'fixed-lines', left: 1 });
+    const fitted = keptLine('smooth-power');
+    expect(fitted.result.status).toBe('approximate');
+    expect(amplifierRemainder(fitted.plan, fitted.result, false)).toEqual({ kind: 'fixed-lines', left: 1 });
+  });
+  it('режим «оставить» без линий и другие режимы к линиям не отправляют', () => {
     const { plan, result } = solved(order);
-    expect(amplifierRemainder(plan, { ...result, status: 'approximate' }, true)).toEqual({ kind: 'edited', left: 2 });
-  });
-  it('в режиме «оставить» запас не ставится на линии: выпуск 20, с петлевиком на линии был бы 40', () => {
-    const keep = (somersloops: number) => solved(plan => {
-      plan.sources[0].limit = 60; plan.somersloopBudget = 1; plan.expansion = 'keep';
-      plan.lines = [{ id: 'old', name: 'Цех', recipeId: 'plate', count: 1, clock: 100, somersloops, duty: 1, locked: false }];
-    });
-    const { plan, result } = keep(0);
-    expect(result.status).toBe('optimal');
-    expect(result.products[0].rate).toBeCloseTo(20, 5);
-    expect(keep(1).result.products[0].rate).toBeCloseTo(40, 5);
-    expect(amplifierRemainder(plan, result, false)).toEqual({ kind: 'fixed-lines', left: 1 });
-  });
-  it('партия решается как заказ: цель — выбранная цель плана, а не максимум выпуска', () => {
-    const { plan, result } = solved(plan => {
-      plan.settings.objective = 'buildings'; plan.sources[0].limit = 120; plan.somersloopBudget = 3;
-      plan.batch = { minutes: 10, items: [{ itemId: 'plate', required: 400, stock: 0 }] };
-    });
-    expect(plan.mode).toBe('maximize');
-    expect(result.status).toBe('optimal');
-    expect(amplifierRemainder(plan, result, false)).toEqual({ kind: 'goal', left: 2, goal: 'buildings' });
-  });
-  it('вариант Парето цель не называет: варианты одного плана различаются не целью', () => {
-    const { plan, result } = solved(order);
-    plan.settings.pareto = true;
-    expect(amplifierRemainder(plan, result, false)).toEqual({ kind: 'variant', left: 2 });
+    expect(amplifierRemainder({ ...plan, expansion: 'keep' }, result, false).kind).toBe('optimal');
+    expect(amplifierRemainder({ ...plan, expansion: 'add', lines: [{ id: 'old', name: '', recipeId: 'plate', count: 1, clock: 100, somersloops: 0, duty: 1, locked: false }] }, result, false).kind).toBe('optimal');
   });
   it('отсутствующий запас при петлевиках в результате остатка не даёт', () => {
     const { plan, result } = solved(plan => { plan.somersloopBudget = 1; });

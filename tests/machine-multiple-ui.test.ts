@@ -196,7 +196,18 @@ describe('разделы результата с сохранённой прав
   it('занятые петлевики считаются по изменённому числу машин', () => {
     const source = factory(plan => { plan.targets[0].rate = 40; plan.somersloopBudget = 2; });
     expect(source.result.somersloops).toBe(1);
-    expect(page(source, { 'boost:iron-plate:1': 2 }).replace(/<[^>]+>/g, '')).toContain('2 ' + ru.results.amplifiers.inUse(2));
+    expect(page(source, { 'boost:iron-plate:1': 2 })).toContain('2 ' + ru.results.amplifiers.inUse(2));
+  });
+  it('правка числа усиленных машин объясняет остаток запаса и убирает сравнение без петлевиков', () => {
+    const source = factory(plan => { plan.targets[0].rate = 40; plan.somersloopBudget = 3; });
+    const untouched = page(source, {});
+    expect(untouched).toContain('1 ' + ru.results.amplifiers.inUse(3));
+    expect(untouched).toContain(ru.results.amplifiers.compare);
+    expect(untouched).not.toContain(ru.results.amplifiers.reasons.edited);
+    const edited = page(source, { 'boost:iron-plate:1': 2 });
+    expect(edited).toContain('2 ' + ru.results.amplifiers.inUse(3));
+    expect(edited).toContain(ru.results.amplifiers.left(1) + ' ' + ru.results.amplifiers.reasons.edited);
+    expect(edited).not.toContain(ru.results.amplifiers.compare);
   });
   it('блоки одного рецепта с усилением и без него различаются в напоминании о частоте', () => {
     const solved = factory(plan => { plan.targets[0].rate = 200; plan.somersloopBudget = 2; });

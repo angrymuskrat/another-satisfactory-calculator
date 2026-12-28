@@ -27,8 +27,17 @@ describe('строки сравнения «с петлевиками / без»
     const { catalog, plan } = order();
     catalog.miners = [{ id: 'mk1', name: 'Mk1', rate: 30, power: 5, resourceIds: ['ore'] }];
     plan.sources = [{ id: 'ore', itemId: 'ore', kind: 'node', limit: null, count: 2, purity: 1, minerId: 'mk1', clock: 100 }];
-    const table = rows(analyze(catalog, plan, highs, { kind: 'amplifiers' }));
-    expect(table?.slice(0, 3)).toEqual([['machines', 1, 2], ['extraction', 1, 2], ['item:ore', 30, 60]]);
+    expect(rows(analyze(catalog, plan, highs, { kind: 'amplifiers' }))).toEqual([
+      ['machines', 1, 2], ['extraction', 1, 2], ['item:ore', 30, 60], ['power', 21, 18], ['peak', 21, 18],
+    ]);
+  });
+  it('один бур в обоих планах: строки добычи нет', () => {
+    const { catalog, plan } = fixture(); plan.somersloopBudget = 1;
+    catalog.miners = [{ id: 'mk1', name: 'Mk1', rate: 30, power: 5, resourceIds: ['ore'] }];
+    plan.sources = [{ id: 'ore', itemId: 'ore', kind: 'node', limit: null, count: 1, purity: 1, minerId: 'mk1', clock: 100 }];
+    expect(rows(analyze(catalog, plan, highs, { kind: 'amplifiers' }))).toEqual([
+      ['out:plate', 40, 20], ['machines', 1, 1], ['item:ore', 30, 30], ['power', 21, 9], ['peak', 21, 9],
+    ]);
   });
   it('два источника одной руды складываются в одну строку', () => {
     const { catalog, plan } = order();

@@ -9,7 +9,7 @@ async function openScreen(page: Page, name: string) {
   await nav(page).getByRole('button', { name, exact: true }).click();
   await expect(page.locator('.lazy-screen-loading')).toHaveCount(0);
 }
-/** One built constructor with a Somersloop: 15 ingots/min give 30 rods/min at 16 MW; without it, 15 rods at 4 MW. */
+/** One built constructor with a Somersloop: 15 ingots/min give 30 rods/min, the machine draws 16 MW; without it, 15 rods and 4 MW. Import adds 30 MW to both. */
 function amplifiedLine(name: string) {
   const plan = createDefaultPlan(catalog);
   plan.targets = [{ itemId: 'iron-rod', rate: 1, weight: 1, scale: 1 }];
@@ -110,14 +110,30 @@ test('результаты называют, куда поставлены пе�
   await expect(page.getByRole('button', { name: 'Сравнить без петлевиков', exact: true })).toHaveCount(0);
 });
 
+test('обязательный минимум выпуска держится только на петлевике: сравнение называет план без них невыполнимым', async ({ page }) => {
+  const plan = amplifiedLine('Старый конструктор');
+  plan.targets[0].minRate = 20;
+  await page.addInitScript(p => { if (!localStorage.getItem('ficsit-plan-v1')) localStorage.setItem('ficsit-plan-v1', JSON.stringify(p)); }, plan);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+  await chooseMaximum(page);
+  const report = page.getByRole('region', { name: 'Петлевики', exact: true });
+  await expect(report).toContainText('1 из 1 занято', { timeout: 30000 });
+  await report.getByRole('button', { name: 'Сравнить без петлевиков', exact: true }).click();
+  await expect(report.getByText('Без петлевиков план невыполним.', { exact: true }).first()).toBeVisible({ timeout: 30000 });
+  await expect(report.getByRole('row', { name: /^Машины производства/ })).toHaveCount(0);
+  await report.getByRole('button', { name: 'Скрыть сравнение', exact: true }).click();
+  await expect(report.getByText('Без петлевиков план невыполним.', { exact: true })).toHaveCount(0);
+});
+
 test.describe('английский браузер', () => {
   test.use({ locale: 'en-US' });
 
-  test('панель, раздел и сравнение — на английском', async ({ page }) => {
+  test('панель названа по-английски, раздел и удачное сравнение — без русского текста', async ({ page }) => {
     const plan = amplifiedLine('Old constructor');
     await page.addInitScript(p => { if (!localStorage.getItem('ficsit-plan-v1')) localStorage.setItem('ficsit-plan-v1', JSON.stringify(p)); }, plan);
     await page.goto('/');
-    await page.getByRole('navigation').getByRole('button', { name: 'Technologies', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Technologies', exact: true }).click();
     await expect(page.locator('.technology-controls > .panel').nth(2).getByRole('heading', { name: 'Amplifiers', exact: true })).toBeVisible();
     await expect(page.getByRole('textbox', { name: 'Somersloops available', exact: true })).toHaveValue('1');
     await page.getByRole('button', { name: 'Calculate', exact: true }).click();
