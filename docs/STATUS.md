@@ -2,7 +2,7 @@
 
 ## REC-3, этап 2: раздельное хранение (2026-12-28)
 
-- Ветка `worktree-rec3-stage2-storage` от `master` `7175b9b`. [План](plans/2026-12-24-worlds-factories-implementation.md), задачи 5–7; отличия от текста задач — в начале раздела «Этап 2» плана; правила — в [invariants.md](invariants.md), «Миры, фабрики и сохранения».
+- Ветка `worktree-rec3-stage2-storage` от `master` `7175b9b`, [PR 32](https://github.com/angrymuskrat/another-satisfactory-calculator/pull/32). [План](plans/2026-12-24-worlds-factories-implementation.md), задачи 5–7; отличия от текста задач — в начале раздела «Этап 2» плана; правила — в [invariants.md](invariants.md), «Миры, фабрики и сохранения».
 - В аккаунте каждый мир и каждая фабрика — отдельная запись со своей ревизией и временем ([workspaceStore.ts](../apps/api/workspaceStore.ts), таблицы в [db.ts](../apps/api/db.ts)). Клиент отправляет только изменённые записи одним набором `POST /api/workspace/changes` ([workspaceChanges.ts](../packages/domain/workspaceChanges.ts), [workspaceSave.ts](../apps/web/src/workspaceSave.ts), [useWorldWorkspace.ts](../apps/web/src/useWorldWorkspace.ts)). Чужая правка другой фабрики или языка больше не требует перечитывания; конфликт касается одной записи.
 - Согласованное изменение сохранённых данных: прежняя единая запись раскладывается на записи при первом сохранении, не при чтении, и после этого не изменяется и не удаляется; `user_version` остаётся 2. Правило внесено в AGENTS.md, последствия отката — в [deploy.md](deploy.md). Прежний `PUT /api/workspace` отвечает `409`.
 - У гостя формат `ficsit-workspace-v1` прежний; время записей — в новом ключе `planovy-otdel:guest-saved-at:v1`. Файл экспорта не менялся. Решатель не менялся.

@@ -184,7 +184,7 @@ export function rememberedFactory(owner: string | null): string | null;
 
 ## Этап 2. Раздельное хранение
 
-Выполнен в ветке `worktree-rec3-stage2-storage`. Отличия от текста задач:
+Выполнен в ветке `worktree-rec3-stage2-storage`, [PR 32](https://github.com/angrymuskrat/another-satisfactory-calculator/pull/32). Отличия от текста задач:
 
 - `savedAt` — `{ worlds, factories }` по ID записи (`RecordTimes`), как и ревизии: ID мира и фабрики могут совпасть.
 - `readWorkspace` и `writeChanges` принимают версию каталога для пространства без единой записи; проверку итогового пространства `writeChanges` получает параметром `check` и записывает то, что она вернула.
