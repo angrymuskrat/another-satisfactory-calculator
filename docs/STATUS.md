@@ -2,7 +2,7 @@
 
 ## REC-3, этап 1: фабрики не теряются (2026-12-25)
 
-- Ветка `claude/rec3-stage1-autosave-05e7c0`. [План](plans/2026-12-24-worlds-factories-implementation.md), задачи 1–4; правила — в [invariants.md](invariants.md), «Миры, фабрики и сохранения».
+- Слито в `master` 2026-12-28 ([PR 26](https://github.com/angrymuskrat/another-satisfactory-calculator/pull/26)). [План](plans/2026-12-24-worlds-factories-implementation.md), задачи 1–4; правила — в [invariants.md](invariants.md), «Миры, фабрики и сохранения».
 - Правки открытой фабрики сохраняются сами ([factoryAutosave.ts](../apps/web/src/factoryAutosave.ts), [useFactoryAutosave.ts](../apps/web/src/useFactoryAutosave.ts)); состояние — в верхней полосе ([SaveStatus.tsx](../apps/web/src/SaveStatus.tsx)). Кнопка «Сохранить фабрику» и запрет «Новой фабрики» при правках удалены.
 - Чужая правка той же фабрики даёт конфликт с выбором, другая фабрика или язык — нет ([workspaceSave.ts](../apps/web/src/workspaceSave.ts)). Копия правок в браузере переживает закрытие вкладки ([unsavedPlan.ts](../apps/web/src/unsavedPlan.ts)). После обновления открывается та же фабрика ([activeFactory.ts](../apps/web/src/activeFactory.ts)).
 - Новая фабрика по умолчанию создаётся в мире открытой. План без фабрики сохраняется с экрана целей ([DraftNotice.tsx](../apps/web/src/DraftNotice.tsx)).
@@ -19,7 +19,7 @@
 
 ## BLD-2: число машин, кратное N (2026-12-25)
 
-- Ветка `claude/bld2-machine-multiples-e0855f`, PR открыт, не слито. [План и решения](plans/2026-12-25-machine-multiples.md); правила — в [инвариантах](invariants.md), «Строительство и схемы».
+- Слито в `master` 2026-12-25 ([PR 25](https://github.com/angrymuskrat/another-satisfactory-calculator/pull/25)); пункт перенесён в [историю](history/2026-12-28-machine-multiples.md). [План и решения](plans/2026-12-25-machine-multiples.md); правила — в [инвариантах](invariants.md), «Строительство и схемы».
 - В каждом блоке инструкции есть «Число машин, кратное N»: предпросмотр числа, частоты и мощности, кнопки «Только этот блок» и «Ко всем …» с названием здания ([MachineMultiple.tsx](../apps/web/src/MachineMultiple.tsx)). Пример из бэклога: 77 по 100% (308 МВт) → 80 по 96,25% (304,23 МВт).
 - Пересчёт — [machineMultiples.ts](../packages/solver/machineMultiples.ts), хранение — [constructionStore.ts](../apps/web/src/constructionStore.ts), рядом с отметками постройки в браузере. План, решатель, API и кеш отчёта не менялись.
 - Ограничения: после расчёта с другим планом правку надо нажать заново; в файл, ссылку и на другое устройство она не переносится; сравнение вариантов, «Анализ» и диагностика показывают расчётные числа.

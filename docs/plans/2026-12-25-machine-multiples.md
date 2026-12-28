@@ -8,7 +8,7 @@
 
 **Tech Stack:** TypeScript, React, Vitest, Playwright.
 
-**Spec:** [docs/backlog.md](../backlog.md), BLD-2. **Статус:** согласован 2026-12-25, выполняется в одной сессии, в конце — проверка свежим ревьюером.
+**Spec:** [BLD-2](../history/2026-12-28-machine-multiples.md). **Статус:** согласован и слит 2026-12-25 ([PR 25](https://github.com/angrymuskrat/another-satisfactory-calculator/pull/25)).
 
 ## Подходы
 
