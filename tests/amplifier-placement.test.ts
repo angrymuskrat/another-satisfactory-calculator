@@ -92,10 +92,20 @@ describe('остаток запаса петлевиков', () => {
     expect(fitted.result.status).toBe('approximate');
     expect(amplifierRemainder(fitted.plan, fitted.result, false)).toEqual({ kind: 'fixed-lines', left: 1 });
   });
-  it('режим «оставить» без линий и другие режимы к линиям не отправляют', () => {
+  it('режим «добавить» с такой же линией к линиям не отправляет: расчёт сам ставит петлевики', () => {
+    const { plan, result } = solved(plan => {
+      plan.settings.objective = 'power'; plan.sources[0].limit = 60; plan.somersloopBudget = 3; plan.expansion = 'add';
+      plan.lines = [{ id: 'old', name: 'Цех', recipeId: 'plate', count: 1, clock: 100, somersloops: 0, duty: 1, locked: false }];
+    });
+    expect(result.status).toBe('optimal');
+    expect(result.somersloops).toBe(2);
+    expect(amplifierRemainder(plan, result, false)).toEqual({ kind: 'optimal', left: 1 });
+  });
+  it('доказанный оптимум при поиске Парето причиной не служит (флаг выставлен после расчёта: настоящий расчёт Парето с остатком на фикстуре падает)', () => {
     const { plan, result } = solved(order);
-    expect(amplifierRemainder({ ...plan, expansion: 'keep' }, result, false).kind).toBe('optimal');
-    expect(amplifierRemainder({ ...plan, expansion: 'add', lines: [{ id: 'old', name: '', recipeId: 'plate', count: 1, clock: 100, somersloops: 0, duty: 1, locked: false }] }, result, false).kind).toBe('optimal');
+    expect(result.status).toBe('optimal');
+    expect(amplifierRemainder({ ...plan, settings: { ...plan.settings, pareto: true } }, result, false)).toEqual({ kind: 'variant', left: 2 });
+    expect(amplifierRemainder({ ...plan, mode: 'maximize', settings: { ...plan.settings, pareto: true } }, result, false).kind).toBe('optimal');
   });
   it('отсутствующий запас при петлевиках в результате остатка не даёт', () => {
     const { plan, result } = solved(plan => { plan.somersloopBudget = 1; });

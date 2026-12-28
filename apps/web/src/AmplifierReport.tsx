@@ -17,7 +17,7 @@ type Solved = Result & { status: 'optimal' | 'approximate' };
 type Props = { catalog: Catalog; plan: Plan; result: Solved; production: readonly ConstructionGroup[] | null; stale: boolean; edited?: boolean };
 
 const remainderText = (remainder: Exclude<AmplifierRemainder, { kind: 'none' }>, used: number, text: Messages['results']['amplifiers']) =>
-  (used ? text.left(remainder.left) : text.nonePlaced) + ' ' + text.reasons[remainder.kind];
+  (used ? text.left(remainder.left) : text.nonePlaced) + (remainder.kind === 'variant' ? '' : ' ' + text.reasons[remainder.kind]);
 
 /**
  * `production === null` — отчёт без модели строительства или с нулевым выпуском: остаётся только итог.

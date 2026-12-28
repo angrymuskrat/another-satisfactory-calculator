@@ -700,7 +700,7 @@ export const en: Messages = {
     amplifiers: 'Amplifiers',
     somersloopsAvailable: 'Somersloops available',
     amplifiersHint: 'How many Somersloops you give this factory. The calculation picks the machines itself and may not place all of them. A fully amplified machine makes twice as much and draws four times the power.',
-    amplifiersLockedZero: 'Production amplifiers are not unlocked in the world: the stock is zero and the panel will hide when you leave this screen.',
+    amplifiersLockedZero: 'Production amplifiers are not unlocked in the world and the stock is zero: the panel will hide when you leave this screen.',
     amplifiersLocked: 'Production amplifiers are not unlocked in the world: the calculation will not start with this stock. Set the stock to zero or mark the unlock in the world.',
     availableBuildings: 'Available buildings',
     buildingsHint: 'Recipes of turned-off buildings are excluded before calculation. The limit sets the total physical number of machines of this type for all recipes; 0 forbids use, no limit leaves the count unrestricted. For extractors, the number of available nodes is set in the sources.',
@@ -1160,7 +1160,7 @@ export const en: Messages = {
       left: (left: number) => `${left} left.`,
       nonePlaced: 'No Somersloops placed.',
       reasons: {
-        'fixed-lines': 'In “keep” mode the calculation does not place Somersloops itself: their number is set on each line.',
+        'fixed-lines': 'In “keep” mode the calculation does not place Somersloops itself: they are set only on built lines.',
         edited: 'The machine count was changed by hand.',
         unfinished: 'The calculation did not finish: the placement may not be the best.',
         unproven: 'The optimum is not proven: the placement may not be the best.',

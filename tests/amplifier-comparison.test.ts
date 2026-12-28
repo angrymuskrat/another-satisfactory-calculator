@@ -39,6 +39,16 @@ describe('строки сравнения «с петлевиками / без»
       ['out:plate', 40, 20], ['machines', 1, 1], ['item:ore', 30, 30], ['power', 21, 9], ['peak', 21, 9],
     ]);
   });
+  it('лишний выпуск усиленной линии уходит в утилизатор: строка утилизаторов 1 против 0, мощность 46 против 4', () => {
+    const { catalog, plan } = fixture();
+    catalog.buildings.push({ id: 'awesome-sink', name: 'Утилизатор', nameEn: 'Sink', power: 30 });
+    plan.settings.enabledBuildingIds.push('awesome-sink'); plan.settings.allowSink = true;
+    plan.targets[0].maxRate = 20; plan.somersloopBudget = 1; plan.expansion = 'keep';
+    plan.lines = [{ id: 'old', name: 'Цех', recipeId: 'plate', count: 1, clock: 100, somersloops: 1, duty: 1, locked: true }];
+    expect(rows(analyze(catalog, plan, highs, { kind: 'amplifiers' }))).toEqual([
+      ['machines', 1, 1], ['sinks', 1, 0], ['item:ore', 30, 30], ['power', 46, 4], ['peak', 46, 4],
+    ]);
+  });
   it('два источника одной руды складываются в одну строку', () => {
     const { catalog, plan } = order();
     plan.sources = [{ ...plan.sources[0], limit: 20 }, { ...plan.sources[0], id: 'ore2', limit: 100 }];

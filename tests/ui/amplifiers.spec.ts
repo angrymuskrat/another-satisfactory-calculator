@@ -65,7 +65,7 @@ test('в мире без усилителя производства панел�
   await expect(page.locator('.technology-controls')).toContainText('В мире усилители производства не открыты');
   await stockField(page).fill('0');
   await expect(stockField(page)).toBeFocused();
-  await expect(page.locator('.technology-controls')).toContainText('запас обнулён, панель скроется при уходе с экрана');
+  await expect(page.locator('.technology-controls')).toContainText('запас равен нулю: панель скроется при уходе с экрана');
   await openScreen(page, 'Цели и ограничения');
   await openScreen(page, 'Технологии');
   await expect(stockField(page)).toHaveCount(0);
@@ -120,10 +120,11 @@ test('обязательный минимум выпуска держится т
   const report = page.getByRole('region', { name: 'Петлевики', exact: true });
   await expect(report).toContainText('1 из 1 занято', { timeout: 30000 });
   await report.getByRole('button', { name: 'Сравнить без петлевиков', exact: true }).click();
-  await expect(report.getByText('Без петлевиков план невыполним.', { exact: true }).first()).toBeVisible({ timeout: 30000 });
+  const refusal = report.locator('p:not(.sr-only)', { hasText: 'Без петлевиков план невыполним.' });
+  await expect(refusal).toBeVisible({ timeout: 30000 });
   await expect(report.getByRole('row', { name: /^Машины производства/ })).toHaveCount(0);
   await report.getByRole('button', { name: 'Скрыть сравнение', exact: true }).click();
-  await expect(report.getByText('Без петлевиков план невыполним.', { exact: true })).toHaveCount(0);
+  await expect(refusal).toHaveCount(0);
 });
 
 test.describe('английский браузер', () => {
