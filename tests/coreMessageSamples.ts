@@ -336,6 +336,7 @@ export const samples: { [K in MessageCode]: Message } = {
   'api.ownerChanged': msg('api.ownerChanged'),
   'api.invalidWorkspace': msg('api.invalidWorkspace'),
   'api.workspaceConflict': msg('api.workspaceConflict'),
+  'api.recordConflict': msg('api.recordConflict'),
   'api.bodyTooLarge': msg('api.bodyTooLarge'),
   'api.unsupportedMediaType': msg('api.unsupportedMediaType'),
   'api.invalidRequest': msg('api.invalidRequest'),

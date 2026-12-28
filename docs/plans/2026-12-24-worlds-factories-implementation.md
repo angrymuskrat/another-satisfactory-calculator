@@ -184,6 +184,16 @@ export function rememberedFactory(owner: string | null): string | null;
 
 ## Этап 2. Раздельное хранение
 
+Выполнен в ветке `worktree-rec3-stage2-storage`. Отличия от текста задач:
+
+- `savedAt` — `{ worlds, factories }` по ID записи (`RecordTimes`), как и ревизии: ID мира и фабрики могут совпасть.
+- `readWorkspace` и `writeChanges` принимают версию каталога для пространства без единой записи; проверку итогового пространства `writeChanges` получает параметром `check` и записывает то, что она вернула.
+- ID конфликтующих записей лежат в поле `ids` ответа, а не в `params`: параметр сообщения не бывает массивом (`MessageParam`).
+- Порядок записей `diffWorkspace` не сравнивает: новые записи всегда добавляются в конец, как делают все экраны.
+- Сверх плана: при отказе проверки — локальной или серверной при изменившихся записях аккаунта — клиент перечитывает и повторяет один раз (`writeOverLatest`, `recordsIo`): прежде устаревшую копию чужих записей исключала общая ревизия; полоса конфликта называет время чужой записи (макет).
+- `removeLegacyPlans` в разложенном пространстве фабрики не чистит: запись изменений не даёт разложить фабрику с прежней целью.
+- `App.tsx`, `Worlds.tsx` и `RecipeSetup.tsx` на `update` перешли ещё на этапе 1; здесь в `App.tsx` только время для полосы конфликта.
+
 ### Task 5: Разница двух рабочих пространств
 
 **Files:** Create `packages/domain/workspaceChanges.ts`; Test `tests/workspace-changes.test.ts`
@@ -203,8 +213,8 @@ export function diffWorkspace(before: Workspace, after: Workspace, revisions: Re
 export function applyChanges(current: Workspace, changes: WorkspaceChanges): Workspace;
 ```
 
-- [ ] **Step 1: тесты:** правка одной фабрики → ровно одна запись; одинаковые пространства → пустые списки; создание, удаление, язык; `applyChanges(before, diffWorkspace(before, after, r))` равно `after`, включая порядок; перенос трёх фабрик в новый мир → один мир и три фабрики.
-- [ ] **Step 2–4:** падение, реализация, зелёные тесты.
+- [x] **Step 1: тесты:** правка одной фабрики → ровно одна запись; одинаковые пространства → пустые списки; создание, удаление, язык; `applyChanges(before, diffWorkspace(before, after, r))` равно `after`, включая порядок; перенос трёх фабрик в новый мир → один мир и три фабрики.
+- [x] **Step 2–4:** падение, реализация, зелёные тесты.
 
 ### Task 6: Таблицы, раскладка и API
 
@@ -225,7 +235,7 @@ export function writeChanges(db: DatabaseSync, ownerId: string, changes: Workspa
 
 `GET /api/workspace` → `{ ownerId, workspace, revisions, savedAt }`. `POST /api/workspace/changes` `{ expectedOwnerId, changes }`, предел 8 МиБ → `{ ownerId, revisions, savedAt }` только изменённых записей, чтобы автосохранение не скачивало всё пространство; `409 api.recordConflict` с `params.ids`.
 
-- [ ] **Step 1: тесты**
+- [x] **Step 1: тесты**
   - чтение неразложенной записи: пространство то же, все ревизии 1, `savedAt` — `null`, в базе ничего не изменилось;
   - первое изменение раскладывает всё в одной транзакции; собранное обратно равно прежнему `parseWorkspace(data)`; строка `workspaces` побайтно прежняя; порядок записей сохранён;
   - ошибка посреди раскладки → откат, чтение по-прежнему даёт старую запись;
@@ -237,7 +247,7 @@ export function writeChanges(db: DatabaseSync, ownerId: string, changes: Workspa
   - `PUT /api/workspace` → `409 api.workspaceConflict`;
   - `removeLegacyPlans` чистит оба вида и возвращает верное число;
   - база, созданная новой версией, открывается проверкой `user_version` прежней (значение 2).
-- [ ] **Step 2–4:** падение, реализация (`BEGIN IMMEDIATE`; результат `applyChanges` проходит `parseWorkspace` и `validateWorkspaceCatalog`), зелёные тесты. Тесты прежнего `PUT` в `api.test.ts` и `workspace-locale.test.ts` переносятся на новый запрос; каждый перенос — в PR.
+- [x] **Step 2–4:** падение, реализация (`BEGIN IMMEDIATE`; результат `applyChanges` проходит `parseWorkspace` и `validateWorkspaceCatalog`), зелёные тесты. Тесты прежнего `PUT` в `api.test.ts` и `workspace-locale.test.ts` переносятся на новый запрос; каждый перенос — в PR.
 
 ### Task 7: Клиент на записях
 
@@ -245,9 +255,9 @@ export function writeChanges(db: DatabaseSync, ownerId: string, changes: Workspa
 
 **Interfaces — Consumes:** `diffWorkspace`, ответы задачи 6. **Produces:** `store.savedAt: Record<string, string | null>`; прежний `store.save` удалён, вызывающие переходят на `update`.
 
-- [ ] **Step 1: тесты:** правка фабрики шлёт одну запись; `409` по чужой записи набора → перечитать и повторить; по своей → `conflict`; гость по-прежнему пишет одну строку `ficsit-workspace-v1` прежнего вида. Playwright: смена языка в одной вкладке не останавливает автосохранение в другой.
-- [ ] **Step 2–4:** падение, реализация, зелёные тесты.
-- [ ] **Step 5:** AGENTS.md «Сохранённые данные» (согласованная раскладка), `docs/invariants.md`, `docs/deploy.md` (откат после раскладки показывает данные на её момент, правки после отката не переносятся), `docs/STATUS.md`; полная проверка этапа.
+- [x] **Step 1: тесты:** правка фабрики шлёт одну запись; `409` по чужой записи набора → перечитать и повторить; по своей → `conflict`; гость по-прежнему пишет одну строку `ficsit-workspace-v1` прежнего вида. Playwright: смена языка в одной вкладке не останавливает автосохранение в другой.
+- [x] **Step 2–4:** падение, реализация, зелёные тесты.
+- [x] **Step 5:** AGENTS.md «Сохранённые данные» (согласованная раскладка), `docs/invariants.md`, `docs/deploy.md` (откат после раскладки показывает данные на её момент, правки после отката не переносятся), `docs/STATUS.md`; полная проверка этапа.
 
 ---
 

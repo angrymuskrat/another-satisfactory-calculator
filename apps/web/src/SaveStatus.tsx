@@ -34,7 +34,7 @@ export function SaveProblem({ state, account, copyKept, busy, onRetry, onCopy, o
   const [retries, setRetries] = useState(0);
   if (state.kind === 'saving' || state.kind === 'saved') return null;
   if (state.kind === 'conflict') return <div className="save-problem" role="alert">
-    <p><strong>{state.remote ? t.changedElsewhere : t.deletedElsewhere}</strong> {state.remote ? t.chooseVersion : t.chooseDeleted}</p>
+    <p><strong>{!state.remote ? t.deletedElsewhere : state.at ? t.changedElsewhereAt(<span className="save-status-time">{time(state.at)}</span>) : t.changedElsewhere}</strong> {state.remote ? t.chooseVersion : t.chooseDeleted}</p>
     <button type="button" className="secondary-button" disabled={busy} onClick={onCopy}>{t.saveMineAsCopy}</button>
     <button type="button" className="secondary-button" disabled={busy} onClick={onFresh}>{state.remote ? t.loadFresh : t.closeMine}</button>
   </div>;

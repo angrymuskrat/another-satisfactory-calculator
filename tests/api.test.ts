@@ -11,6 +11,8 @@ import { ru } from '../apps/web/src/i18n/ru';
 import type { Catalog, Plan } from '../packages/domain/types';
 import catalogJson from '../packages/game-data/catalog.json';
 import { createDefaultPlan } from '../packages/domain/defaults';
+import { diffWorkspace } from '../packages/domain/workspaceChanges';
+import { changesRequest, readStored, saveWorkspace } from './workspaceRequests';
 import { applyWorldUpdate, createFactory, createWorld, emptyWorkspace, previewWorldUpdate } from '../packages/domain/worlds';
 
 const plan: Plan = {
@@ -77,19 +79,18 @@ describe('API миров и фабрик', () => {
     const instance = app(), alice = await register(instance), bob = await register(instance, 'bob');
     const workspace = worldFixture();
     workspace.factories[0].plan.settings.beltRouting = { enabled: true, maxDepth: 2 };
-    const payload = { expectedOwnerId: alice.user.id, revision: 0, workspace };
-    expect((await instance.inject({ method: 'PUT', url: '/api/workspace', headers: { cookie: alice.cookie }, payload })).statusCode).toBe(200);
-    const enabled = (await instance.inject({ url: '/api/workspace', headers: { cookie: alice.cookie } })).json();
+    expect((await saveWorkspace(instance, alice.cookie, workspace)).statusCode).toBe(200);
+    const enabled = await readStored(instance, alice.cookie);
     expect(enabled.workspace.factories[0].plan.settings.beltRouting).toEqual({ enabled: true, maxDepth: 2 });
     workspace.factories[0].plan.settings.beltRouting.enabled = false;
-    const disabled = { ...payload, revision: 1 };
-    expect((await instance.inject({ method: 'PUT', url: '/api/workspace', headers: { cookie: bob.cookie }, payload: disabled })).statusCode).toBe(409);
-    expect((await instance.inject({ url: '/api/workspace', headers: { cookie: bob.cookie } })).json().workspace.factories).toEqual([]);
-    expect((await instance.inject({ method: 'PUT', url: '/api/workspace', headers: { cookie: alice.cookie }, payload: disabled })).statusCode).toBe(200);
+    const disabled = diffWorkspace(enabled.workspace, workspace, enabled.revisions);
+    expect((await instance.inject(changesRequest(bob.cookie, alice.user.id, disabled))).statusCode).toBe(409);
+    expect((await readStored(instance, bob.cookie)).workspace.factories).toEqual([]);
+    expect((await instance.inject(changesRequest(alice.cookie, alice.user.id, disabled))).statusCode).toBe(200);
     const invalid = JSON.parse(JSON.stringify(workspace)); invalid.factories[0].plan.settings.beltRouting.maxDepth = 5;
-    expect((await instance.inject({ method: 'PUT', url: '/api/workspace', headers: { cookie: alice.cookie }, payload: { ...payload, revision: 2, workspace: invalid } })).statusCode).toBe(400);
-    const restored = (await instance.inject({ url: '/api/workspace', headers: { cookie: alice.cookie } })).json();
-    expect(restored.revision).toBe(2);
+    expect((await saveWorkspace(instance, alice.cookie, invalid)).statusCode).toBe(400);
+    const restored = await readStored(instance, alice.cookie);
+    expect(restored.revisions.factories).toEqual({ first: 2, second: 1, legacy: 1 });
     expect(restored.workspace.factories[0].plan.settings.beltRouting).toEqual({ enabled: false, maxDepth: 2 });
     expect(restored.workspace.factories[1].plan.settings).not.toHaveProperty('beltRouting');
   });
@@ -108,66 +109,124 @@ describe('API миров и фабрик', () => {
   it('изолирует workspace аккаунтов, не принимает чужого владельца и сохраняет полные фабрики', async () => {
     const instance = app();
     expect((await instance.inject('/api/workspace')).statusCode).toBe(401);
-    expect((await instance.inject({ method: 'PUT', url: '/api/workspace', payload: {} })).statusCode).toBe(401);
+    expect((await instance.inject({ method: 'POST', url: '/api/workspace/changes', payload: {} })).statusCode).toBe(401);
     const a = await register(instance);
     const b = await register(instance, 'bob');
     const workspace = worldFixture();
-    const payload = { expectedOwnerId: a.user.id, revision: 0, workspace };
-    const created = await instance.inject({ method: 'PUT', url: '/api/workspace', headers: { cookie: a.cookie }, payload });
+    expect(await readStored(instance, a.cookie)).toEqual({ ownerId: a.user.id, workspace: emptyWorkspace(worldCatalog.version), revisions: { worlds: {}, factories: {} }, savedAt: { worlds: {}, factories: {} } });
+    const changes = diffWorkspace(emptyWorkspace(worldCatalog.version), workspace, { worlds: {}, factories: {} });
+    const created = await instance.inject(changesRequest(a.cookie, a.user.id, changes));
     expect(created.statusCode).toBe(200);
-    expect(created.json()).toEqual({ ownerId: a.user.id, revision: 1, workspace });
-    expect((await instance.inject({ url: '/api/workspace', headers: { cookie: b.cookie } })).json().workspace.factories).toEqual([]);
-    expect((await instance.inject({ method: 'PUT', url: '/api/workspace', headers: { cookie: b.cookie }, payload })).statusCode).toBe(409);
-    const own = await instance.inject({ method: 'PUT', url: '/api/workspace', headers: { cookie: b.cookie }, payload: { ...payload, expectedOwnerId: b.user.id } });
-    expect(own.statusCode).toBe(200); // Одинаковые ID внутри другого аккаунта допустимы.
-    expect((await instance.inject({ url: '/api/workspace', headers: { cookie: a.cookie } })).json().workspace).toEqual(workspace);
-    expect((await instance.inject({ method: 'PUT', url: '/api/workspace', headers: { cookie: a.cookie, origin: 'https://evil.example' }, payload: { ...payload, revision: 1 } })).statusCode).toBe(403);
+    const at = created.json().savedAt.worlds['my-world'];
+    expect(Date.parse(at)).not.toBeNaN();
+    expect(created.json()).toEqual({ ownerId: a.user.id, revisions: { worlds: { 'my-world': 1 }, factories: { first: 1, second: 1, legacy: 1 } },
+      savedAt: { worlds: { 'my-world': at }, factories: { first: at, second: at, legacy: at } } });
+    expect((await readStored(instance, b.cookie)).workspace.factories).toEqual([]);
+    expect((await instance.inject(changesRequest(b.cookie, a.user.id, changes))).statusCode).toBe(409);
+    expect((await instance.inject(changesRequest(b.cookie, b.user.id, changes))).statusCode).toBe(200); // Одинаковые ID внутри другого аккаунта допустимы.
+    expect((await readStored(instance, a.cookie)).workspace).toEqual(workspace);
+    expect((await instance.inject({ ...changesRequest(a.cookie, a.user.id, changes), headers: { cookie: a.cookie, origin: 'https://evil.example' } })).statusCode).toBe(403);
   });
-  it('атомарно применяет мир ко всем snapshots, отклоняет конфликт revision без потери данных', async () => {
+  it('набор из мира и его фабрик применяется целиком, а правка одной из них от прежнего состояния получает конфликт', async () => {
     const instance = app(); const { cookie, user } = await register(instance);
     const workspace = worldFixture();
-    await instance.inject({ method: 'PUT', url: '/api/workspace', headers: { cookie }, payload: { expectedOwnerId: user.id, revision: 0, workspace } });
-    const preview = previewWorldUpdate(workspace, { ...workspace.worlds[0], unlockedRecipeIds: [] });
-    const next = applyWorldUpdate(workspace, preview);
-    const responses = await Promise.all([next, workspace].map(workspace => instance.inject({ method: 'PUT', url: '/api/workspace', headers: { cookie }, payload: { expectedOwnerId: user.id, revision: 1, workspace } })));
-    expect(responses.map(r => r.statusCode).sort()).toEqual([200, 409]);
-    const winner = responses.find(r => r.statusCode === 200)!.json();
-    expect(winner.revision).toBe(2);
-    expect((await instance.inject({ url: '/api/workspace', headers: { cookie } })).json()).toEqual(winner);
-    expect(winner.workspace.factories[2]).toEqual(workspace.factories[2]);
+    await saveWorkspace(instance, cookie, workspace);
+    const stored = await readStored(instance, cookie);
+    const next = applyWorldUpdate(workspace, previewWorldUpdate(workspace, { ...workspace.worlds[0], unlockedRecipeIds: [] }));
+    const renamed = structuredClone(workspace); renamed.factories[0].name = renamed.factories[0].plan.name = 'Своя правка';
+    const responses = await Promise.all([next, renamed].map(after => instance.inject(changesRequest(cookie, user.id, diffWorkspace(stored.workspace, after, stored.revisions)))));
+    expect(responses.map(r => r.statusCode)).toEqual([200, 409]);
+    expect(responses[0].json().revisions).toEqual({ worlds: { 'my-world': 2 }, factories: { first: 2, second: 2 } });
+    expect(responses[1].json()).toEqual({ code: 'api.recordConflict', error: API_ERRORS['api.recordConflict'], ids: ['first'] });
+    const saved = await readStored(instance, cookie);
+    expect(saved.workspace).toEqual(next);
+    expect(saved.revisions.factories.legacy).toBe(1);
   });
-  it('отклоняет висячие ссылки и несовместимые snapshots, сохраняя прежнюю запись', async () => {
-    const instance = app(); const { cookie, user } = await register(instance);
+  it('отклоняет висячие ссылки и несовместимые snapshots, сохраняя прежние записи', async () => {
+    const instance = app(); const { cookie } = await register(instance);
     const workspace = worldFixture();
-    const payload = { expectedOwnerId: user.id, revision: 0, workspace };
-    await instance.inject({ method: 'PUT', url: '/api/workspace', headers: { cookie }, payload });
+    await saveWorkspace(instance, cookie, workspace);
+    const before = await readStored(instance, cookie);
     const missing = structuredClone(workspace); missing.worlds = [];
     const stale = structuredClone(workspace); stale.worlds[0].revision++;
     const badRecipe = structuredClone(workspace); badRecipe.factories[0].plan.settings.enabledRecipeIds.push('unknown-recipe');
+    const otherCatalog = structuredClone(workspace); otherCatalog.worlds.push({ ...createWorld(worldCatalog, 'Чужой каталог', 'other'), catalogVersion: 'unknown' });
     const expected = [
       ['worlds.factoryWorldMissing', 'Мир фабрики отсутствует.'],
       ['worlds.snapshotMismatch', 'Snapshot фабрики не совпадает с действующим миром.'],
       ['worldPlanValidation.unknownIds', 'В плане есть неизвестные предметы, рецепты, здания или веса сырья.'],
       ['worlds.worldCatalogsDiffer', 'Версии каталогов миров отличаются.'],
     ];
-    for (const [index, bad] of [missing, stale, badRecipe, { ...workspace, catalogVersion: 'unknown' }].entries()) {
-      const response = await instance.inject({ method: 'PUT', url: '/api/workspace', headers: { cookie }, payload: { ...payload, revision: 1, workspace: bad } });
+    for (const [index, bad] of [missing, stale, badRecipe, otherCatalog].entries()) {
+      const response = await saveWorkspace(instance, cookie, bad);
       expect(response.statusCode).toBe(400);
       expect(response.json()).toEqual({ code: expected[index][0], error: 'Некорректное рабочее пространство.' });
       expect(renderMessage(response.json(), ru)).toBe(expected[index][1]);
     }
-    expect((await instance.inject({ url: '/api/workspace', headers: { cookie } })).json().workspace).toEqual(workspace);
+    expect(await readStored(instance, cookie)).toEqual(before);
+  });
+  it('прежний PUT всего пространства отвечает конфликтом и ничего не записывает', async () => {
+    const instance = app(); const { cookie, user } = await register(instance);
+    for (const payload of [{ expectedOwnerId: user.id, revision: 0, workspace: worldFixture() }, {}]) {
+      const response = await instance.inject({ method: 'PUT', url: '/api/workspace', headers: { cookie }, payload });
+      expect(response.statusCode).toBe(409);
+      expect(response.json()).toEqual({ code: 'api.workspaceConflict', error: API_ERRORS['api.workspaceConflict'] });
+    }
+    expect((await instance.inject({ method: 'PUT', url: '/api/workspace', payload: {} })).statusCode).toBe(401);
+    expect((await readStored(instance, cookie)).workspace.factories).toEqual([]);
+  });
+  it('отклоняет изменения неверного вида и запись без ID', async () => {
+    const instance = app(); const { cookie, user } = await register(instance);
+    const empty = { worlds: [], factories: [], removedWorlds: [], removedFactories: [] };
+    for (const changes of [undefined, {}, { ...empty, extra: 1 }, { ...empty, factories: [{ base: -1, factory: worldFixture().factories[2] }] },
+      { ...empty, factories: [{ base: 0, factory: { name: 'Без ID' } }] }, { ...empty, removedWorlds: [{ id: 'x' }] }, { ...empty, locale: '' },
+      { ...empty, factories: [{ base: 1, factory: worldFixture().factories[2] }], removedFactories: [{ id: 'legacy', base: 1 }] },
+      { ...empty, factories: [{ base: 1, factory: worldFixture().factories[2] }, { base: 1, factory: worldFixture().factories[2] }] },
+      { ...empty, removedWorlds: [{ id: 'my-world', base: 1 }, { id: 'my-world', base: 1 }] }]) {
+      const response = await instance.inject(changesRequest(cookie, user.id, changes));
+      expect(response.statusCode).toBe(400);
+      expect(response.json().code).toBe('api.invalidFields');
+    }
+  });
+  it('повтор уже принятого набора отвечает теми же ревизиями и временем', async () => {
+    const instance = app(); const { cookie, user } = await register(instance);
+    const workspace = worldFixture();
+    const create = changesRequest(cookie, user.id, diffWorkspace(emptyWorkspace(worldCatalog.version), workspace, { worlds: {}, factories: {} }));
+    const created = await instance.inject(create);
+    expect((await instance.inject(create)).json()).toEqual(created.json());
+    const stored = await readStored(instance, cookie);
+    const renamed = structuredClone(workspace); renamed.factories[0].name = renamed.factories[0].plan.name = 'Иначе';
+    const edit = changesRequest(cookie, user.id, diffWorkspace(stored.workspace, renamed, stored.revisions));
+    const edited = await instance.inject(edit);
+    expect(edited.json().revisions).toEqual({ worlds: {}, factories: { first: 2 } });
+    const repeated = await instance.inject(edit);
+    expect(repeated.statusCode).toBe(200);
+    expect(repeated.json()).toEqual(edited.json());
+  });
+  it('сбой хранилища при записи — 500 без внутреннего текста, данные прежние', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'satisfactory-worlds-fault-')); directories.push(directory);
+    const path = join(directory, 'store.sqlite'); const instance = app(path);
+    const { cookie, user } = await register(instance);
+    const broken = worldFixture(); broken.factories.push(structuredClone(broken.factories[0]));
+    const db = new DatabaseSync(path);
+    db.prepare('INSERT INTO workspaces (user_id, revision, data) VALUES (?, 1, ?)').run(user.id, JSON.stringify(broken)); db.close();
+    const response = await instance.inject(changesRequest(cookie, user.id, { worlds: [], factories: [], removedWorlds: [], removedFactories: [], locale: 'en' }));
+    expect(response.statusCode).toBe(500);
+    expect(response.json()).toEqual({ code: 'api.internalError', error: API_ERRORS['api.internalError'] });
+    expect((await readStored(instance, cookie)).workspace).toEqual(broken);
   });
   it('после перезапуска БД восстанавливает workspace и оставляет legacy profiles/plans', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'satisfactory-worlds-')); directories.push(directory);
     const path = join(directory, 'store.sqlite'); const first = app(path);
-    const { cookie, user } = await register(first);
+    const { cookie } = await register(first);
     const workspace = worldFixture();
     for (const kind of ['plans', 'profiles']) await first.inject({ method: 'POST', url: `/api/${kind}`, headers: { cookie }, payload: { name: 'Legacy', data: plan } });
-    await first.inject({ method: 'PUT', url: '/api/workspace', headers: { cookie }, payload: { expectedOwnerId: user.id, revision: 0, workspace } });
+    await saveWorkspace(first, cookie, workspace);
+    const saved = await readStored(first, cookie);
     await first.close(); apps.splice(apps.indexOf(first), 1);
     const second = app(path);
-    expect((await second.inject({ url: '/api/workspace', headers: { cookie } })).json().workspace).toEqual(workspace);
+    expect(await readStored(second, cookie)).toEqual(saved);
+    expect(saved.workspace).toEqual(workspace);
     for (const kind of ['plans', 'profiles']) expect((await second.inject({ url: `/api/${kind}`, headers: { cookie } })).json()[kind][0].data).toEqual(plan);
   });
   it('миграция БД v1 добавляет workspace без изменения legacy документов и сессий', async () => {
@@ -179,7 +238,9 @@ describe('API миров и фабрик', () => {
     const db = new DatabaseSync(path); db.exec('DROP TABLE workspaces; PRAGMA user_version = 1;'); db.close();
     const second = app(path);
     expect((await second.inject({ url: '/api/profiles', headers: { cookie } })).json().profiles[0].data).toEqual(plan);
-    expect((await second.inject({ url: '/api/workspace', headers: { cookie } })).json().revision).toBe(0);
+    expect((await readStored(second, cookie)).revisions).toEqual({ worlds: {}, factories: {} });
+    await second.close(); apps.splice(apps.indexOf(second), 1);
+    const reopened = new DatabaseSync(path); expect(reopened.prepare('PRAGMA user_version').get()!.user_version).toBe(2); reopened.close();
   });
 });
 
@@ -327,7 +388,7 @@ describe('API пользователей и сохранённых конфиг�
     const { cookie, user } = await register(instance);
     const missingId = '00000000-0000-4000-8000-000000000000';
     const created = (await instance.inject({ method: 'POST', url: '/api/profiles', headers: { cookie }, payload: { name: 'A', data: plan } })).json().profile;
-    await instance.inject({ method: 'PUT', url: '/api/workspace', headers: { cookie }, payload: { expectedOwnerId: user.id, revision: 0, workspace: worldFixture() } });
+    await saveWorkspace(instance, cookie, worldFixture());
     const cases = [
       [403, 'api.originForbidden', { method: 'POST', url: '/api/auth/login', headers: { origin: 'https://evil.example' }, payload: {} }],
       [400, 'api.invalidFields', { method: 'POST', url: '/api/auth/login', payload: { username: 'a' } }],
@@ -339,7 +400,7 @@ describe('API пользователей и сохранённых конфиг�
       [404, 'api.notFound', { method: 'DELETE', url: `/api/plans/${missingId}`, headers: { cookie } }],
       [409, 'api.revisionConflict', { method: 'PUT', url: `/api/profiles/${created.id}`, headers: { cookie }, payload: { name: 'A', data: plan, revision: 5 } }],
       [404, 'api.routeNotFound', { url: '/api/nothing' }],
-      [409, 'api.ownerChanged', { method: 'PUT', url: '/api/workspace', headers: { cookie }, payload: { expectedOwnerId: missingId, revision: 1, workspace: worldFixture() } }],
+      [409, 'api.ownerChanged', changesRequest(cookie, missingId, { worlds: [], factories: [], removedWorlds: [], removedFactories: [] })],
       [409, 'api.workspaceConflict', { method: 'PUT', url: '/api/workspace', headers: { cookie }, payload: { expectedOwnerId: user.id, revision: 7, workspace: worldFixture() } }],
     ] as const;
     for (const [status, code, request] of cases) {
@@ -376,7 +437,7 @@ describe('API пользователей и сохранённых конфиг�
   });
 
   it('тексты собственных ошибок API совпадают с языковым пакетом', () => {
-    expect(Object.keys(API_ERRORS)).toHaveLength(18);
+    expect(Object.keys(API_ERRORS)).toHaveLength(19);
     for (const [code, error] of Object.entries(API_ERRORS)) expect(renderMessage({ code: code as keyof typeof API_ERRORS }, ru)).toBe(error);
   });
 

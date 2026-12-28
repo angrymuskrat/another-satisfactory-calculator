@@ -57,6 +57,23 @@ export function openDatabase(path: string) {
       PRAGMA user_version = 2;
       COMMIT;`);
   }
+  // Без повышения user_version: прежняя версия сервера должна открывать эту базу после отката деплоя.
+  db.exec(`BEGIN IMMEDIATE;
+    CREATE TABLE IF NOT EXISTS workspace_records (
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL CHECK(kind IN ('world', 'factory')),
+      id TEXT NOT NULL,
+      position INTEGER NOT NULL,
+      revision INTEGER NOT NULL CHECK(revision >= 1),
+      updated_at TEXT,
+      data TEXT NOT NULL,
+      PRIMARY KEY (user_id, kind, id)
+    );
+    CREATE TABLE IF NOT EXISTS workspace_settings (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      locale TEXT
+    );
+    COMMIT;`);
   return db;
 }
 
