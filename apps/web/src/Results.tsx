@@ -27,6 +27,7 @@ import { browserStorage } from './scopedStorage';
 import { FieldHelp } from './FieldHelp';
 import { usedResources } from './resultResources';
 import { BatchResult } from './Batch';
+import { AmplifierReport } from './AmplifierReport';
 import { AlternatesRanking } from './AlternatesRanking';
 import { PowerCoverage } from './PowerCoverage';
 import { format, ItemIcon, unit } from './controls';
@@ -156,7 +157,6 @@ export function Results({ catalog, plan, result, stale, changes = [], running, e
   };
   const exportName = (id: string) => plan.exports?.find(x => x.itemId === id)?.name?.trim();
   const openSections = useOpenSections(constructionScope ?? defaultScope);
-  const somersloops = (used: number | undefined) => !!(plan.somersloopBudget || used) && <section className="panel"><p>{text.somersloops(used ?? 0, plan.somersloopBudget ?? 0)}</p></section>;
   const complexity = result && hasSolution(result) ? buildComplexity(plan, result) : null;
   return <ResultSectionsContext.Provider value={openSections}><div className="results-column">
     <p className="sr-only" role="status">{running || error ? '' : result ? stale ? text.settingsChanged : empty ? text.zeroOutput : statusText(result, t).title : text.notCalculated}</p>
@@ -191,11 +191,11 @@ export function Results({ catalog, plan, result, stale, changes = [], running, e
                     <PowerCoverage catalog={catalog} average={model.averagePower} peak={model.peakPower} reserve={reserve} />
                   </Section>
                   <AlternatesRanking catalog={catalog} plan={plan} result={result} stale={stale} allowedRecipeIds={allowedRecipeIds} onEnable={onEnableRecipe} />
-                  {somersloops(shownResult.somersloops)}
+                  {hasSolution(shownResult) && <AmplifierReport catalog={catalog} plan={plan} result={shownResult} production={model.production} stale={stale} />}
                 </>; }}</ResultBody>}
         {result.status === 'infeasible' && result.feasibleAlternative && <section className="panel feasible-alternative" aria-labelledby="alternative-title"><div className="section-heading"><div><h3 id="alternative-title">{text.reachableOutput}</h3></div><span className="status-badge stale">{text.orderShare(displayNumber(result.feasibleAlternative.fraction * 100))}</span></div><p className="hint">{text.alternativeHint}</p>{result.feasibleAlternative.products.map(product => <div className="output-row" key={product.itemId}><ItemIcon item={item(product.itemId)} size={36} /><div><strong>{itemName(product.itemId)}</strong></div><strong className="output-rate">{displayNumber(product.rate)}<small>{unit(item(product.itemId))}</small></strong></div>)}<div className="simple-row"><span>{text.alternativePower}</span><strong>{text.mw(format(result.feasibleAlternative.power))}</strong></div>{!!result.feasibleAlternative.bottlenecks.length && <div className="alternative-bottlenecks"><h4>{text.bottlenecks}</h4><ul>{result.feasibleAlternative.bottlenecks.map((bottleneck, index) => <li key={index}>{renderMessage(bottleneck, t)}</li>)}</ul></div>}</section>}
         <DiagnosticsBlock stale={stale} result={result} notes={hasSolution(result) ? [...resourceNotes, ...(result.modelNotes ?? []).map(note => renderMessage(note, t))] : null} />
       </div>}
-    {hasSolution(result) && <><BatchResult catalog={catalog} plan={plan} result={result} />{(!model || empty) && somersloops(result.somersloops)}</>}<CatalogStatus catalog={catalog} />
+    {hasSolution(result) && <><BatchResult catalog={catalog} plan={plan} result={result} />{(!model || empty) && <AmplifierReport catalog={catalog} plan={plan} result={result} production={null} stale={stale} />}</>}<CatalogStatus catalog={catalog} />
   </div></ResultSectionsContext.Provider>;
 }

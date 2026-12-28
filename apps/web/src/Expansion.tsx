@@ -15,7 +15,6 @@ export function Expansion({ catalog, plan, setPlan }: PlanProps) {
   return <section className="panel"><details><summary>{t.expansion.summary}</summary>
     <FieldHelp label={t.expansion.summary}><p>{t.expansion.intro}</p><p>{t.expansion.distributionHint}</p></FieldHelp>
     <label className="field-label">{t.expansion.method}<select aria-label={t.expansion.method} value={plan.expansion ?? 'add'} onChange={e => setPlan({ ...plan, expansion: e.target.value as Plan['expansion'] })}><option value="keep">{t.expansion.methodKeep}</option><option value="add">{t.expansion.methodAdd}</option><option value="rebuild">{t.expansion.methodRebuild}</option></select></label>
-    <label className="field-label">{t.expansion.somersloopsAvailable}<NumberField label={t.expansion.somersloopBudget} value={plan.somersloopBudget ?? 0} step={1} max={1000000} onChange={somersloopBudget => setPlan({ ...plan, somersloopBudget })} /></label>
     {lines.map((l, i) => <fieldset className="source-card" key={l.id}><legend>{t.expansion.line(i + 1)}</legend>
       <label className="field-label">{t.expansion.name}<input aria-label={t.expansion.lineNameLabel(i + 1)} value={l.name} maxLength={120} onChange={e => update(l.id, { name: e.target.value })} /></label>
       <label className="field-label">{t.expansion.recipe}<select aria-label={t.expansion.lineRecipeLabel(i + 1)} value={l.recipeId} onChange={e => update(l.id, { recipeId: e.target.value, somersloops: 0 })}>{catalog.recipes.map(r => <option key={r.id} value={r.id}>{gameName('recipe', r.id, r.name)}</option>)}</select></label>

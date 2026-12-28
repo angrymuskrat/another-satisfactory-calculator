@@ -10,7 +10,7 @@ import { buildComplexity } from '../domain/complexity';
 import { sourceLabel } from '../domain/sourceLabel';
 import { compareResidueRoutes, sinkAvailable, type ResidueRequest, type ResidueReport } from './residues';
 
-export type AnalysisRequest = { kind: 'objectives' } | { kind: 'expansion' } | { kind: 'recipes'; recipeIds: string[] } | { kind: 'constraints'; candidateIds?: string[] } | { kind: 'alternates'; candidates?: AlternateCandidates } | ResidueRequest;
+export type AnalysisRequest = { kind: 'objectives' } | { kind: 'expansion' } | { kind: 'amplifiers' } | { kind: 'recipes'; recipeIds: string[] } | { kind: 'constraints'; candidateIds?: string[] } | { kind: 'alternates'; candidates?: AlternateCandidates } | ResidueRequest;
 export type Benefit = 'output' | 'feasibility' | 'reachable-output' | 'cost' | 'none' | 'unknown';
 type Change =
   | { kind: 'source-limit' | 'source-node'; id: string; value: number }
@@ -54,6 +54,14 @@ const perMinute = (fluid: boolean | undefined) => msg(fluid ? 'analysis.perMinut
 function limitedBuilding(catalog: Catalog, id: string): MessageRef | string {
   if (catalog.buildings.some(b => b.id === id)) return { ref: 'building', id };
   return catalog.miners.some(m => m.id === id) ? { ref: 'miner', id } : id;
+}
+
+/** Built lines lose their amplifiers too: a zero stock with amplified lines left in place is infeasible, not a plan without amplifiers. */
+export function withoutAmplifiers(input: Plan): Plan {
+  const plan = structuredClone(input);
+  plan.somersloopBudget = 0;
+  if (plan.lines) plan.lines = plan.lines.map(line => ({ ...line, somersloops: 0 }));
+  return plan;
 }
 
 export const ALTERNATE_LIMIT = 24;
@@ -236,6 +244,8 @@ export function analyze(catalog: Catalog, input: Plan, highs: Parameters<typeof 
   } else if (request.kind === 'expansion') {
     for (const [expansion, label] of [['keep', 'analysis.expansionKeep'], ['add', 'analysis.expansionAdd'], ['rebuild', 'analysis.expansionRebuild']] as const) add(expansion, msg(label), { ...structuredClone(plan), expansion });
     report.notes.push(msg('analysis.noteExpansion'));
+  } else if (request.kind === 'amplifiers') {
+    add('no-amplifiers', msg('analysis.withoutAmplifiers'), withoutAmplifiers(plan));
   } else if (request.kind === 'objectives') {
     for (const objective of ['power', 'smooth-power', 'resources', 'buildings'] as const) add(objective, objectiveLabels[objective], { ...structuredClone(plan), settings: { ...structuredClone(plan.settings), objective } });
     report.notes.push(msg('analysis.noteObjectives'));

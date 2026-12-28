@@ -1,0 +1,40 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { createHighs } from '../packages/solver/highs';
+import { analyze } from '../packages/solver/analysis';
+import { amplifierComparisonRows } from '../apps/web/src/amplifierComparison';
+import { fixture } from './p2Fixture';
+
+let highs: Awaited<ReturnType<typeof createHighs>>;
+beforeAll(async () => { highs = await createHighs(); });
+
+function order() {
+  const { catalog, plan } = fixture();
+  plan.mode = 'target'; plan.targets[0].rate = 40; plan.settings.objective = 'buildings';
+  plan.sources[0].limit = 120; plan.somersloopBudget = 1;
+  return { catalog, plan };
+}
+const rows = (report: ReturnType<typeof analyze>) => amplifierComparisonRows(report)?.map(row => [row.id, +row.withAmplifiers.toFixed(4), +row.without.toFixed(4)]);
+
+describe('строки сравнения «с петлевиками / без»', () => {
+  it('тот же выпуск: машины, руда и обе мощности, строки выпуска нет', () => {
+    const { catalog, plan } = order();
+    expect(rows(analyze(catalog, plan, highs, { kind: 'amplifiers' }))).toEqual([
+      ['machines', 1, 2], ['item:ore', 30, 60], ['power', 16, 8], ['peak', 16, 8],
+    ]);
+  });
+  it('два источника одной руды складываются в одну строку', () => {
+    const { catalog, plan } = order();
+    plan.sources = [{ ...plan.sources[0], limit: 20 }, { ...plan.sources[0], id: 'ore2', limit: 100 }];
+    expect(rows(analyze(catalog, plan, highs, { kind: 'amplifiers' }))?.[1]).toEqual(['item:ore', 30, 60]);
+  });
+  it('при максимуме выпуска первой идёт строка выпуска: 40 против 20', () => {
+    const { catalog, plan } = fixture(); plan.somersloopBudget = 1;
+    expect(rows(analyze(catalog, plan, highs, { kind: 'amplifiers' }))).toEqual([
+      ['out:plate', 40, 20], ['machines', 1, 1], ['item:ore', 30, 30], ['power', 16, 4], ['peak', 16, 4],
+    ]);
+  });
+  it('невыполнимый без петлевиков заказ строк не даёт', () => {
+    const { catalog, plan } = order(); plan.sources[0].limit = 30;
+    expect(amplifierComparisonRows(analyze(catalog, plan, highs, { kind: 'amplifiers' }))).toBeNull();
+  });
+});

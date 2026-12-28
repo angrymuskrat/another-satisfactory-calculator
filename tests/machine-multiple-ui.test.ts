@@ -196,7 +196,7 @@ describe('разделы результата с сохранённой прав
   it('занятые петлевики считаются по изменённому числу машин', () => {
     const source = factory(plan => { plan.targets[0].rate = 40; plan.somersloopBudget = 2; });
     expect(source.result.somersloops).toBe(1);
-    expect(page(source, { 'boost:iron-plate:1': 2 })).toContain(ru.results.somersloops(2, 2));
+    expect(page(source, { 'boost:iron-plate:1': 2 }).replace(/<[^>]+>/g, '')).toContain('2 ' + ru.results.amplifiers.inUse(2));
   });
   it('блоки одного рецепта с усилением и без него различаются в напоминании о частоте', () => {
     const solved = factory(plan => { plan.targets[0].rate = 200; plan.somersloopBudget = 2; });
