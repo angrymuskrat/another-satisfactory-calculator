@@ -9,9 +9,6 @@
   main {
     padding-top: 44px;
   }
-  .topbar {
-    padding: 0 52px;
-  }
   .planner-layout {
     gap: var(--space-7);
     grid-template-columns: minmax(410px, 1fr) minmax(470px, 1.35fr);
@@ -37,9 +34,6 @@
   }
   main {
     padding-top: 28px;
-  }
-  .topbar {
-    padding: 0 23px;
   }
   .brand {
     gap: var(--space-2);
@@ -187,9 +181,6 @@
   .save-profile-form {
     flex-direction: row;
   }
-  .topbar .local-status {
-    font-size: var(--text-sm);
-  }
   .page-heading h1 {
     font-size: var(--text-2xl);
   }
@@ -267,13 +258,7 @@
   .main-shell {
     margin-left: 0;
   }
-  .topbar {
-    height: 0;
-    padding: 0;
-    border: 0;
-  }
-  .topbar .breadcrumbs,
-  .topbar .local-status {
+  .topbar .breadcrumbs {
     display: none;
   }
   /* The guide becomes the sticky top strip here; the switch sits in its brand row. */
@@ -287,7 +272,7 @@
     --page-gutter: 17px;
   }
   main {
-    padding-top: 24px;
+    padding-top: var(--space-5);
   }
   .page-heading {
     margin-bottom: 20px;

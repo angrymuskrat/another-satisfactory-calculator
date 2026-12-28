@@ -19,7 +19,7 @@ import type { Message } from '../../../packages/domain/messages';
 
 const NARROW = '(max-width: 720px)';
 const FOUND_ITEMS_SHOWN = 8;
-export function Recipes({ catalog, plan, setPlan, store, activeFactoryId, itemId, onList }: RecipeSetupProps & { itemId?: string; onList: () => void }) {
+export function Recipes({ catalog, plan, setPlan, store, transact, activeFactoryId, itemId, onList }: RecipeSetupProps & { itemId?: string; onList: () => void }) {
   const t = useT();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
@@ -150,7 +150,7 @@ export function Recipes({ catalog, plan, setPlan, store, activeFactoryId, itemId
     <AnalysisFeedback analysis={analysis} catalog={catalog} plan={plan} />
   </div>;
   return <div className="catalog-view">
-    <div hidden={!!item}><RecipeSetup catalog={catalog} plan={plan} setPlan={setPlan} store={store} activeFactoryId={activeFactoryId} /></div>
+    <div hidden={!!item}><RecipeSetup catalog={catalog} plan={plan} setPlan={setPlan} store={store} transact={transact} activeFactoryId={activeFactoryId} /></div>
     {item ? <ItemPage key={item.id} catalog={catalog} item={item} onList={onList} renderCard={(recipe, heading) => card(recipe, heading, true, item.id)}>
       <div className="catalog-notes">{previewHint}{overclockWarning}</div>
       {comparing && comparison}
