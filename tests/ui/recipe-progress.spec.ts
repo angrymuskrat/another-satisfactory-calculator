@@ -114,11 +114,12 @@ test('общий мир: просмотр фабрик, атомарное пр�
   await page.getByText('Быстрая настройка по прогрессу', { exact: true }).click();
   await page.getByRole('checkbox', { name: 'Весь уровень HUB 0', exact: true }).check();
   await page.getByRole('button', { name: 'Заменить набор', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Просмотр настройки рецептов' })).toContainText('Связанных фабрик: 2');
+  await expect(page.getByRole('region', { name: 'Просмотр настройки рецептов' })).toContainText('Изменятся мир «Общий» и эта фабрика; остальные фабрики мира: 1. Они не изменятся и станут отставшими.');
   await page.getByRole('button', { name: 'Применить настройку', exact: true }).click();
   await expect.poll(async () => page.evaluate(() => JSON.parse(localStorage.getItem('ficsit-workspace-v1')!).worlds[0].revision)).toBe(2);
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('ficsit-workspace-v1')!));
-  expect(saved.factories[1].plan.settings.enabledRecipeIds).toEqual([]);
+  expect(saved.factories[1]).toEqual(JSON.parse(JSON.stringify(b)));
+  expect(saved.factories[0].plan.world.revision).toBe(2);
   expect(saved.factories[0].plan.settings.enabledRecipeIds).toContain('iron-plate');
 });
 test('настройка: экспорт в файл, импорт с просмотром и ошибка чужого файла', async ({ page }) => {

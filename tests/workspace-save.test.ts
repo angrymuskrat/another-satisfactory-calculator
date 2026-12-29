@@ -5,6 +5,7 @@ import { createFactory, createWorld, emptyWorkspace, snapshotWorld, type Factory
 import catalogJson from '../packages/game-data/catalog.json';
 import { parseCatalogWorkspace, StaleWorkspaceError } from '../apps/web/src/planStorage';
 import { ApiError, createQueue, foreignSavedAt, guestTimesAfter, parseGuestTimes, rebaseFactory, recordsIo, samePlan, saveFactoryOver, writeOverLatest, type StoredRecords, type WorkspaceIo } from '../apps/web/src/workspaceSave';
+import { DomainError } from '../packages/domain/messages';
 import { openDatabase } from '../apps/api/db';
 import { readWorkspace, writeChanges } from '../apps/api/workspaceStore';
 import { applyWorldUpdate, previewWorldUpdate } from '../packages/domain/worlds';
@@ -27,9 +28,10 @@ const applied = (result: ReturnType<typeof rebaseFactory>) => {
 };
 
 describe('samePlan', () => {
-  it('не зависит от порядка ключей и снимка мира, но видит правку', () => {
+  it('не зависит от порядка ключей, но видит правку и другой снимок мира', () => {
     const { name, ...rest } = steel.plan;
-    expect(samePlan(steel.plan, { ...rest, name, world: undefined })).toBe(true);
+    expect(samePlan(steel.plan, { ...rest, name })).toBe(true);
+    expect(samePlan(steel.plan, { ...steel.plan, world: { ...steel.plan.world!, revision: 2 } })).toBe(false);
     expect(samePlan(steel.plan, withRate(steel, 77).plan)).toBe(false);
   });
 });
@@ -59,13 +61,24 @@ describe('правка одной фабрики поверх свежего п�
     expect(rebaseFactory(replace(remote), steel, withRate(steel, 77))).toEqual({ kind: 'conflict', remote });
   });
 
-  it('изменился только снимок мира — правка ложится со свежим миром', () => {
+  it('мир изменился, фабрика нет: правка ложится со своим прежним снимком и остаётся допустимой', () => {
     const fresh = { ...world, revision: 2, overclockUnlocked: !world.overclockUnlocked };
-    const latest: Workspace = { ...workspace, worlds: [fresh], factories: workspace.factories.map(f => ({ ...f, plan: { ...f.plan, world: snapshotWorld(fresh) } })) };
-    const next = applied(rebaseFactory(latest, steel, withRate(steel, 77)));
-    expect(next.factories[0]!.plan.world).toEqual(snapshotWorld(fresh));
+    const next = applied(rebaseFactory({ ...workspace, worlds: [fresh] }, steel, withRate(steel, 77)));
+    expect(next.factories[0]!.plan.world).toEqual(snapshotWorld(world));
     expect(next.factories[0]!.plan.targets[0]!.rate).toBe(77);
     expect(() => parseCatalogWorkspace(next, catalog)).not.toThrow();
+  });
+
+  it('фабрику обновили по миру в другом месте: снимок — часть фабрики, это конфликт', () => {
+    const fresh = { ...world, revision: 2, overclockUnlocked: !world.overclockUnlocked };
+    const remote = { ...steel, plan: { ...steel.plan, world: snapshotWorld(fresh) } };
+    expect(rebaseFactory({ ...workspace, worlds: [fresh], factories: [remote, motors] }, steel, withRate(steel, 77))).toEqual({ kind: 'conflict', remote });
+  });
+
+  it('метка «нужен пересчёт», поставленная или снятая в другом месте, правкой плана не затирается', () => {
+    const marked = { ...steel, recalculate: true as const };
+    expect(applied(rebaseFactory(replace(marked), steel, withRate(steel, 77))).factories[0]).toMatchObject({ recalculate: true });
+    expect(applied(rebaseFactory(workspace, marked, withRate(marked, 77))).factories[0]).not.toHaveProperty('recalculate');
   });
 
   it('запись прошла, а ответ потерян: следующая правка не конфликтует с нашей же записью', () => {
@@ -182,6 +195,16 @@ describe('запись поверх последней версии', () => {
     expect((await saveFactoryOver(io, outcome.factory, withRate(outcome.factory, 77))).kind).toBe('saved');
   });
 
+  it('отказ проверки по устаревшей копии: после перечитывания та же правка проходит; по свежей — остаётся отказом', async () => {
+    const { io, elsewhere, stored } = storage(workspace);
+    const needsEnglish: WorkspaceIo = { ...io, check: next => { if (next.locale !== 'en') throw new DomainError('worlds.duplicateIds'); return next; } };
+    elsewhere({ ...workspace, locale: 'en' });
+    await writeOverLatest(needsEnglish, current => ({ ...current, factories: current.factories.map(f => f.id === 'steel' ? withRate(f, 77) : f) }));
+    expect(rates(stored())[0]).toBe(77);
+    const never: WorkspaceIo = { ...io, check: () => { throw new DomainError('worlds.duplicateIds'); } };
+    await expect(writeOverLatest(never, current => current)).rejects.toBeInstanceOf(DomainError);
+  });
+
   it('общая правка повторяется поверх перечитанной версии', async () => {
     const { io, elsewhere, stored } = storage(workspace);
     elsewhere(replace(withRate(motors, 55)));
@@ -258,10 +281,12 @@ describe('аккаунт: запись отдельными записями', (
     const mine = tab(), other = tab();
     await saveFactoryOver(other.io, motors, withRate(motors, 55));
     requests.length = 0;
-    await writeOverLatest(mine.io, current => applyWorldUpdate(current, previewWorldUpdate(current, { ...current.worlds[0]!, overclockUnlocked: !current.worlds[0]!.overclockUnlocked })));
+    const faster = (current: Workspace): Workspace => ({ ...applyWorldUpdate(current, previewWorldUpdate(current, { ...current.worlds[0]!, overclockUnlocked: true })),
+      factories: current.factories.map(f => withRate(f, f.plan.targets[0]!.rate + 1)) });
+    await writeOverLatest(mine.io, faster);
     expect(requests.map(r => r === 'read' ? r : 'write')).toEqual(['write', 'read', 'write']);
     const saved = tab().state();
-    expect(rates(saved.workspace)).toEqual([steel.plan.targets[0]!.rate, 55]);
+    expect(rates(saved.workspace)).toEqual([steel.plan.targets[0]!.rate + 1, 56]);
     expect(saved.workspace.worlds[0]!.revision).toBe(2);
     expect(saved.revisions).toEqual({ worlds: { world: 2 }, factories: { steel: 2, motors: 3 } });
   });
@@ -285,14 +310,16 @@ describe('аккаунт: запись отдельными записями', (
     expect(tab().state().workspace.factories.map(f => f.id)).toEqual(['motors']);
   });
 
-  it('отказ проверки при устаревшей копии: перечитывает и повторяет поверх свежего мира', async () => {
+  it('сервер отклонил набор из-за чужого удаления мира: клиент перечитывает и повторяет поверх свежей версии', async () => {
     const { tab, requests, seeded } = server(); await seeded;
+    const setup = tab();
+    await writeOverLatest(setup.io, current => ({ ...current, factories: [] }));
     const mine = tab(), other = tab();
-    await writeOverLatest(other.io, current => applyWorldUpdate(current, previewWorldUpdate(current, { ...current.worlds[0]!, overclockUnlocked: !current.worlds[0]!.overclockUnlocked })));
+    await writeOverLatest(other.io, current => ({ ...current, worlds: [] }));
     requests.length = 0;
     await writeOverLatest(mine.io, current => ({ ...current, factories: [...current.factories, createFactory(named('Новая'), 'new', current.worlds[0])] }));
     expect(requests.map(r => r === 'read' ? r : 'write')).toEqual(['write', 'read', 'read', 'write']);
-    expect(tab().state().workspace.factories.map(f => f.id)).toEqual(['steel', 'motors', 'new']);
+    expect(tab().state().workspace.factories.map(f => [f.id, f.worldId])).toEqual([['new', null]]);
   });
 
   it('отказ проверки при свежей копии — ошибка сервера, без повтора', async () => {
@@ -305,33 +332,6 @@ describe('аккаунт: запись отдельными записями', (
     expect(mine.state()).toBe(before);
   });
 
-  it('устаревшая копия соседней фабрики: локальный отказ проверки ведёт к перечитыванию, допустимая правка сохраняется', async () => {
-    const node = { id: 'shared-iron', name: 'Северное железо', itemId: 'iron-ore', limit: 100 };
-    const quota = (factory: Factory, limit: number, rate = 10): Factory => {
-      const plan = structuredClone(factory.plan);
-      plan.targets[0]!.rate = rate;
-      plan.sources = [{ id: 'quota', name: 'Квота', itemId: node.itemId, kind: 'flow', limit, count: 1, purity: 1, minerId: '', clock: 100, sharedNodeId: node.id, importPower: null }];
-      return { ...factory, plan };
-    };
-    const { tab, requests, seeded } = server(); await seeded;
-    const setup = tab();
-    await writeOverLatest(setup.io, current => {
-      const shared = { ...current.worlds[0]!, revision: 2, resourceNodes: [node] };
-      return { ...current, worlds: [shared], factories: [quota(steel, 60), quota(motors, 40)].map(f => ({ ...f, plan: { ...f.plan, world: snapshotWorld(shared) } })) };
-    });
-    const mine = tab(), other = tab();
-    const [mySteel, theirMotors] = mine.state().workspace.factories;
-    expect((await saveFactoryOver(other.io, theirMotors!, quota(theirMotors!, 10))).kind).toBe('saved');
-    const edited = quota(mySteel!, 60, 77);
-    expect((await saveFactoryOver(mine.io, mySteel!, edited)).kind).toBe('saved');
-    requests.length = 0;
-    expect((await saveFactoryOver(mine.io, edited, quota(edited, 90, 77))).kind).toBe('saved');
-    expect(requests.map(r => r === 'read' ? r : 'write')).toEqual(['read', 'write']);
-    expect(tab().state().workspace.factories.map(f => f.plan.sources[0]!.limit)).toEqual([90, 10]);
-    expect((await saveFactoryOver(mine.io, quota(edited, 90, 77), quota(edited, 91, 77))).kind).toBe('invalid');
-    expect(tab().state().workspace.factories.map(f => f.plan.sources[0]!.limit)).toEqual([90, 10]);
-  });
-
   it('время чужой правки: известно после конфликта, но не выдаётся за него время собственной записи', async () => {
     const { tab, seeded } = server(); await seeded;
     const mine = tab(), other = tab(), late = tab();
@@ -340,7 +340,7 @@ describe('аккаунт: запись отдельными записями', (
     expect((await saveFactoryOver(mine.io, steel, withRate(steel, 77))).kind).toBe('conflict');
     expect(mine.foreignAt('steel')).toBe(theirs);
     expect(mine.foreignAt('motors')).toBe(mine.state().savedAt.factories.motors);
-    await writeOverLatest(late.io, current => applyWorldUpdate(current, previewWorldUpdate(current, { ...current.worlds[0]!, overclockUnlocked: !current.worlds[0]!.overclockUnlocked })));
+    await writeOverLatest(late.io, current => ({ ...current, factories: current.factories.map(f => f.id === 'steel' ? { ...f, recalculate: true as const } : f) }));
     expect(late.state().savedAt.factories.steel).not.toBe(theirs);
     expect((await saveFactoryOver(late.io, steel, withRate(steel, 77))).kind).toBe('conflict');
     expect(late.foreignAt('steel')).toBeNull();

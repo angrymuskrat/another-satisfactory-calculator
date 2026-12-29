@@ -14,6 +14,11 @@ import { errorText } from './i18n/errorText';
 import { lazyText, LocalizedError, type LazyText } from './i18n/localized';
 import { gameName, nameCollator } from './i18n/gameNames';
 import { samePlan } from './workspaceSave';
+import { prepareFactoryUpdate, sameSnapshotContent, type SnapshotDiff } from '../../../packages/domain/factoryWorld';
+import { sameRecord } from '../../../packages/domain/workspaceChanges';
+import { snapshotWorld, type Factory, type World } from '../../../packages/domain/worlds';
+import { DomainError } from '../../../packages/domain/messages';
+import { FactoryUpdatePreview } from './FactoryUpdate';
 
 export interface RecipeSetupProps {
   catalog: Catalog; plan: Plan; setPlan: Dispatch<SetStateAction<Plan>>;
@@ -39,6 +44,44 @@ export function RecipeSetup({ catalog, plan, setPlan, store, transact, activeFac
   // Только мир: автосохранение меняет фабрики, и просмотр от этого не устаревает.
   const worldSignature = JSON.stringify(world);
   const previewWorld = useRef<string | undefined>('');
+  const behind = !!world && !!plan.world && !sameSnapshotContent(plan.world, snapshotWorld(world));
+  // Список показан для плана и мира на момент просмотра: после их изменения он недействителен и убирается.
+  const reviewKey = JSON.stringify(plan) + worldSignature;
+  const [reviewedUpdate, setUpdate] = useState<{ diff: SnapshotDiff; key: string } | null>(null);
+  const update = reviewedUpdate?.key === reviewKey ? reviewedUpdate.diff : null;
+  const updateTrigger = useRef<HTMLButtonElement | null>(null);
+  // Полоса отставания исчезает вместе с кнопкой, поэтому итог остаётся на её месте и получает фокус.
+  const [updateDone, setUpdateDone] = useState<LazyText | null>(null);
+  const updateStatus = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { if (updateDone) updateStatus.current?.focus(); }, [updateDone]);
+  const updated = (current: Plan, from: World) => prepareFactoryUpdate(catalog, { id: activeFactoryId ?? '', name: current.name, worldId: from.id, plan: current }, from);
+  const reviewUpdate = (button: HTMLButtonElement) => {
+    if (!world) return;
+    setError(null); setMessage(null); setUpdateDone(null); updateTrigger.current = button;
+    try { setUpdate({ diff: updated(plan, world).diff, key: reviewKey }); } catch (e) { setError(lazyText(m => errorText(e, m, m.factoryUpdate.failed))); }
+  };
+  const applyUpdate = async () => {
+    if (!world || !update || inFlight.current) return;
+    inFlight.current = true; setSaving(true); setError(null);
+    try {
+      let next: Factory = updated(plan, world).factory;
+      // Показанный список должен совпасть с тем, что будет записано: мир мог измениться после просмотра.
+      const reviewed = (diff: SnapshotDiff) => { if (!sameRecord(diff, update)) throw new LocalizedError(m => m.recipeSetup.stalePreviewError); };
+      if (activeFactoryId) {
+        await transact(current => {
+          const fresh = current.worlds.find(w => w.id === world.id), stored = current.factories.find(f => f.id === activeFactoryId);
+          if (!fresh || !stored) throw new DomainError('recipeProgress.worldStale');
+          const result = prepareFactoryUpdate(catalog, stored, fresh);
+          reviewed(result.diff);
+          next = result.factory;
+          return { ...current, factories: current.factories.map(f => f.id === activeFactoryId ? next : f) };
+        });
+      } else reviewed(updated(plan, world).diff);
+      setPlan(current => samePlan(current, plan) ? next.plan : current);
+      setUpdate(null); { const recalculate = !!next.recalculate; setUpdateDone(lazyText(m => m.factoryUpdate.applied(recalculate))); }
+    } catch (e) { setError(lazyText(m => errorText(e, m, m.factoryUpdate.failed))); }
+    finally { inFlight.current = false; setSaving(false); }
+  };
   useEffect(() => { setIds((JSON.parse(signature) as string[]).filter(id => selectable.some(u => u.id === id))); setPreview(null); }, [signature, selectable, plan.world?.id]);
   useEffect(() => { if (preview) previewRegion.current?.focus(); }, [preview]);
   const change = (values: string[], on: boolean) => {
@@ -115,11 +158,17 @@ export function RecipeSetup({ catalog, plan, setPlan, store, transact, activeFac
     const found = (kind === 'belt' ? catalog.belts : catalog.pipes).find(entry => entry.id === id);
     return found ? gameName(kind, found.id, found.name) : '';
   };
-  const affected = world ? store.workspace.factories.filter(f => f.worldId === world.id) : [];
-  return <details className="panel recipe-setup"><summary>{t.recipeSetup.title}</summary>
+  const others = world ? store.workspace.factories.filter(f => f.worldId === world.id && f.id !== activeFactoryId).length : 0;
+  return <>{!behind && updateDone && <section className="panel recipe-setup-behind"><p role="status" tabIndex={-1} ref={updateStatus}>{updateDone.render(t)}</p></section>}
+  {behind && world && <section className="panel recipe-setup-behind">
+    <p>{t.recipeSetup.behindNotice(world.name)}</p>
+    <div className="setup-actions"><button type="button" className="secondary-button" disabled={saving || store.busy || !store.ready} onClick={e => reviewUpdate(e.currentTarget)}>{t.recipeSetup.reviewUpdate}</button></div>
+    {update && <FactoryUpdatePreview catalog={catalog} worldName={world.name} diff={update} busy={saving || store.busy} onApply={() => void applyUpdate()} onCancel={() => { setUpdate(null); updateTrigger.current?.focus(); }} />}
+    {error && <p role="alert" className="form-error">{error.render(t)}</p>}
+  </section>}<details className="panel recipe-setup"><summary>{t.recipeSetup.title}</summary>
     <p>{t.recipeSetup.intro}</p>
     <p className="hint">{world ? t.recipeSetup.scopeWorld(world.name) : plan.world ? t.recipeSetup.scopeSnapshot : t.recipeSetup.scopePlan}</p>
-    <fieldset disabled={saving || store.busy || !store.ready}>
+    <fieldset disabled={saving || store.busy || !store.ready || behind}>
       <legend>{t.recipeSetup.selectionLegend(ids.length)}</legend>
       <div className="setup-actions"><button type="button" className="secondary-button" onClick={exportFile}>{t.recipeSetup.exportFile}</button>
         <button type="button" className="secondary-button" ref={importButton} onClick={() => fileInput.current?.click()}>{t.recipeSetup.importFile}</button>
@@ -144,7 +193,7 @@ export function RecipeSetup({ catalog, plan, setPlan, store, transact, activeFac
       <p className="hint">{t.recipeSetup.alternativesButtonHint}</p>
       <p className="hint">{t.recipeSetup.replaceHint}</p>
     </fieldset>
-    {preview && <section className="setup-preview" tabIndex={-1} ref={previewRegion} aria-label={t.recipeSetup.previewLabel}>
+    {preview && !behind && <section className="setup-preview" tabIndex={-1} ref={previewRegion} aria-label={t.recipeSetup.previewLabel}>
       <h2>{preview.importedFrom ? t.recipeSetup.importTitle(preview.importedFrom.name) : preview.operation === 'replace' ? t.recipeSetup.replaceTitle : t.recipeSetup.addTitle}</h2>
       {preview.importedFrom && <p>{t.recipeSetup.importStats(preview.plan.recipeProgress?.unlockIds.length ?? 0, preview.plan.settings.clock, Object.keys(preview.plan.settings.buildingLimits ?? {}).length)}
         {preview.importedFrom.catalogVersion !== catalog.version && t.recipeSetup.importVersionNote(preview.importedFrom.catalogVersion, catalog.version)}</p>}
@@ -156,8 +205,8 @@ export function RecipeSetup({ catalog, plan, setPlan, store, transact, activeFac
       {preview.plan.world && plan.world && <>
         {diff(plan.world.unlockedRecipeIds, preview.plan.world.unlockedRecipeIds, recipeName, t.recipeSetup.diffWorldRecipes)}
         {diff(plan.world.unlockedBuildingIds, preview.plan.world.unlockedBuildingIds, buildingName, t.recipeSetup.diffWorldBuildings)}
-        <p>{t.recipeSetup.worldOverclock(preview.plan.world.overclockUnlocked, affected.length, affected.map(f => f.name))}</p>
-        {world && <p>{t.recipeSetup.worldAppliesAll}</p>}
+        <p>{t.recipeSetup.worldOverclock(preview.plan.world.overclockUnlocked)}</p>
+        {world && <p>{t.recipeSetup.worldScope(world.name, !!activeFactoryId, others)}</p>}
       </>}
       {preview.alternatives === 'all' && <p>{t.recipeSetup.eligibleAlternatives(preview.eligibleAlternatives.length)}</p>}
       {!!preview.unknownAlternatives.length && <details><summary>{t.recipeSetup.unknownAlternatives(preview.unknownAlternatives.length)}</summary><p>{preview.unknownAlternatives.map(recipeName).join(', ')}</p></details>}
@@ -166,6 +215,6 @@ export function RecipeSetup({ catalog, plan, setPlan, store, transact, activeFac
       <div className="setup-actions"><button type="button" className="primary-button" disabled={stale || saving || store.busy} onClick={() => void apply()}>{t.recipeSetup.apply}</button>
         <button type="button" className="secondary-button" disabled={saving} onClick={() => { setPreview(null); trigger.current?.focus(); }}>{t.recipeSetup.cancelPreview}</button></div>
     </section>}
-    {error && <p role="alert" className="form-error">{error.render(t)}</p>}{message && <p role="status">{message.render(t)}</p>}
-  </details>;
+    {error && !behind && <p role="alert" className="form-error">{error.render(t)}</p>}{message && <p role="status">{message.render(t)}</p>}
+  </details></>;
 }

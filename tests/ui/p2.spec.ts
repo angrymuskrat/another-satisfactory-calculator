@@ -72,7 +72,7 @@ test('скважина, заметки, резерв и мощность сох�
   await expect(page.locator('.utilization')).toContainText('Скважина');
 });
 
-test('квоты двух фабрик не могут превысить общий узел при сохранении', async ({ page }) => {
+test('сумма квот двух фабрик выше общего узла сохраняется и показана на странице миров', async ({ page }) => {
   const plan = createDefaultPlan(catalog); plan.settings.objective = 'smooth-power'; plan.name = 'Первая';
   const world = { ...createWorld(catalog, 'Общий мир', 'shared', plan), resourceNodes: [{ id: 'iron-node', name: 'Северный узел', itemId: 'iron-ore', limit: 120 }] };
   plan.sources = [{ id: 'quota', itemId: 'iron-ore', kind: 'flow', limit: 70, count: 1, purity: 1, minerId: '', clock: 100, sharedNodeId: 'iron-node' }];
@@ -84,12 +84,18 @@ test('квоты двух фабрик не могут превысить общ
   await page.getByRole('button', { name: 'Миры и фабрики', exact: true }).click();
   await page.getByRole('button', { name: 'Открыть Первая', exact: true }).click();
   await page.getByRole('button', { name: 'Цели и ограничения', exact: true }).click();
+  const quota = () => page.evaluate(() => JSON.parse(localStorage.getItem('ficsit-workspace-v1')!).factories[0].plan.sources[0].limit);
   await page.getByLabel('Квота общего узла quota', { exact: true }).fill('90');
-  await expect(page.getByRole('alert')).toContainText('превышает');
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ficsit-workspace-v1')!).factories[0].plan.sources[0].limit)).toBe(70);
+  await expect.poll(quota).toBe(90);
+  await expect(page.locator('.save-status')).toContainText('Сохранено');
+  await expect(page.locator('.save-problem')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Миры и фабрики', exact: true }).click();
+  await expect(page.locator('.worlds-view').getByRole('alert')).toHaveText('Сумма квот общего узла «Северный узел» (130) превышает его лимит (120). Фабрики: Первая, Вторая.');
   await page.getByRole('button', { name: 'Цели и ограничения', exact: true }).click();
   await page.getByLabel('Квота общего узла quota', { exact: true }).fill('80');
-  await expect.poll(async () => page.evaluate(() => JSON.parse(localStorage.getItem('ficsit-workspace-v1')!).factories[0].plan.sources[0].limit)).toBe(80);
+  await expect.poll(quota).toBe(80);
+  await page.getByRole('button', { name: 'Миры и фабрики', exact: true }).click();
+  await expect(page.locator('.worlds-view').getByRole('alert')).toHaveCount(0);
   await page.getByRole('button', { name: 'Цели и ограничения', exact: true }).click();
   await page.getByLabel('Тип источника 1', { exact: true }).selectOption('well');
   await page.getByLabel('Общий узел источника quota', { exact: true }).selectOption('iron-node');

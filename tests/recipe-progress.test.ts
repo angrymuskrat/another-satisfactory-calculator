@@ -6,6 +6,7 @@ import { createWorld, snapshotWorld, createFactory, emptyWorkspace, parseWorkspa
 import { parsePlan } from '../packages/domain/validation';
 import { parseCatalogPlan } from '../packages/domain/worldPlanValidation';
 import { render, rendered } from './renderError';
+import { factoryLag } from '../packages/domain/factoryWorld';
 import { buildRecipeProgress, prepareRecipeSetup, prepareDiskSetup, applyRecipeSetup, prepareWorkspaceRecipeSetup } from '../packages/domain/recipeProgress';
 
 const catalog = catalogJson as Catalog;
@@ -99,7 +100,47 @@ describe('быстрая настройка рецептов', () => {
     expect(update.plan.targets[0].rate).toBe(123);
     expect(update.plan.world!.revision).toBe(2);
     expect(parseWorkspace(JSON.parse(JSON.stringify(update.workspace)))).toEqual(update.workspace);
-    expect(rendered(() => prepareWorkspaceRecipeSetup(update.workspace, current, setup, 'a'))).toMatch(/устарел|изменил/);
+    expect(update.workspace.factories[1]).toEqual(workspace.factories[1]);
+    expect(rendered(() => prepareWorkspaceRecipeSetup(update.workspace, current, setup, 'a'))).toMatch(/обновите.*по миру/i);
+  });
+  it('меняет мир и открытую фабрику; вторая фабрика не изменена и становится отставшей', () => {
+    const world = createWorld(catalog, 'Общий', 'w');
+    const original = createDefaultPlan(catalog); original.settings.enabledRecipeIds = ['screw'];
+    const workspace = { ...emptyWorkspace(catalog.version), worlds: [world], factories: [createFactory(original, 'a', world), createFactory({ ...original, name: 'Вторая' }, 'b', world)] };
+    const current = structuredClone(workspace.factories[0].plan);
+    const update = prepareWorkspaceRecipeSetup(workspace, current, prepareRecipeSetup(catalog, current, hub(0), 'add', 'none'), 'a');
+    const [fresh] = update.workspace.worlds, [mine, other] = update.workspace.factories;
+    expect(fresh.revision).toBe(2);
+    expect(fresh.unlockedRecipeIds).toContain('iron-plate');
+    expect(mine.plan.world).toEqual(snapshotWorld(fresh));
+    expect(mine.plan.settings.enabledRecipeIds).toEqual(expect.arrayContaining(['screw', 'iron-plate']));
+    expect(other).toEqual(workspace.factories[1]);
+    expect(factoryLag(catalog, mine, fresh).behind).toBe(false);
+    expect(factoryLag(catalog, other, fresh)).toMatchObject({ behind: true, empty: false });
+    expect(parseWorkspace(JSON.parse(JSON.stringify(update.workspace)))).toEqual(update.workspace);
+  });
+  it('в отставшей фабрике отказывает и просит сначала обновить её по миру; переименование мира отставанием не считается', () => {
+    const world = createWorld(catalog, 'Общий', 'w');
+    const original = createDefaultPlan(catalog); original.settings.enabledRecipeIds = ['screw'];
+    const workspace = { ...emptyWorkspace(catalog.version), worlds: [world], factories: [createFactory(original, 'a', world)] };
+    const current = structuredClone(workspace.factories[0].plan);
+    const setup = prepareRecipeSetup(catalog, current, hub(0), 'add', 'none');
+    const renamed = { ...workspace, worlds: [{ ...world, name: 'Иначе', revision: 2 }] };
+    expect(prepareWorkspaceRecipeSetup(renamed, current, setup, 'a').workspace.worlds[0].revision).toBe(3);
+    const opened = { ...workspace, worlds: [{ ...world, unlockedRecipeIds: ['iron-plate'], revision: 2 }] };
+    let thrown: unknown;
+    try { prepareWorkspaceRecipeSetup(opened, current, setup, 'a'); } catch (error) { thrown = error; }
+    expect(thrown).toMatchObject({ code: 'recipeProgress.factoryBehind' });
+    expect(render({ code: 'recipeProgress.factoryBehind' })).toMatch(/обновите.*по миру/i);
+  });
+  it('план без фабрики меняет только мир и свой снимок', () => {
+    const world = createWorld(catalog, 'Общий', 'w');
+    const original = createDefaultPlan(catalog); original.settings.enabledRecipeIds = ['screw'];
+    const workspace = { ...emptyWorkspace(catalog.version), worlds: [world], factories: [createFactory(original, 'a', world)] };
+    const draft = structuredClone(workspace.factories[0].plan);
+    const update = prepareWorkspaceRecipeSetup(workspace, draft, prepareRecipeSetup(catalog, draft, hub(0), 'add', 'none'), null);
+    expect(update.workspace.factories).toEqual(workspace.factories);
+    expect(update.plan.world).toEqual(snapshotWorld(update.workspace.worlds[0]));
   });
   it('устаревший просмотр не перезаписывает изменённый план', () => {
     const plan = createDefaultPlan(catalog), setup = prepareRecipeSetup(catalog, plan, hub(0), 'replace', 'none');

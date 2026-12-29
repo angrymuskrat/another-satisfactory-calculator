@@ -4,7 +4,8 @@ import { createDefaultPlan } from '../packages/domain/defaults';
 import type { Catalog, Plan } from '../packages/domain/types';
 import { parsePlan } from '../packages/domain/validation';
 import { parseCatalogPlan } from '../packages/domain/worldPlanValidation';
-import { applyWorldUpdate, createFactory, createWorld, emptyWorkspace, mergeWorkspace, parseWorkspace, previewWorldUpdate } from '../packages/domain/worlds';
+import { applyWorldUpdate, createFactory, createWorld, emptyWorkspace, mergeWorkspace, parseWorkspace, previewWorldUpdate, snapshotWorld } from '../packages/domain/worlds';
+import { sharedQuotaExcess } from '../packages/domain/factoryWorld';
 import { effectivePlan } from '../packages/domain/availability';
 import { rendered } from './renderError';
 
@@ -13,7 +14,7 @@ const node = { id: 'shared-iron', name: 'Северное железо', itemId:
 
 function sharedPlan(worldId = 'world-1', quota = 60): Plan {
   const base = createDefaultPlan(catalog);
-  const world = { ...createWorld(catalog, 'Мир', worldId, base), resourceNodes: [{ ...node }] };
+  const world = snapshotWorld({ ...createWorld(catalog, 'Мир', worldId, base), resourceNodes: [{ ...node }] });
   return {
     ...base,
     world,
@@ -45,13 +46,16 @@ describe('общие конечные ресурсы мира', () => {
     const plan = sharedPlan('world-1', 80); plan.sources.push({ ...plan.sources[0], id: 'duplicate-allocation' });
     expect(rendered(() => effectivePlan(catalog, plan))).toMatch(/квот.*лимит/i);
   });
-  it('сохраняет квоты разных фабрик, пока их сумма не превышает лимит узла', () => {
+  it('сохраняет квоты разных фабрик; превышение суммы не мешает сохранению и перечислено', () => {
     expect(parseWorkspace(sharedWorkspace()).factories.map(f => f.plan.sources[0].limit)).toEqual([60, 40]);
+    expect(sharedQuotaExcess(sharedWorkspace())).toEqual([]);
     const decimals = sharedWorkspace(0.1, 0.2);
     decimals.worlds[0].resourceNodes![0].limit = 0.3;
     decimals.factories.forEach(factory => { factory.plan.world!.resourceNodes![0].limit = 0.3; });
     expect(parseWorkspace(decimals).factories).toHaveLength(2);
-    expect(rendered(() => parseWorkspace(sharedWorkspace(80, 50)))).toMatch(/квот.*лимит/i);
+    expect(sharedQuotaExcess(decimals)).toEqual([]);
+    const over = parseWorkspace(sharedWorkspace(80, 50));
+    expect(sharedQuotaExcess(over)).toEqual([{ worldId: 'world-1', node, allocated: 130, factoryIds: ['factory-1', 'factory-2'] }]);
   });
 
   it('отклоняет ссылку без мира, отсутствующий узел и несовместимый источник', () => {
@@ -71,12 +75,15 @@ describe('общие конечные ресурсы мира', () => {
     expect(rendered(() => parseWorkspace(mined))).toMatch(/внешн.*поток/i);
   });
 
-  it('не применяет уменьшение лимита мира ниже уже сохранённых квот', () => {
+  it('уменьшение лимита мира ниже сохранённых квот применяется, фабрики не меняются, превышение перечислено', () => {
     const workspace = sharedWorkspace(70, 40);
     const preview = previewWorldUpdate(workspace, { ...workspace.worlds[0], resourceNodes: [{ ...node, limit: 100 }] });
     expect(preview.resources.changed[0]).toMatchObject({ before: { limit: 120 }, after: { limit: 100 } });
-    expect(rendered(() => applyWorldUpdate(workspace, preview))).toMatch(/квот.*лимит/i);
-    expect(workspace.worlds[0].resourceNodes?.[0].limit).toBe(120);
+    const lowered = applyWorldUpdate(workspace, preview);
+    expect(lowered.worlds[0].resourceNodes?.[0].limit).toBe(100);
+    expect(lowered.factories).toEqual(workspace.factories);
+    expect(sharedQuotaExcess(lowered)).toEqual([{ worldId: 'world-1', node: { ...node, limit: 100 }, allocated: 110, factoryIds: ['factory-1', 'factory-2'] }]);
+    expect(() => effectivePlan(catalog, lowered.factories[0].plan)).not.toThrow();
   });
 
   it('при импорте remap-ит ID узла и ссылки фабрик на одну новую копию', () => {

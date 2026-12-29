@@ -127,12 +127,13 @@ describe('API миров и фабрик', () => {
     expect((await readStored(instance, a.cookie)).workspace).toEqual(workspace);
     expect((await instance.inject({ ...changesRequest(a.cookie, a.user.id, changes), headers: { cookie: a.cookie, origin: 'https://evil.example' } })).statusCode).toBe(403);
   });
-  it('набор из мира и его фабрик применяется целиком, а правка одной из них от прежнего состояния получает конфликт', async () => {
+  it('набор из мира и двух фабрик применяется целиком, а правка одной из них от прежнего состояния получает конфликт', async () => {
     const instance = app(); const { cookie, user } = await register(instance);
     const workspace = worldFixture();
     await saveWorkspace(instance, cookie, workspace);
     const stored = await readStored(instance, cookie);
     const next = applyWorldUpdate(workspace, previewWorldUpdate(workspace, { ...workspace.worlds[0], unlockedRecipeIds: [] }));
+    for (const factory of next.factories.slice(0, 2)) factory.name = factory.plan.name = `${factory.name} у реки`;
     const renamed = structuredClone(workspace); renamed.factories[0].name = renamed.factories[0].plan.name = 'Своя правка';
     const responses = await Promise.all([next, renamed].map(after => instance.inject(changesRequest(cookie, user.id, diffWorkspace(stored.workspace, after, stored.revisions)))));
     expect(responses.map(r => r.statusCode)).toEqual([200, 409]);
@@ -148,12 +149,12 @@ describe('API миров и фабрик', () => {
     await saveWorkspace(instance, cookie, workspace);
     const before = await readStored(instance, cookie);
     const missing = structuredClone(workspace); missing.worlds = [];
-    const stale = structuredClone(workspace); stale.worlds[0].revision++;
+    const stale = structuredClone(workspace); stale.factories[0].plan.world!.revision++;
     const badRecipe = structuredClone(workspace); badRecipe.factories[0].plan.settings.enabledRecipeIds.push('unknown-recipe');
     const otherCatalog = structuredClone(workspace); otherCatalog.worlds.push({ ...createWorld(worldCatalog, 'Чужой каталог', 'other'), catalogVersion: 'unknown' });
     const expected = [
       ['worlds.factoryWorldMissing', 'Мир фабрики отсутствует.'],
-      ['worlds.snapshotMismatch', 'Snapshot фабрики не совпадает с действующим миром.'],
+      ['worlds.snapshotMismatch', 'Снимок мира в фабрике не относится к её миру или новее него.'],
       ['worldPlanValidation.unknownIds', 'В плане есть неизвестные предметы, рецепты, здания или веса сырья.'],
       ['worlds.worldCatalogsDiffer', 'Версии каталогов миров отличаются.'],
     ];

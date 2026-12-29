@@ -8,7 +8,8 @@ const id = z.string().min(1).max(200);
 const revision = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER - 1);
 export const worldSchema = worldSnapshotSchema.extend({ revision, name: z.string().trim().min(1).max(120), catalogVersion: id });
 export type World = z.infer<typeof worldSchema>;
-export interface Factory { id: string; name: string; worldId: string | null; plan: Plan }
+/** `recalculate` — набор рецептов, зданий или транспорта изменён обновлением по миру или переносом, а расчёт после этого не проходил. */
+export interface Factory { id: string; name: string; worldId: string | null; plan: Plan; recalculate?: true }
 export interface Workspace { schemaVersion: 1; catalogVersion: string; worlds: World[]; factories: Factory[]; locale?: string }
 export const emptyWorkspace = (catalogVersion: string): Workspace => ({ schemaVersion: 1, catalogVersion, worlds: [], factories: [] });
 export function snapshotWorld(world: World): WorldSnapshot {
@@ -31,8 +32,9 @@ export function createWorld(catalog: Catalog, name: string, worldId: string, pla
 }
 export function createFactory(plan: Plan, factoryId: string, world?: World): Factory {
   const copy = structuredClone(plan);
-  if (world) copy.world = snapshotWorld(world);
-  else delete copy.world;
+  // Снимок этого же мира остаётся как есть: копия отставшей фабрики не получает открытий мира молча.
+  if (world && copy.world?.id !== world.id) copy.world = snapshotWorld(world);
+  else if (!world) delete copy.world;
   return { id: factoryId, name: copy.name, worldId: world?.id ?? null, plan: copy };
 }
 export function validateWorldCatalog(world: WorldSnapshot, catalog: Catalog) {
@@ -73,7 +75,7 @@ export function grantWorldUnlocks(catalog: Catalog, world: World, selectedIds: s
 }
 const workspaceSchema = z.strictObject({ schemaVersion: z.literal(1), catalogVersion: id, locale: z.string().min(1).max(35).optional(),
   worlds: z.array(worldSchema).max(100),
-  factories: z.array(z.strictObject({ id, name: z.string().trim().min(1).max(120), worldId: id.nullable(), plan: z.unknown() })).max(500),
+  factories: z.array(z.strictObject({ id, name: z.string().trim().min(1).max(120), worldId: id.nullable(), plan: z.unknown(), recalculate: z.literal(true).optional() })).max(500),
 });
 // Валидация графа обязательна и для API, и для импорта: ссылка никогда не указывает на чужой/отсутствующий мир.
 export function parseWorkspace(value: unknown, parse: (value: unknown) => Plan = parsePlan): Workspace {
@@ -85,7 +87,8 @@ export function parseWorkspace(value: unknown, parse: (value: unknown) => Plan =
     if (plan.catalogVersion !== data.catalogVersion || plan.name !== f.name) throw new DomainError('worlds.factoryMismatch');
     const world = data.worlds.find(w => w.id === f.worldId);
     if (f.worldId !== null && !world) throw new DomainError('worlds.factoryWorldMissing');
-    if (world ? JSON.stringify(worldSnapshotSchema.parse(plan.world)) !== JSON.stringify(worldSnapshotSchema.parse(snapshotWorld(world))) : plan.world !== undefined) throw new DomainError('worlds.snapshotMismatch');
+    // Прежние ревизии мира не хранятся, поэтому содержимое старого снимка сверить не с чем: проверяется только, чей он и не из будущего ли.
+    if (world ? plan.world?.id !== world.id || plan.world.revision > world.revision : plan.world !== undefined) throw new DomainError('worlds.snapshotMismatch');
     return { ...f, plan };
   });
   const workspace = { ...data, factories };
@@ -122,32 +125,26 @@ export function previewWorldUpdate(workspace: Workspace, draft: World) {
 export function applyWorldUpdate(workspace: Workspace, preview: ReturnType<typeof previewWorldUpdate>): Workspace {
   const current = workspace.worlds.find(w => w.id === preview.before.id);
   if (!current || JSON.stringify(current) !== JSON.stringify(preview.before)) throw new DomainError('worlds.previewStale');
-  if (JSON.stringify(workspace.factories.filter(f => f.worldId === current.id).map(f => ({ id: f.id, name: f.name }))) !== JSON.stringify(preview.factories)) throw new DomainError('worlds.factoriesChanged');
-  return parseWorkspace({ ...workspace,
-    worlds: workspace.worlds.map(w => w.id === current.id ? structuredClone(preview.after) : w),
-    factories: workspace.factories.map(f => f.worldId === current.id ? { ...f, plan: { ...f.plan, world: snapshotWorld(preview.after) } } : f),
-  });
+  return parseWorkspace({ ...workspace, worlds: workspace.worlds.map(w => w.id === current.id ? structuredClone(preview.after) : w) });
 }
 // Импорт добавляет копии с новыми ID, поэтому коллизия не перезаписывает ни один существующий план.
 export function mergeWorkspace(workspace: Workspace, imported: Workspace, newId: () => string): Workspace {
   if (workspace.catalogVersion !== imported.catalogVersion) throw new DomainError('worlds.workspaceCatalogsDiffer');
   const ids = new Map(imported.worlds.map(w => [w.id, newId()]));
   const nodeIds = new Map<string, string>();
-  const worlds = imported.worlds.map(w => {
-    const copy = { ...structuredClone(w), id: ids.get(w.id)! };
-    if (!w.resourceNodes) return copy;
-    return { ...copy, resourceNodes: w.resourceNodes.map(node => {
-      const id = newId(); nodeIds.set(`${w.id}\u0000${node.id}`, id);
-      return { ...node, id };
-    }) };
-  });
+  // Узел, удалённый из мира, может остаться в снимке отставшей фабрики: ему тоже нужен новый ID, один на мир.
+  const nodeId = (worldId: string, id: string) => { const key = `${worldId}\u0000${id}`; if (!nodeIds.has(key)) nodeIds.set(key, newId()); return nodeIds.get(key)!; };
+  const renamed = <T extends { id: string; resourceNodes?: { id: string }[] }>(world: T, worldId: string): T => ({ ...structuredClone(world), id: ids.get(worldId)!,
+    ...(world.resourceNodes && { resourceNodes: world.resourceNodes.map(node => ({ ...node, id: nodeId(worldId, node.id) })) }) });
+  const worlds = imported.worlds.map(w => renamed(w, w.id));
   const factories = imported.factories.map(f => {
     const world = worlds.find(w => w.id === ids.get(f.worldId ?? ''));
     const plan = structuredClone(f.plan);
-    if (f.worldId !== null) plan.sources = plan.sources.map(source => source.sharedNodeId ? {
-      ...source, sharedNodeId: nodeIds.get(`${f.worldId}\u0000${source.sharedNodeId}`) ?? source.sharedNodeId,
-    } : source);
-    return createFactory(plan, newId(), world);
+    if (f.worldId !== null) {
+      plan.sources = plan.sources.map(source => source.sharedNodeId ? { ...source, sharedNodeId: nodeId(f.worldId!, source.sharedNodeId) } : source);
+      if (plan.world) plan.world = renamed(plan.world, f.worldId);
+    }
+    return { ...createFactory(plan, newId(), world), ...(f.recalculate && { recalculate: true as const }) };
   });
   return parseWorkspace({ ...workspace, worlds: [...workspace.worlds, ...worlds], factories: [...workspace.factories, ...factories] });
 }

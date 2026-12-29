@@ -84,8 +84,6 @@ export function useFactoryAutosave({ catalog, store, factoryId, setFactoryId, pl
     current.base = outcome.factory; current.sent = written ? [] : current.sent.filter(plan => !samePlan(plan, mine));
     if (current.handled === mine) dropCopy(current, mine);
     else keepCopy(current);
-    const { world } = outcome.factory.plan;
-    if (session.current === current) setPlan(shown => JSON.stringify(shown.world) === JSON.stringify(world) ? shown : { ...shown, world });
     return outcome;
   }
 
@@ -108,7 +106,7 @@ export function useFactoryAutosave({ catalog, store, factoryId, setFactoryId, pl
     if (unsaved && edited && !samePlan(unsaved.plan, factory.plan)) {
       current.base = { ...factory, name: unsaved.base.name, plan: unsaved.base };
       current.sent = unsaved.sent ?? [];
-      current.handled = { ...unsaved.plan, world: factory.plan.world };
+      current.handled = unsaved.plan;
       current.copied = unsaved.plan;
       keepCopy(current);
       current.saver.change(current.handled);

@@ -2,7 +2,7 @@ import { ZodError } from 'zod';
 import { DomainError } from '../../../packages/domain/messages';
 import type { Plan } from '../../../packages/domain/types';
 import { diffWorkspace, sameRecord, type RecordRevisions, type RecordTimes, type WorkspaceChanges } from '../../../packages/domain/workspaceChanges';
-import { snapshotWorld, type Factory, type Workspace } from '../../../packages/domain/worlds';
+import type { Factory, Workspace } from '../../../packages/domain/worlds';
 import type { SaveOutcome } from './factoryAutosave';
 import type { Messages } from './i18n';
 import { LocalizedError } from './i18n/localized';
@@ -13,9 +13,9 @@ export class ApiError extends LocalizedError {
   constructor(readonly status: number, readonly code: string | undefined, render: (t: Messages) => string) { super(render); }
 }
 
-/** Снимок мира не сравнивается: он меняется правкой мира, а не фабрики. */
+/** Снимок мира — часть плана: его меняет только обновление самой фабрики по миру. */
 export function samePlan(a: Plan, b: Plan): boolean {
-  return canonicalJson({ ...a, world: undefined }) === canonicalJson({ ...b, world: undefined });
+  return canonicalJson(a) === canonicalJson(b);
 }
 
 /**
@@ -32,9 +32,7 @@ export function rebaseFactory(latest: Workspace, base: Factory, mine: Factory, s
   if (current.worldId !== base.worldId) return { kind: 'conflict', remote: current };
   if (samePlan(current.plan, plan)) return { kind: 'done' };
   if (!ours.some(known => samePlan(current.plan, known))) return { kind: 'conflict', remote: current };
-  const world = latest.worlds.find(w => w.id === current.worldId);
-  const { world: _stale, ...own } = plan;
-  const next: Factory = { ...current, name: plan.name, plan: { ...own, ...(world && { world: snapshotWorld(world) }) } };
+  const next: Factory = { ...current, name: plan.name, plan };
   return { kind: 'apply', workspace: { ...latest, factories: latest.factories.map(f => f.id === next.id ? next : f) } };
 }
 
@@ -110,7 +108,7 @@ export function recordsIo(api: RecordsApi, state: { get(): StoredRecords; set(ne
   };
 }
 
-/** `own` — время последних собственных записей: запись мира переписывает снимки его фабрик, и её время не говорит о чужой правке. */
+/** `own` — время последних собственных записей: вкладка могла сама переписать фабрику с чужим планом (снять метку пересчёта), и это время не говорит о чужой правке. */
 export function foreignSavedAt(savedAt: RecordTimes, own: Record<string, string | null>, factoryId: string): string | null {
   const at = savedAt.factories[factoryId] ?? null;
   return at !== null && own[factoryId] === at ? null : at;

@@ -1,6 +1,7 @@
 import type { Catalog, Plan, Settings, Unlock } from './types';
 import { applyWorldUpdate, createWorld, grantWorldUnlocks, previewWorldUpdate, selectedUnlocks, snapshotWorld, type Workspace } from './worlds';
 import { phaseForTier } from './research';
+import { sameSnapshotContent } from './factoryWorld';
 import { DomainError, msg, type Message } from './messages';
 
 export type RecipeOrigin = 'hub' | 'mam' | 'hard-drive' | 'other';
@@ -136,12 +137,14 @@ export function applyRecipeSetup(current: Plan, setup: RecipeSetup): Plan {
   return structuredClone(setup.plan);
 }
 
-/** Единственная транзакция общего мира и настроек активной фабрики. Её черновой заказ не сохраняется. */
+/** Единственная транзакция мира и настроек активной фабрики; остальные фабрики мира не меняются. Её черновой заказ не сохраняется. */
 export function prepareWorkspaceRecipeSetup(workspace: Workspace, current: Plan, setup: RecipeSetup, activeFactoryId: string | null) {
   const nextPlan = applyRecipeSetup(current, setup);
   const world = workspace.worlds.find(w => w.id === current.world?.id);
-  if (!world || JSON.stringify(snapshotWorld(world)) !== JSON.stringify(current.world)) throw new DomainError('recipeProgress.worldStale');
-  const preview = previewWorldUpdate(workspace, { ...world, ...nextPlan.world });
+  if (!world || !current.world) throw new DomainError('recipeProgress.worldStale');
+  // Настройка от старого снимка записала бы его в мир и незаметно закрыла чужие открытия.
+  if (!sameSnapshotContent(current.world, snapshotWorld(world))) throw new DomainError('recipeProgress.factoryBehind');
+  const preview = previewWorldUpdate(workspace, { ...world, ...nextPlan.world, revision: world.revision });
   const next = applyWorldUpdate(workspace, preview);
   nextPlan.world = snapshotWorld(preview.after);
   const { clock, buildingLimits, disabledExtractorIds } = nextPlan.settings;
@@ -151,6 +154,6 @@ export function prepareWorkspaceRecipeSetup(workspace: Workspace, current: Plan,
     enabledRecipeIds: [...nextPlan.settings.enabledRecipeIds], enabledBuildingIds: [...nextPlan.settings.enabledBuildingIds],
     beltId: nextPlan.settings.beltId, pipeId: nextPlan.settings.pipeId });
   next.factories = next.factories.map(factory => factory.id === activeFactoryId && factory.worldId === world.id
-    ? { ...factory, plan: { ...factory.plan, recipeProgress: nextPlan.recipeProgress, settings: localSettings(factory.plan.settings) } } : factory);
+    ? { ...factory, plan: { ...factory.plan, world: structuredClone(nextPlan.world), recipeProgress: nextPlan.recipeProgress, settings: localSettings(factory.plan.settings) } } : factory);
   return { workspace: next, plan: nextPlan, preview };
 }

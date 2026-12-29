@@ -248,7 +248,6 @@ export const samples: { [K in MessageCode]: Message } = {
   'worlds.worldChanged': msg('worlds.worldChanged'),
   'worlds.catalogChange': msg('worlds.catalogChange'),
   'worlds.previewStale': msg('worlds.previewStale'),
-  'worlds.factoriesChanged': msg('worlds.factoriesChanged'),
   'worlds.workspaceCatalogsDiffer': msg('worlds.workspaceCatalogsDiffer'),
   'worldPlanValidation.catalogVersion': msg('worldPlanValidation.catalogVersion'),
   'worldPlanValidation.unknownSchemes': msg('worldPlanValidation.unknownSchemes'),
@@ -415,4 +414,5 @@ export const samples: { [K in MessageCode]: Message } = {
   'recipeProgress.invalidSelection': msg('recipeProgress.invalidSelection'),
   'recipeProgress.planChanged': msg('recipeProgress.planChanged'),
   'recipeProgress.worldStale': msg('recipeProgress.worldStale'),
+  'recipeProgress.factoryBehind': msg('recipeProgress.factoryBehind'),
 };

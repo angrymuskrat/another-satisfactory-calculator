@@ -9,6 +9,7 @@ import type { Catalog, Plan } from '../packages/domain/types';
 import { createDefaultPlan } from '../packages/domain/defaults';
 import { createFactory, createWorld, emptyWorkspace, parseWorkspace, type Workspace } from '../packages/domain/worlds';
 import { diffWorkspace, type WorkspaceChanges } from '../packages/domain/workspaceChanges';
+import { sharedQuotaExcess } from '../packages/domain/factoryWorld';
 
 const catalog = catalogJson as Catalog;
 const plan = createDefaultPlan(catalog);
@@ -213,7 +214,7 @@ describe('запись изменений', () => {
     }
     database();
   });
-  it('квота общего узла проверяется по всем фабрикам мира, хотя записывается одна', () => {
+  it('сумма квот общего узла выше лимита не мешает записи фабрики', () => {
     const node = { id: 'shared-iron', name: 'Северное железо', itemId: 'iron-ore', limit: 120 };
     const quota = (name: string, limit: number): Plan => ({ ...plan, name, sources: [{ id: 'quota', name: 'Квота железа', itemId: node.itemId, kind: 'flow', limit,
       count: 1, purity: 1, minerId: '', clock: 100, sharedNodeId: node.id, importPower: null }] });
@@ -224,9 +225,9 @@ describe('запись изменений', () => {
     write(change(shared(60)));
     const over = change(shared(81));
     expect(over.factories.map(c => c.factory.id)).toEqual(['one']);
-    expect(() => write(over)).toThrow();
-    expect(write(change(shared(80))).kind).toBe('saved');
+    expect(write(over).kind).toBe('saved');
     expect(read().revisions.factories).toEqual({ one: 2, two: 1 });
+    expect(sharedQuotaExcess(read().workspace).map(excess => [excess.node.id, excess.allocated])).toEqual([['shared-iron', 121]]);
   });
   it('язык записывается без изменения записей', () => {
     database();

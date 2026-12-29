@@ -35,17 +35,14 @@ test('гость: legacy план, две фабрики, изолированн
   await page.getByLabel('Разгон открыт в мире', { exact: true }).check();
   await page.getByRole('button', { name: 'Просмотреть изменения мира', exact: true }).click();
   const preview = page.getByRole('region', { name: 'Просмотр изменений мира' });
-  await expect(preview).toContainText('Старый локальный план, Вторая фабрика');
+  await expect(preview).toContainText('Фабрики мира не изменятся. После сохранения отстанут от мира: 2 из 2.');
   expect(await workspace(page)).toEqual(before);
-  await page.getByRole('button', { name: 'Применить к миру и 2 фабрикам', exact: true }).click();
+  await page.getByRole('button', { name: 'Сохранить прогресс мира', exact: true }).click();
   await expect.poll(async () => (await workspace(page)).worlds[0].revision).toBe(2);
   const after = await workspace(page);
-  for (let i = 0; i < 2; i++) {
-    expect(after.factories[i].plan.settings).toEqual(before.factories[i].plan.settings);
-    expect(after.factories[i].plan.sources).toEqual(before.factories[i].plan.sources);
-    expect(after.factories[i].plan.world?.beltId).toBe('belt1');
-    expect(after.factories[i].plan.world?.overclockUnlocked).toBe(true);
-  }
+  expect(after.worlds[0]).toMatchObject({ beltId: 'belt1', overclockUnlocked: true });
+  expect(after.factories).toEqual(before.factories);
+  await expect(page.locator('article').filter({ hasText: 'Вторая фабрика' })).toContainText('отстала от мира');
   await page.reload(); await openWorlds(page);
   await page.getByRole('button', { name: 'Открыть Вторая фабрика', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Название плана', exact: true })).toHaveValue('Вторая фабрика');
@@ -82,7 +79,7 @@ test('реальные HUB/MAM, дочерние схемы и частично 
   await page.locator('article').filter({ has: page.getByRole('heading', { name: overclock.name, exact: true }) }).getByRole('button', { name: 'Добавить открытия', exact: true }).click();
   expect((await workspace(page)).worlds[0].unlockedMilestoneIds).toEqual([]);
   await page.getByRole('button', { name: 'Просмотреть изменения мира', exact: true }).click();
-  await page.getByRole('button', { name: 'Применить к миру и 0 фабрикам', exact: true }).click();
+  await page.getByRole('button', { name: 'Сохранить прогресс мира', exact: true }).click();
   await expect.poll(async () => (await workspace(page)).worlds[0].revision).toBe(2);
   const saved = (await workspace(page)).worlds[0];
   expect(saved.unlockedMilestoneIds).not.toContain(omitted.id);
