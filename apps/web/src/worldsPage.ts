@@ -19,7 +19,6 @@ export function worldFacts(catalog: Catalog, world: World): { recipes: Share; al
   };
 }
 
-/** `null` — время в хранилище не читается как дата: гость мог получить его из повреждённой записи браузера. */
 export function savedWhen(at: string, now: Date, tag: string, t: Messages): string | null {
   const date = new Date(at);
   if (Number.isNaN(date.getTime())) return null;

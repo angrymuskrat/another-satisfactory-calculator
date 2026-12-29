@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { randomId } from './randomId';
-import { createDefaultPlan } from '../../../packages/domain/defaults';
 import type { Catalog, Plan } from '../../../packages/domain/types';
 import { applyWorldUpdate, createWorld, mergeWorkspace, snapshotWorld, type Factory, type World, type Workspace } from '../../../packages/domain/worlds';
 import { factoryLag, newFactoryPlan, prepareDefaultWorld, prepareFactoryMove, prepareFactoryUpdate, sameSnapshotContent, sharedQuotaExcess, type SnapshotDiff } from '../../../packages/domain/factoryWorld';
@@ -38,7 +37,12 @@ function RowAsk({ label, onCancel, children }: { label: string; onCancel: () => 
   cancel.current = onCancel;
   useEffect(() => {
     (region.current?.querySelector<HTMLElement>('input:not(:disabled), select') ?? region.current)?.focus();
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !event.defaultPrevented) cancel.current(); };
+    // Страница остаётся в документе под другим экраном и под диалогом: их Escape этот вопрос не закрывает.
+    // Диалог к этому моменту уже закрыт своим обработчиком, поэтому он узнаётся по цели события.
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || region.current?.closest('[hidden], [inert]')) return;
+      if (!(event.target instanceof Element && event.target.closest('dialog, [role="dialog"]'))) cancel.current();
+    };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, []);
@@ -78,7 +82,7 @@ export function Worlds({ catalog, plan, store, activeFactoryId, autosave, exclus
   // Редактор живёт в карточке своего мира: без мира его негде показать, а страница осталась бы заблокированной.
   useEffect(() => {
     if (!editing || !ready || workspace.worlds.some(w => w.id === editing)) return;
-    setEditing(null); setError(lazyText(m => m.worlds.worldGone));
+    setEditing(null); setMessage(null); setError(lazyText(m => m.worlds.worldGone));
   }, [editing, ready, workspace]);
   const locked = !ready || busy || !!editing;
   const active = workspace.factories.find(f => f.id === activeFactoryId);
@@ -92,6 +96,10 @@ export function Worlds({ catalog, plan, store, activeFactoryId, autosave, exclus
     return [[factory.id, factoryLag(catalog, factory, world)]];
   })), [workspace, catalog]);
   const now = new Date();
+  // Вопрос мог потерять свой предмет: фабрику обновили или удалили в другом месте. Без сброса он держал бы главную кнопку выключенной.
+  const askAlive = !ask || (ask.kind === 'world' ? true : ask.kind === 'adopt' ? !!loose.length : 'worldId' in ask ? workspace.worlds.some(w => w.id === ask.worldId)
+    : ask.kind === 'update' ? lags.has(ask.factoryId) : workspace.factories.some(f => f.id === ask.factoryId));
+  useEffect(() => { if (!askAlive) { setAsk(null); focusNext.current = 'worlds-top'; } }, [askAlive]);
 
   const run = async (action: () => Promise<unknown>) => {
     setError(null); setMessage(null);
@@ -153,7 +161,7 @@ export function Worlds({ catalog, plan, store, activeFactoryId, autosave, exclus
     return factory;
   };
   // Показанный список должен совпасть с тем, что будет записано: мир или фабрику могли изменить после просмотра.
-  const reviewed = (shown: SnapshotDiff, fresh: SnapshotDiff) => { if (!sameRecord(shown, fresh)) throw new LocalizedError(m => m.recipeSetup.stalePreviewError); };
+  const reviewed = (shown: unknown, fresh: unknown) => { if (!sameRecord(shown, fresh)) throw new LocalizedError(m => m.worlds.changedMeanwhile); };
   const replaceFactory = (current: Workspace, next: Factory): Workspace => ({ ...current, factories: current.factories.map(f => f.id === next.id ? next : f) });
   const updateFactory = (factoryId: string, shown: SnapshotDiff) => run(async () => {
     let result: Factory | undefined;
@@ -183,11 +191,10 @@ export function Worlds({ catalog, plan, store, activeFactoryId, autosave, exclus
   });
   const deleteFactory = (factory: Factory) => run(async () => {
     const open = factory.id === activeFactoryId;
-    // При конфликте в хранилище лежит версия с другого устройства, которую здесь не видели: удалить её вслепую нельзя.
-    if (open && autosave.state.kind === 'conflict') throw new LocalizedError(m => m.worlds.deleteConflict);
+    // Запись правок покажет конфликт, если он есть: версию с другого устройства, которую здесь не видели, вслепую не удаляют.
+    if (open && (await autosave.flush()).kind === 'conflict') throw new LocalizedError(m => m.worlds.deleteConflict);
     await store.update(current => ({ ...current, factories: current.factories.filter(f => f.id !== factory.id) }));
-    // Показывать удалённый план или черновик, из которого он вырос, значило бы предложить сохранить его снова.
-    if (open) autosave.detach(createDefaultPlan(catalog, t.app.firstPlanName));
+    if (open) autosave.detach();
     done(factory.worldId && workspace.worlds.some(w => w.id === factory.worldId) ? `world-${factory.worldId}` : `world-${LOOSE}`, lazyText(m => m.worlds.factoryDeleted(factory.name)));
   });
   const deleteWorld = (world: World) => run(async () => {
@@ -198,14 +205,14 @@ export function Worlds({ catalog, plan, store, activeFactoryId, autosave, exclus
     const id = randomId();
     await change(!!active && !worldOf(active), current => {
       const { world, factories } = prepareDefaultWorld(catalog, current.factories.filter(f => !current.worlds.some(w => w.id === f.worldId)), id, name);
-      if (!sameRecord({ ...shown, id, name }, world)) throw new LocalizedError(m => m.recipeSetup.stalePreviewError);
+      reviewed({ ...shown, id, name }, world);
       return { ...current, worlds: [...current.worlds, world], factories: current.factories.map(f => factories.find(moved => moved.id === f.id) ?? f) };
     });
     setAdoptName(null);
     done(`world-${id}`, lazyText(m => m.worlds.adopted(name)));
   });
   const saveWorld = async (preview: WorldPreview) => {
-    setMessage(null);
+    setMessage(null); setError(null);
     await store.update(current => applyWorldUpdate(current, preview));
     setEditing(null);
     done(`world-${preview.after.id}`, lazyText(m => m.worlds.progressApplied));

@@ -172,7 +172,7 @@ test('перенос с перечнем выключаемого, удален�
   await button(page, 'Удалить: Сталь').click();
   const removal = page.getByRole('region', { name: 'Удаление фабрики', exact: true });
   await expect(removal).toContainText('Удалить фабрику «Сталь»?');
-  await expect(removal).toContainText('Фабрика сейчас открыта, после удаления откроется план без фабрики.');
+  await expect(removal).toContainText('Фабрика сейчас открыта, после удаления откроется черновик из этого браузера.');
   await removal.getByRole('button', { name: 'Удалить фабрику', exact: true }).click();
   await expect.poll(async () => (await workspace(page)).factories.map(f => f.id)).toEqual(['motors']);
   await expect(page.locator('.save-status')).toContainText('План без фабрики');
@@ -348,7 +348,7 @@ test('мир удалили в другой вкладке при открыто
   expect((await workspace(page)).worlds.map(w => w.name)).toEqual(['Основной мир']);
 });
 
-test('удаление открытой фабрики открывает новый план, а не черновик, из которого она была создана', async ({ page }) => {
+test('удаление открытой фабрики открывает черновик браузера и не меняет его', async ({ page }) => {
   await seed(page, twoWorlds(), 'steel');
   await page.addInitScript(({ draft }) => { if (!localStorage.getItem('ficsit-plan-v1')) localStorage.setItem('ficsit-plan-v1', draft); }, { draft: JSON.stringify(named('Старый черновик')) });
   await page.goto('/'); await openWorlds(page);
@@ -356,7 +356,8 @@ test('удаление открытой фабрики открывает нов
   await page.getByRole('region', { name: 'Удаление фабрики', exact: true }).getByRole('button', { name: 'Удалить фабрику', exact: true }).click();
   await expect.poll(async () => (await workspace(page)).factories.map(f => f.id)).toEqual(['motors']);
   await page.getByRole('navigation', { name: 'Основная навигация' }).getByRole('button', { name: 'Цели и ограничения', exact: true }).click();
-  await expect(page.getByRole('textbox', { name: 'Название плана', exact: true })).toHaveValue('Моя первая фабрика');
+  await expect(page.getByRole('textbox', { name: 'Название плана', exact: true })).toHaveValue('Старый черновик');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ficsit-plan-v1')!).name)).toBe('Старый черновик');
   expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).factoryId, ACTIVE)).toBeNull();
 });
 
@@ -411,4 +412,40 @@ test('гость: предупреждение ведёт ко входу; фа�
   await page.keyboard.press('Escape');
   await button(page, 'Войти или создать аккаунт').click();
   await expect(page.getByRole('heading', { level: 2, name: 'Вход', exact: true })).toBeVisible();
+});
+
+test('вопрос потерял предмет: фабрику уже обновили в другой вкладке — вопрос закрыт, фокус на странице, главная кнопка на месте', async ({ page }) => {
+  const behind = { ...twoWorlds(), worlds: [{ ...main, revision: 2, beltId: 'belt1' }, narrow] };
+  await seed(page, behind);
+  await page.goto('/'); await openWorlds(page);
+  await button(page, 'Обновить по миру: Моторы').click();
+  await expect(page.getByRole('region', { name: 'Обновление по миру', exact: true })).toBeVisible();
+  const other = await page.context().newPage();
+  await other.goto('/'); await openWorlds(other);
+  await button(other, 'Обновить по миру: Моторы').click();
+  await other.getByRole('region', { name: 'Обновление по миру', exact: true }).getByRole('button', { name: 'Обновить фабрику', exact: true }).click();
+  await expect(row(other, 'Моторы')).not.toContainText('Отстала от мира');
+
+  await page.getByRole('region', { name: 'Обновление по миру', exact: true }).getByRole('button', { name: 'Обновить фабрику', exact: true }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Данные изменились, пока вопрос был открыт.' })).toBeVisible();
+  await expect(page.locator('.row-ask')).toHaveCount(0);
+  await expect(page.locator('#worlds-top')).toBeFocused();
+  await expect(page.locator('.worlds-view .primary-button')).toHaveCount(1);
+});
+
+test('Escape на другом экране и в диалоге сброса не закрывает вопрос страницы миров', async ({ page }) => {
+  await seed(page, twoWorlds());
+  await page.goto('/'); await openWorlds(page);
+  await button(page, 'Новая фабрика в мире Кооператив').click();
+  await page.getByRole('navigation', { name: 'Основная навигация' }).getByRole('button', { name: 'Цели и ограничения', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await openWorlds(page);
+  await expect(page.locator('.row-ask')).toHaveCount(1);
+  await button(page, 'Сбросить план').click();
+  await expect(page.getByRole('dialog', { name: 'Начать с исходного плана?' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('.row-ask')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.row-ask')).toHaveCount(0);
 });

@@ -224,13 +224,13 @@ export function useFactoryAutosave({ catalog, store, factoryId, setFactoryId, pl
   };
 
   /** Открытую фабрику удалили здесь же: читать её заново незачем, а её правки и копия в браузере больше не нужны. */
-  const detach = (next: Plan): void => {
+  const detach = (): void => {
     const current = session.current;
     if (!current) return;
     discard(current);
     dispose();
     rememberFactory(current.owner, null);
-    setFactoryId(null); setPlan(next);
+    setFactoryId(null); setPlan(loadDraft());
   };
 
   const settled = store.ready && restoredLoad === store.loads;
