@@ -101,11 +101,12 @@ describe('остаток запаса петлевиков', () => {
     expect(result.somersloops).toBe(2);
     expect(amplifierRemainder(plan, result, false)).toEqual({ kind: 'optimal', left: 1 });
   });
-  it('доказанный оптимум при поиске Парето причиной не служит (флаг выставлен после расчёта: настоящий расчёт Парето с остатком на фикстуре падает)', () => {
-    const { plan, result } = solved(order);
+  it('доказанный оптимум при поиске Парето причиной не служит: минимум энергии обходится без петлевиков, хотя цель плана — здания', () => {
+    const { plan, result } = solved(plan => { order(plan); plan.settings.pareto = true; });
     expect(result.status).toBe('optimal');
-    expect(amplifierRemainder({ ...plan, settings: { ...plan.settings, pareto: true } }, result, false)).toEqual({ kind: 'variant', left: 2 });
-    expect(amplifierRemainder({ ...plan, mode: 'maximize', settings: { ...plan.settings, pareto: true } }, result, false).kind).toBe('optimal');
+    expect(result.somersloops ?? 0).toBe(0);
+    expect(result.steps[0].installedMachines).toBe(2);
+    expect(amplifierRemainder(plan, result, false)).toEqual({ kind: 'variant', left: 3 });
   });
   it('отсутствующий запас при петлевиках в результате остатка не даёт', () => {
     const { plan, result } = solved(plan => { plan.somersloopBudget = 1; });

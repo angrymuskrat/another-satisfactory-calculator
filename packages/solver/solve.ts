@@ -224,6 +224,12 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
       const optimum = optimize(built.machineCount);
       model.constrain(built.machineCount, '<=', Math.round(optimum));
     }
+    if (plan.settings.pareto && built.recipeVariables.some(r => r.countVariable && r.configuration.somersloops > 0)) {
+      // Pareto goals do not count machines: an idle amplified machine would hold Somersloops without a production step,
+      // and a later goal can spend an earlier lock's tolerance on a trace flow through one. Dropping it needs room in the later locks.
+      for (const lock of costLocks.slice(1)) model.constraints[lock.index].rhs = lock.optimum + 10 * tolerance(lock.optimum);
+      model.constrain(built.loops, '<=', Math.round(optimize(built.loops)));
+    }
     if (!plan.settings.pareto) {
       // Discrete tie-breaking needs room for propagated LP round-off. This changes
       // only objective locks, never source/target/grid/building constraints.

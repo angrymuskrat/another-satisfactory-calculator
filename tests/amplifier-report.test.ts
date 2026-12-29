@@ -82,11 +82,13 @@ describe('раздел «Петлевики» в результатах', () => 
     expect(text).toContain('Осталось 1. Число машин изменено вручную.');
     expect(text).not.toContain(COMPARE);
   });
-  it('план с поиском Парето сравнение не предлагает', () => {
-    const pareto = shown(plan => { minimumBuildings(plan); plan.settings.objective = 'smooth-power'; plan.settings.pareto = true; });
+  it('план с поиском Парето сравнение не предлагает: руды хватает только с петлевиками', () => {
+    const scarce = (pareto: boolean) => shown(plan => { minimumBuildings(plan); plan.sources[0].limit = 30; plan.settings.objective = 'smooth-power'; plan.settings.pareto = pareto; });
+    const pareto = scarce(true);
     expect(pareto.result.somersloops).toBeGreaterThan(0);
     expect(pareto.text).not.toContain(COMPARE);
-    const plain = shown(plan => { minimumBuildings(plan); plan.settings.objective = 'smooth-power'; });
+    const plain = scarce(false);
+    expect(plain.result.somersloops).toBeGreaterThan(0);
     expect(plain.text).toContain(COMPARE);
   });
   it('без запаса и без петлевиков в линиях раздела нет', () => {

@@ -1,4 +1,4 @@
-import { beforeAll, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { createHighs } from '../packages/solver/highs';
 import { solve } from '../packages/solver/solve';
 import { validateResult } from '../packages/solver/validate';
@@ -97,4 +97,58 @@ it('перестройка не требует открытий частоты �
   plan.lines = [{ id: 'old', name: '', recipeId: 'plate', count: 1, clock: 250, duty: 1, somersloops: 1, locked: true }];
   plan.world = { id: 'w', revision: 1, unlockedRecipeIds: ['plate'], unlockedBuildingIds: ['constructor'], unlockedMilestoneIds: [], beltId: 'belt', pipeId: 'pipe', overclockUnlocked: false };
   const r = solve(catalog, plan, highs); expect(r.status).toBe('optimal'); expect(r.products[0].rate).toBeCloseTo(20, 5);
+});
+describe('поиск Парето с запасом петлевиков', () => {
+  function order(objective: Plan['settings']['objective'], budget: number) {
+    const { catalog, plan } = fixture();
+    plan.mode = 'target'; plan.targets[0].rate = 40; plan.sources[0].limit = 120;
+    plan.settings.objective = objective; plan.settings.pareto = true; plan.somersloopBudget = budget;
+    return { catalog, plan };
+  }
+  it.each([['power', 1], ['power', 3], ['buildings', 1], ['buildings', 3], ['resources', 1], ['resources', 3]] as const)(
+    'минимум энергии при цели %s и запасе %i: два обычных конструктора, 8 MW, петлевики не заняты', (objective, budget) => {
+      const { catalog, plan } = order(objective, budget);
+      const r = solve(catalog, plan, highs);
+      expect(r.status).toBe('optimal');
+      expect(r.steps.map(s => [s.configurationId ?? s.recipeId, s.installedMachines])).toEqual([['plate', 2]]);
+      expect(r.power).toBeCloseTo(8, 5);
+      expect(r.somersloops ?? 0).toBe(0);
+      expect(validateResult(catalog, plan, r).errors).toEqual([]);
+    });
+  it('направление «меньше руды» ставит один петлевик: 30 руды вместо 60 при 16 MW', () => {
+    const { catalog, plan } = order('power', 3);
+    const r = solve(catalog, plan, highs, undefined, { primary: 'ore' });
+    expect(r.status).toBe('optimal');
+    expect(r.steps.map(s => [s.configurationId ?? s.recipeId, s.installedMachines])).toEqual([['boost:plate:1', 1]]);
+    expect(r.resources[0].rate).toBeCloseTo(30, 5);
+    expect(r.power).toBeCloseTo(16, 5);
+    expect(r.somersloops).toBe(1);
+    expect(validateResult(catalog, plan, r).errors).toEqual([]);
+  });
+  it('ровная нагрузка: запас не добавляет усиленную машину без потока, мощность та же, что без запаса', () => {
+    const without = order('smooth-power', 0), stocked = order('smooth-power', 3);
+    const base = solve(without.catalog, without.plan, highs), r = solve(stocked.catalog, stocked.plan, highs);
+    expect(r.status).toBe('approximate');
+    expect(r.steps.map(s => s.configurationId ?? s.recipeId)).toEqual(['plate']);
+    expect(r.somersloops ?? 0).toBe(0);
+    expect(r.power).toBeCloseTo(base.power, 5);
+    expect(validateResult(stocked.catalog, stocked.plan, r).errors).toEqual([]);
+  });
+  it('игровой каталог, плавильня: запас 3 не добавляет усиленную плавильню без потока и не меняет энергию', () => {
+    const solved = (budget: number) => {
+      const catalog = gameCatalog as Catalog, plan = createDefaultPlan(catalog);
+      plan.mode = 'target'; plan.targets = [{ itemId: 'iron-ingot', rate: 60, weight: 1, scale: 1 }];
+      plan.sources = [{ id: 'ore', itemId: 'iron-ore', kind: 'flow', limit: 120, count: 1, purity: 1, minerId: '', clock: 100 }];
+      plan.settings.enabledRecipeIds = ['iron-ingot']; plan.settings.pareto = true; plan.somersloopBudget = budget;
+      expect(plan.settings.objective).toBe('smooth-power');
+      const result = solve(catalog, plan, highs);
+      expect(validateResult(catalog, plan, result).errors).toEqual([]);
+      return result;
+    };
+    const base = solved(0), stocked = solved(3);
+    expect(stocked.status).toBe('approximate');
+    expect(stocked.steps.map(s => s.configurationId ?? s.recipeId)).toEqual(['iron-ingot']);
+    expect(stocked.somersloops ?? 0).toBe(0);
+    expect(stocked.power).toBeCloseTo(base.power, 5);
+  });
 });
