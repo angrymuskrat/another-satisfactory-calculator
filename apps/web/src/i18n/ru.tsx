@@ -3,6 +3,8 @@ import { plural } from './plural';
 import type { CoreMessages } from './renderMessage';
 
 type CoreParams = Record<string, string | number>;
+const machinesUpTo = (count: string | number) => `${count} ${plural('ru', Number(count), { one: 'машины', few: 'машин', many: 'машин', other: 'машины' })}`;
+const planOfMachines = (count: string | number) => `${count} ${plural('ru', Number(count), { one: 'машину', few: 'машины', many: 'машин', other: 'машины' })}`;
 
 export const ru = {
   locale: { name: 'Русский' },
@@ -981,6 +983,7 @@ export const ru = {
       budget: 'Общий бюджет машин',
     },
     budgetNote: (minimum: number) => `Компактный вариант: ${minimum}. Включены добытчики, скважины со спутниками и утилизаторы.`,
+    budgetNoteUnproven: (machines: number) => `Найденный план: ${machines}, минимум не доказан. Включены добытчики, скважины со спутниками и утилизаторы.`,
     backToVariants: 'Вернуться к вариантам',
     heading: 'Варианты производства',
     headingCalculation: 'Расчёт производства',
@@ -1783,6 +1786,9 @@ export const ru = {
     'solve.noteSmoothPower': (p: CoreParams) => `${p.order} Частоты подбираются от 1% до заданного предела. Одинаковые машины группы получают равномерную нагрузку. Закреплённые линии сохраняются; ниже минимальной частоты возможны простои. Фазы циклов и фактический график сети не моделируются.`,
     'solve.smoothRecipesFirst': (p: CoreParams) => `После выпуска найден минимум ${p.minimum} физических машин; в бюджете до ${p.limit} машин минимизируется число разных рецептов, затем машины и энергия. Вне бюджета более простой план не исключён.`,
     'solve.smoothMachineBudget': (p: CoreParams) => `После выпуска найден минимум ${p.minimum} физических машин; энергия минимизируется в бюджете до ${p.limit} машин.`,
+    'solve.unprovenMachineMinimum': (p: CoreParams) => `Минимум машин не доказан: бюджет до ${machinesUpTo(p.limit)} отсчитан от найденного плана на ${planOfMachines(p.machines)}. Продолжение поиска может его сузить.`,
+    'solve.smoothUnprovenBudget': (p: CoreParams) => `Минимум машин не доказан; энергия минимизируется в бюджете до ${machinesUpTo(p.limit)}, отсчитанном от найденного плана на ${planOfMachines(p.machines)}.`,
+    'solve.smoothUnprovenRecipesFirst': (p: CoreParams) => `Минимум машин не доказан; в бюджете до ${machinesUpTo(p.limit)}, отсчитанном от найденного плана на ${planOfMachines(p.machines)}, минимизируется число разных рецептов, затем машины и энергия. Вне бюджета более простой план не исключён.`,
     'solve.smoothResourcesFirst': 'После выпуска минимизируется взвешенное сырьё, затем число машин и энергия.',
     'solve.smoothMachinesFirst': 'После выпуска минимизируется число машин, затем энергия.',
     'solve.noteConservativePower': 'Решатель использует консервативную кусочно-линейную оценку мощности. Показанные МВт пересчитаны по нелинейной формуле и проверены с исходными лимитами. Глобальный оптимум точной нелинейной модели не доказан.',

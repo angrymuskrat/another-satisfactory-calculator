@@ -187,7 +187,7 @@ export function validateResult(catalog: Catalog, plan: Plan, result: Result) {
     const allowance = budget && recipesFirst ? simplerMachineAllowance(budget.minimum, recipesFirst.extraPercent) : plan.settings.smoothPowerExtraMachines;
     if (!budget || ![budget.minimum, budget.limit, budget.used].every(value => Number.isInteger(value) && value >= 0)
       || budget.limit !== budget.minimum + allowance!
-      || budget.used !== used || used > budget.limit || used < budget.minimum) errors.push(msg('validate.machineBudget'));
+      || budget.used !== used || used > budget.limit || (!budget.unproven && used < budget.minimum)) errors.push(msg('validate.machineBudget'));
   }
   errors.push(...validateFuelProvenance(catalog, plan, result));
   if (plan.settings.beltRouting?.enabled) {

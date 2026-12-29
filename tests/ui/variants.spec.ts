@@ -511,3 +511,37 @@ test('скрытый как совпавший вариант, который е
   await expect(page.getByRole('button', { name: 'Продолжить оптимизацию', exact: true })).toBeVisible({ timeout: 30000 });
   await expect(page.getByRole('article', { name: 'Максимальный выпуск · приближённо', exact: true })).toBeVisible();
 });
+
+for (const unproven of [true, false]) {
+  test(`подпись бюджета машин: ${unproven ? 'от найденного плана — минимум не доказан' : 'доказанный минимум — прежняя'}`, async ({ page }) => {
+    await page.setViewportSize(cardsViewport);
+    await page.addInitScript(value => localStorage.setItem('ficsit-plan-v1', JSON.stringify(value)), plan);
+    if (unproven) await page.route(/solver\.worker/, async route => {
+      const response = await route.fetch();
+      const patch = `const __patched = self.postMessage.bind(self); self.postMessage = message => {
+        const economy = message.done ? message.report.variants.find(variant => variant.id === 'economy') : undefined;
+        if (economy?.result.machineBudget) {
+          const budget = economy.result.machineBudget = { ...economy.result.machineBudget, unproven: true };
+          economy.result.message = { code: 'solve.unprovenMachineMinimum', params: { machines: budget.minimum, limit: budget.limit } };
+          economy.result.searchProgress = { completedTiers: 1 };
+        }
+        __patched(message);
+      };\n`;
+      await route.fulfill({ response, body: patch + await response.text() });
+    });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+    await showVariantCards(page);
+    const card = page.getByRole('article', { name: unproven ? 'Уточнение · Экономия энергии' : 'Экономия энергии', exact: true });
+    await expect(card).toBeVisible({ timeout: 30000 });
+    const budget = card.locator('.variant-metrics > div').filter({ hasText: 'Общий бюджет машин' });
+    if (unproven) {
+      await expect(budget).toContainText(/Найденный план: \d+, минимум не доказан\./);
+      await expect(budget).not.toContainText('Компактный вариант');
+      await expect(card).toContainText(/Минимум машин не доказан: бюджет до \d+ машин[ыа]? отсчитан от найденного плана на \d+ машин[уы]?\. Продолжение поиска может его сузить\./);
+    } else {
+      await expect(budget).toContainText(/Компактный вариант: \d+\./);
+      await expect(card).not.toContainText('не доказан');
+    }
+  });
+}
