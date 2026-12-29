@@ -2,6 +2,7 @@ import { beforeAll, expect, it } from 'vitest';
 import { hasSolution, type Catalog } from '../packages/domain/types';
 import { createHighs, type HighsSolver } from '../packages/solver/highs';
 import { confirmFirstTier, solve } from '../packages/solver/solve';
+import { solveVariants } from '../packages/solver/variants';
 import { validateResult } from '../packages/solver/validate';
 import { renderMessage } from '../apps/web/src/i18n/renderMessage';
 import { ru } from '../apps/web/src/i18n/ru';
@@ -43,4 +44,27 @@ it.each([
   expect(hasSolution(result), renderMessage(result.message, ru)).toBe(true);
   expect(result.sinkPower > 0).toBe(allowSink);
   expect(validateResult(catalog, plan, result).errors).toEqual([]);
+});
+
+it('найденный план, в котором утилизатор округлён до нуля, не становится основой бюджета машин', () => {
+  const plan = largeOrder(catalog);
+  plan.targets = [{ itemId: 'fuel', rate: 1e-6, weight: 1, scale: 1 }];
+  plan.settings.allowSink = true;
+  const budgetsOf = (engine: HighsSolver) => Object.fromEntries(solveVariants(catalog, plan, engine, performance.now() + 20000).variants.map(v => [v.id, v.result]));
+  const proven = budgetsOf(highs);
+  const integerModels: string[] = [];
+  solve(catalog, { ...plan, settings: { ...plan.settings, objective: 'smooth-power' } }, { ...highs, solve: (lp, options, start) => {
+    if (lp.includes('\nGenerals\n')) integerModels.push(lp);
+    return highs.solve(lp, options, start);
+  } });
+  // Ответ первой ступени при допуске 1e-9 держит утилизатор на 9,6e-10 штуки; срок «выходит» именно на нём.
+  const interrupted: HighsSolver = { ...highs, solve: (lp, options, start) => {
+    const solution = highs.solve(lp, options, start);
+    return lp === integerModels[0] && options?.mip_feasibility_tolerance === 1e-9 ? ({ ...solution, Status: 'Time limit reached' } as typeof solution) : solution;
+  } };
+  const found = budgetsOf(interrupted);
+  for (const id of ['economy', 'simple']) {
+    expect(found[id].status, id).not.toBe('error');
+    if (found[id].machineBudget?.unproven) expect(found[id].machineBudget!.minimum, id).toBeGreaterThanOrEqual(proven[id].machineBudget!.minimum);
+  }
 });

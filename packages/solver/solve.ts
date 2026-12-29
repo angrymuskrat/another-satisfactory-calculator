@@ -197,7 +197,9 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
     outputConfirmed = true;
     if (!plan.settings.pareto && plan.settings.objective === 'smooth-power' && (plan.settings.smoothPowerExtraMachines !== undefined || recipesFirst)) {
       // Only an order has the machine minimum as its first tier; elsewhere a found plan may fall short of the output optimum.
-      const found = !routingAttempt && plan.mode === 'target' && options.machineStart && model.accepts(options.machineStart) ? options.machineStart : undefined;
+      // A plan found at the looser tolerance may carry a flow on a machine count that rounds to zero; it is not a whole-machine plan.
+      const wholeMachines = (candidate: Record<string, number>) => [...integerFlows].every(([count, flows]) => Math.round(candidate[count]) > 0 || flows.every(flow => !(candidate[flow] > 1e-8)));
+      const found = !routingAttempt && plan.mode === 'target' && options.machineStart && model.accepts(options.machineStart) && wholeMachines(options.machineStart) ? options.machineStart : undefined;
       if (found) {
         values = found;
         confirmed = true;

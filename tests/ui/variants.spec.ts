@@ -538,7 +538,7 @@ for (const unproven of [true, false]) {
     if (unproven) {
       await expect(budget).toContainText(/Найденный план: \d+, минимум не доказан\./);
       await expect(budget).not.toContainText('Компактный вариант');
-      await expect(card).toContainText(/Минимум машин не доказан: бюджет до \d+ машин отсчитан от найденного плана на \d+ машин\./);
+      await expect(card).toContainText(/Минимум машин не доказан: бюджет до \d+ машин[ыа]? отсчитан от найденного плана на \d+ машин[уы]?\. Продолжение поиска может его сузить\./);
     } else {
       await expect(budget).toContainText(/Компактный вариант: \d+\./);
       await expect(card).not.toContainText('не доказан');

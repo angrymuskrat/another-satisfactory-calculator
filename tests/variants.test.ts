@@ -378,13 +378,15 @@ describe('общая первая ступень заказа', () => {
     expect(JSON.stringify(result.modelNotes)).toContain('solve.smoothMachineBudget');
   });
   /** Первая ступень прервана сроком на допустимом плане из семи машин при минимуме шесть. */
-  function foundSevenMachines(): typeof highs {
+  function foundSevenMachines(laterModels?: 'Unknown'): typeof highs {
     const machineMinimum = machineMinimumModel(ironPlates());
     const machineCount = machineMinimum.split('\n')[1].replace(' obj:', '');
     const atLeastSeven = machineMinimum.replace('\nBounds\n', `\n seven:${machineCount} >= 7\nBounds\n`);
-    return { ...highs, solve: (lp, options, start) => lp === machineMinimum
-      ? ({ ...highs.solve(atLeastSeven, options), Status: 'Time limit reached' } as ReturnType<typeof highs.solve>)
-      : highs.solve(lp, options, start) };
+    return { ...highs, solve: (lp, options, start) => {
+      if (lp === machineMinimum) return { ...highs.solve(atLeastSeven, options), Status: 'Time limit reached' } as ReturnType<typeof highs.solve>;
+      const solution = highs.solve(lp, options, start);
+      return laterModels && lp.includes('\nGenerals\n') ? ({ ...solution, Status: laterModels } as typeof solution) : solution;
+    } };
   }
   const budgets = (report: ProductionVariants) => Object.fromEntries(report.variants.map(v => [v.id, v.result.machineBudget]));
   const expectValid = (report: ProductionVariants) => {
@@ -494,6 +496,22 @@ describe('общая первая ступень заказа', () => {
     const second = solveVariants(catalog, ironPlates(), interruptedAfterMachineCount(ironPlates()), performance.now() + 20000, undefined, first);
     expectValid(second);
     expect(budgets(second)).toMatchObject({ economy: { minimum: 6, unproven: true }, simple: { minimum: 6, unproven: true } });
+  });
+  it('продолжение: сбой расчёта от большего найденного плана не помечает оставленный план от меньшего', () => {
+    const everyTierInterrupted: typeof highs = { ...highs, solve: (lp, options, start) => {
+      const solution = highs.solve(lp, options, start);
+      return lp.includes('\nGenerals\n') ? ({ ...solution, Status: 'Time limit reached' } as typeof solution) : solution;
+    } };
+    const first = solveVariants(catalog, ironPlates(), everyTierInterrupted, performance.now() + 20000);
+    expect(budgets(first)).toMatchObject({ economy: { minimum: 6, unproven: true }, simple: { minimum: 6, unproven: true } });
+    const second = solveVariants(catalog, ironPlates(), foundSevenMachines('Unknown'), performance.now() + 20000, undefined, first);
+    expectValid(second);
+    for (const id of ['economy', 'simple']) {
+      const result = second.variants.find(v => v.id === id)!.result;
+      expect(result.machineBudget, id).toMatchObject({ minimum: 6, unproven: true });
+      expect(result.message, id).toMatchObject({ code: 'solve.unprovenMachineMinimum', params: { machines: 6 } });
+      expect(result.searchProgress?.stopped, id).toBeUndefined();
+    }
   });
   it('продолжение: недоказанный результат не вытесняет доказанный', () => {
     const first = solveVariants(catalog, ironPlates(), interruptedAfterMachineCount(ironPlates()), performance.now() + 20000);
