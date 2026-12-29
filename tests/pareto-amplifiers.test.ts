@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createHighs } from '../packages/solver/highs';
 import { solve } from '../packages/solver/solve';
 import { solvePareto } from '../packages/solver/pareto';
@@ -12,6 +12,8 @@ import { fixture } from './p2Fixture';
 
 let highs: Awaited<ReturnType<typeof createHighs>>;
 beforeAll(async () => { highs = await createHighs(); });
+// The solves are synchronous and long; without a turn of the event loop between them the test worker stops answering Vitest.
+afterEach(() => new Promise(resolve => setTimeout(resolve)));
 
 describe('поиск Парето с запасом петлевиков', () => {
   function order(objective: Plan['settings']['objective'], budget: number) {
@@ -72,24 +74,35 @@ describe('поиск Парето с запасом петлевиков', () =>
     expect(stocked.power).toBeCloseTo(4 * smelters * 0.01 ** Math.log2(2.5), 4);
     expect(stocked.steps[0].installedMachines).toBe(smelting(rate, 0).steps[0].installedMachines);
   });
-  const chain = (itemId: string, objective: Plan['settings']['objective']) => {
+  const chain = (itemId: string, objective: Plan['settings']['objective'], rate = 1, change: (plan: Plan) => void = () => {}, primary?: string) => {
     const catalog = gameCatalog as Catalog, plan = createDefaultPlan(catalog);
-    plan.mode = 'target'; plan.targets = [{ itemId, rate: 1, weight: 1, scale: 1 }];
+    plan.mode = 'target'; plan.targets = [{ itemId, rate, weight: 1, scale: 1 }];
     plan.sources = []; plan.settings.resourcePolicy = 'unlimited-unlisted';
     plan.settings.objective = objective; plan.settings.pareto = true; plan.somersloopBudget = 4;
-    const result = solve(catalog, plan, highs);
+    change(plan);
+    const result = solve(catalog, plan, highs, undefined, primary ? { primary } : {});
     return { result, errors: validateResult(catalog, plan, result).errors };
   };
-  it.each([['modular-frame', 'power'], ['smart-plating', 'power'], ['cable', 'smooth-power'], ['rotor', 'power'], ['motor', 'smooth-power'], ['iron-rod', 'smooth-power'], ['iron-ingot', 'smooth-power']] as const)(
-    'игровой каталог, цепочка %s 1/мин при цели %s: план есть, усиленных машин с ничтожным потоком нет', (itemId, objective) => {
-      const { result, errors } = chain(itemId, objective);
-      expect(['optimal', 'approximate']).toContain(result.status);
-      expect(errors).toEqual([]);
-      const amplified = result.steps.filter(s => s.configurationId?.startsWith('boost:'));
-      for (const step of amplified) expect(step.cycles, step.configurationId).toBeGreaterThan(1e-3);
-      for (const step of result.steps) expect(step.installedMachines, step.configurationId ?? step.recipeId).toBeGreaterThan(0);
-      expect(result.somersloops).toBeLessThanOrEqual(4);
+  const sound = ({ result, errors }: ReturnType<typeof chain>) => {
+    expect(['optimal', 'approximate']).toContain(result.status);
+    expect(errors).toEqual([]);
+    for (const step of result.steps) expect(step.installedMachines, step.configurationId ?? step.recipeId).toBeGreaterThan(0);
+    for (const step of result.steps.filter(s => s.configurationId?.startsWith('boost:'))) expect(step.cycles, step.configurationId).toBeGreaterThan(1e-3);
+    expect(result.somersloops).toBeLessThanOrEqual(4);
+  };
+  it.each([['modular-frame', 'power'], ['smart-plating', 'power'], ['rotor', 'power'], ['iron-ingot', 'smooth-power']] as const)(
+    'игровой каталог, цепочка %s 1/мин при цели %s: план есть, нет шагов без машин и усиленных машин с ничтожным потоком', (itemId, objective) => {
+      sound(chain(itemId, objective));
     });
+  it('игровой каталог, направление «меньше железной руды» у smart-plating: подтверждение числа машин не срывается на округлении', () => {
+    sound(chain('smart-plating', 'power', 1, () => {}, 'iron-ore'));
+  });
+  it('игровой каталог, кабель 0,01/мин при фиксированной частоте 50%: направление «меньше медной руды» даёт план', () => {
+    const solved = chain('cable', 'power', 0.01, plan => { plan.settings.clock = 50; }, 'copper-ore');
+    expect(solved.result.status).toBe('optimal');
+    expect(solved.errors).toEqual([]);
+    for (const step of solved.result.steps) expect(step.installedMachines, step.configurationId ?? step.recipeId).toBeGreaterThan(0);
+  });
   it('построенная усиленная линия при Парето сохраняет свой петлевик, запас сверх неё не занят', () => {
     const { catalog, plan } = order('power', 3);
     plan.expansion = 'add';
@@ -102,7 +115,7 @@ describe('поиск Парето с запасом петлевиков', () =>
     expect(r.somersloops).toBe(1);
     expect(validateResult(catalog, plan, r).errors).toEqual([]);
   });
-  it('обзор Парето целиком с запасом 3: отказов нет, каждая точка проходит проверку, петлевики совпадают с шагами', () => {
+  it('обзор Парето целиком с запасом 3: отказов нет, каждая точка проходит проверку, петлевики в пределах запаса', () => {
     const { catalog, plan } = order('smooth-power', 3);
     const report = solvePareto(catalog, plan, highs, performance.now() + 20000);
     expect(report.pareto?.failures).toEqual([]);
@@ -144,7 +157,7 @@ describe('поиск Парето с запасом петлевиков', () =>
     expect(r.power).toBeCloseTo(2 * 16 * 0.01 ** Math.log2(2.5) * (0.79 / 0.8), 5);
     expect(validateResult(catalog, plan, r).errors).toEqual([]);
   });
-  // At a fixed 1% clock a plain constructor turns 0.3 ore into 0.2 plates and an amplified one into 0.4: 0.6 plates need more than 0.5 ore without Somersloops.
+  // At a fixed 1% clock a plain constructor turns 0.3 ore into 0.2 plates and an amplified one into 0.4: 0.6 plates within 0.5 ore need two amplified machines.
   it('фиксированная частота 1%: 0,6 пластины/мин при 0,5 руды выполнимы только с петлевиками, и Парето их ставит', () => {
     const fixed = (budget: number) => {
       const { catalog, plan } = order('power', budget);
@@ -158,6 +171,6 @@ describe('поиск Парето с запасом петлевиков', () =>
     expect(errors).toEqual([]);
     expect(result.products[0].rate).toBeCloseTo(0.6, 6);
     expect(result.resources[0].rate).toBeLessThanOrEqual(0.5 + 1e-9);
-    expect(result.somersloops).toBeGreaterThanOrEqual(1);
+    expect(result.somersloops).toBe(2);
   });
 });

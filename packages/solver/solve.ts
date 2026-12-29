@@ -89,6 +89,7 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
       } else values = Object.fromEntries(Object.entries(solution.Columns).map(([name, c]) => [name, c.Primal]));
       return dot(objective, values);
     }
+    const costLocks: { index: number; expression: Expression; optimum: number }[] = [];
     function fixCount(variable: string, flows: string[]) {
       const count = Math.round(values[variable] ?? 0);
       model.constrain(new Map([[variable, 1]]), '=', count);
@@ -107,9 +108,24 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
       if (integerFlows.size) {
         const constraints = model.constraints.length;
         const bounds = new Map([...model.variables].map(([id, v]) => [id, v.upper]));
-        try {
+        const restore = () => {
+          model.constraints.length = constraints;
+          for (const [id, upper] of bounds) model.variables.get(id)!.upper = upper;
+        };
+        const pinned = () => {
           for (const [variable, flows] of integerFlows) fixCount(variable, flows);
-          const physicalOptimum = optimizeRaw(objective, maximize);
+          return optimizeRaw(objective, maximize);
+        };
+        try {
+          let physicalOptimum: number;
+          try { physicalOptimum = pinned(); }
+          catch (error) {
+            if (!(error instanceof SolveFailure && error.status === 'infeasible') || !costLocks.length) throw error;
+            // A count rounded to zero also zeroes a round-off flow that a goal locked at its exact optimum still needs.
+            restore();
+            for (const lock of costLocks) model.constraints[lock.index].rhs = Math.max(model.constraints[lock.index].rhs, lock.optimum + 10 * tolerance(lock.optimum));
+            physicalOptimum = pinned();
+          }
           if ((maximize ? optimum - physicalOptimum : physicalOptimum - optimum) > 10 * tolerance(optimum)) {
             throw new SolveFailure('error', msg('solve.integerMachinesUnconfirmed'));
           }
@@ -117,10 +133,7 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
         } catch (error) {
           if (error instanceof SolveFailure && error.status === 'infeasible') throw new SolveFailure('error', msg('solve.integerToleranceFailure'));
           throw error;
-        } finally {
-          model.constraints.length = constraints;
-          for (const [id, upper] of bounds) model.variables.get(id)!.upper = upper;
-        }
+        } finally { restore(); }
       }
       confirmed = true;
       completedTiers++;
@@ -213,7 +226,6 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
       : plan.settings.objective === 'smooth-power' && plan.settings.resourcesFirst ? [normalize(built.resources), built.machineCount, built.power]
       : plan.settings.objective === 'buildings' || plan.settings.objective === 'smooth-power' ? [built.machineCount, built.power, normalize(built.resources)]
       : plan.settings.objective === 'power' ? [built.power, normalize(built.resources)] : [normalize(built.resources), built.power];
-    const costLocks: { index: number; expression: Expression; optimum: number }[] = [];
     for (const expression of costGoals) {
       const optimum = optimize(expression);
       if (!routingAttempt && !costLocks.length && expression === built.machineCount && !machineBudget) machineMinimum = Math.round(optimum);
