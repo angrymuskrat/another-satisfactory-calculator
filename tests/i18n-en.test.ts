@@ -134,6 +134,9 @@ describe('English plural forms', () => {
     expect(core('solve.smoothMachineBudget', { minimum: 3, limit: 4 })).toContain('3 physical machines');
     expect(core('solve.smoothRecipesFirst', { minimum: 1, limit: 1 })).toContain('up to 1 machine,');
     expect(core('solve.timedOutWithPlan', { machineMinimum: 1 })).toContain('is 1 machine.');
+    expect(core('solve.unprovenMachineMinimum', { machines: 1, limit: 1 })).toBe('The machine minimum is not proven: the budget of up to 1 machine is counted from a found plan of 1 machine. Continuing the search may narrow it.');
+    expect(core('solve.smoothUnprovenBudget', { machines: 3, limit: 4 })).toContain('up to 4 machines, counted from a found plan of 3 machines.');
+    expect(core('solve.smoothUnprovenRecipesFirst', { machines: 3, limit: 4 })).toContain('A simpler plan outside the budget is not ruled out.');
     expect(core('analysis.noteAlternatesOmitted', { checked: 1, omitted: 2 })).toContain('The first 1 alternate were');
     expect(en.analysisPanel.joint(1)).toContain('1 condition was');
     expect(en.schematic.heading(1, 1)).toContain('1 building in total · 1 logistics device');

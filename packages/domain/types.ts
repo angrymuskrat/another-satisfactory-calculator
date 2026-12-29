@@ -168,7 +168,8 @@ export interface Result {
   fuelProvenance?: { sources: { sourceId: string; rate: number }[]; steps: { configurationId: string; cycles: number }[] };
   generation?: { power: number; localPower: number; localPeak: number; importPower: number; reserve: number };
   beltRouting?: import('./beltRoutingResult').BeltRoutingResult;
-  machineBudget?: { minimum: number; limit: number; used: number };
+  /** `unproven`: `minimum` is the machine count of a found plan, not a proven minimum, so a plan may use fewer. */
+  machineBudget?: { minimum: number; limit: number; used: number; unproven?: true };
   exports?: ProductResult[];
   somersloops?: number;
   feasibleAlternative?: { products: ProductResult[]; fraction: number; power: number; bottlenecks: Message[] };
