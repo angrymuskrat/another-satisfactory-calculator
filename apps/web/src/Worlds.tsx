@@ -99,7 +99,12 @@ export function Worlds({ catalog, plan, store, activeFactoryId, autosave, exclus
   // Вопрос мог потерять свой предмет: фабрику обновили или удалили в другом месте. Без сброса он держал бы главную кнопку выключенной.
   const askAlive = !ask || (ask.kind === 'world' ? true : ask.kind === 'adopt' ? !!loose.length : 'worldId' in ask ? workspace.worlds.some(w => w.id === ask.worldId)
     : ask.kind === 'update' ? lags.has(ask.factoryId) : workspace.factories.some(f => f.id === ask.factoryId));
-  useEffect(() => { if (!askAlive) { setAsk(null); focusNext.current = 'worlds-top'; } }, [askAlive]);
+  useEffect(() => {
+    if (askAlive) return;
+    setAsk(null);
+    const focused = document.activeElement;
+    if (!focused || focused === document.body || focused.closest('.row-ask')) focusNext.current = 'worlds-top';
+  }, [askAlive]);
 
   const run = async (action: () => Promise<unknown>) => {
     setError(null); setMessage(null);
@@ -190,11 +195,14 @@ export function Worlds({ catalog, plan, store, activeFactoryId, autosave, exclus
     done(`factory-${factoryId}`, lazyText(m => m.worlds.factoryMoved(name, worldTitle, !!recalculate)));
   });
   const deleteFactory = (factory: Factory) => run(async () => {
-    const open = factory.id === activeFactoryId;
-    // Запись правок покажет конфликт, если он есть: версию с другого устройства, которую здесь не видели, вслепую не удаляют.
-    if (open && (await autosave.flush()).kind === 'conflict') throw new LocalizedError(m => m.worlds.deleteConflict);
-    await store.update(current => ({ ...current, factories: current.factories.filter(f => f.id !== factory.id) }));
-    if (open) autosave.detach();
+    const remove = () => store.update(current => ({ ...current, factories: current.factories.filter(f => f.id !== factory.id) }));
+    // Запись правок открытой фабрики страницу сама не блокирует: без `exclusive` за это время успели бы отменить вопрос или открыть другую фабрику.
+    if (factory.id === activeFactoryId) await exclusive(async () => {
+      if ((await autosave.flush()).kind === 'conflict') throw new LocalizedError(m => m.worlds.deleteConflict);
+      await remove();
+      autosave.detach();
+    });
+    else await remove();
     done(factory.worldId && workspace.worlds.some(w => w.id === factory.worldId) ? `world-${factory.worldId}` : `world-${LOOSE}`, lazyText(m => m.worlds.factoryDeleted(factory.name)));
   });
   const deleteWorld = (world: World) => run(async () => {

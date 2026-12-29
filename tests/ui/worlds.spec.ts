@@ -357,7 +357,7 @@ test('удаление открытой фабрики открывает чер
   await expect.poll(async () => (await workspace(page)).factories.map(f => f.id)).toEqual(['motors']);
   await page.getByRole('navigation', { name: 'Основная навигация' }).getByRole('button', { name: 'Цели и ограничения', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Название плана', exact: true })).toHaveValue('Старый черновик');
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ficsit-plan-v1')!).name)).toBe('Старый черновик');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ficsit-plan-v1')!))).toEqual(named('Старый черновик'));
   expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).factoryId, ACTIVE)).toBeNull();
 });
 
@@ -448,4 +448,21 @@ test('Escape на другом экране и в диалоге сброса н
   await expect(page.locator('.row-ask')).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(page.locator('.row-ask')).toHaveCount(0);
+});
+
+test('открытую фабрику изменили в другой вкладке: удаление сначала записывает правки, видит конфликт и отказывает', async ({ page }) => {
+  await seed(page, twoWorlds(), 'steel');
+  await page.goto('/');
+  const other = await page.context().newPage();
+  await other.goto('/');
+  await other.getByRole('textbox', { name: 'Название плана', exact: true }).fill('Сталь Б');
+  await expect.poll(async () => (await workspace(other)).factories[0].name).toBe('Сталь Б');
+
+  await page.getByRole('textbox', { name: 'Название плана', exact: true }).fill('Сталь А');
+  await openWorlds(page);
+  await button(page, 'Удалить: Сталь').click();
+  await page.getByRole('region', { name: 'Удаление фабрики', exact: true }).getByRole('button', { name: 'Удалить фабрику', exact: true }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Эту фабрику изменили в другом месте' })).toBeVisible();
+  expect((await workspace(page)).factories.map(f => f.name)).toEqual(['Сталь Б', 'Моторы']);
+  await expect(page.getByRole('region', { name: 'Удаление фабрики', exact: true })).toBeVisible();
 });

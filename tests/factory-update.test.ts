@@ -25,10 +25,11 @@ describe('список изменений «Обновить по миру»', (
   });
   it('список длиннее восьми названий свёрнут до числа, названия остаются внутри', () => {
     const recipes = catalog.recipes.slice(0, 9).map(r => r.id);
-    const html = renderToStaticMarkup(createElement(FactoryUpdatePreview, { catalog, worldName: 'Основной мир', diff: diff({ removed: { ...none, recipes } }), busy: false, onApply: () => {}, onCancel: () => {} }));
-    expect(html).toContain('<details class="diff-more"><summary>Закрыто в мире, а план этим пользуется — рецепты: 9.</summary>');
-    expect(text(diff({ removed: { ...none, recipes: recipes.slice(0, 8) } }))).toContain('Закрыто в мире, а план этим пользуется — рецепты: ');
-    expect(renderToStaticMarkup(createElement(FactoryUpdatePreview, { catalog, worldName: 'Основной мир', diff: diff({ removed: { ...none, recipes: recipes.slice(0, 8) } }), busy: false, onApply: () => {}, onCancel: () => {} }))).not.toContain('<details');
+    const html = (ids: string[]) => renderToStaticMarkup(createElement(FactoryUpdatePreview, { catalog, worldName: 'Основной мир', diff: diff({ removed: { ...none, recipes: ids } }), busy: false, onApply: () => {}, onCancel: () => {} }));
+    const long = html(recipes), short = html(recipes.slice(0, 8));
+    expect(short).not.toContain('<details');
+    const eight = /рецепты: (.*?)\.<\/p>/.exec(short)![1];
+    expect(long).toContain(`<details class="diff-more"><summary>Закрыто в мире, а план этим пользуется — рецепты: 9.</summary><p>${eight}, `);
   });
   it('пустой список говорит, что изменится только снимок', () => {
     expect(text(diff({ empty: true }))).toContain('Настройки и источники не изменятся: обновится только снимок мира.');
