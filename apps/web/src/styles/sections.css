@@ -117,6 +117,45 @@ table th {
   position: relative;
   overflow-x: auto;
 }
+.amplifier-report p {
+  margin: 0;
+}
+.amplifier-report .amp-total {
+  margin-bottom: var(--space-3);
+}
+.amp-total .board-number {
+  font-size: var(--text-2xl);
+}
+.amp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+.amp-table .num {
+  text-align: right;
+}
+.amp-table td.num {
+  font-family: var(--font-number);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.amp-table td.diff {
+  font-family: inherit;
+  white-space: normal;
+}
+.amp-table th[scope="row"] {
+  font: inherit;
+  color: var(--text);
+}
+.amp-table small {
+  display: block;
+  color: var(--muted);
+}
+.amplifier-report .amp-rest,
+.amplifier-report .amp-actions,
+.amplifier-report .amp-actions ~ p {
+  margin-top: var(--space-3);
+}
 .construction-panel details > summary {
   cursor: pointer;
   font-size: var(--text-md);

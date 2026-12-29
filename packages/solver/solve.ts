@@ -94,6 +94,7 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
       } else values = Object.fromEntries(Object.entries(solution.Columns).map(([name, c]) => [name, c.Primal]));
       return dot(objective, values);
     }
+    const costLocks: { index: number; expression: Expression; optimum: number }[] = [];
     function fixCount(variable: string, flows: string[]) {
       const count = Math.round(values[variable] ?? 0);
       model.constrain(new Map([[variable, 1]]), '=', count);
@@ -113,9 +114,24 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
       if (integerFlows.size) {
         const constraints = model.constraints.length;
         const bounds = new Map([...model.variables].map(([id, v]) => [id, v.upper]));
-        try {
+        const restore = () => {
+          model.constraints.length = constraints;
+          for (const [id, upper] of bounds) model.variables.get(id)!.upper = upper;
+        };
+        const pinned = () => {
           for (const [variable, flows] of integerFlows) fixCount(variable, flows);
-          const physicalOptimum = optimizeRaw(objective, maximize, strict);
+          return optimizeRaw(objective, maximize, strict);
+        };
+        try {
+          let physicalOptimum: number;
+          try { physicalOptimum = pinned(); }
+          catch (error) {
+            if (!(error instanceof SolveFailure && error.status === 'infeasible') || !costLocks.length) throw error;
+            // A count rounded to zero also zeroes a round-off flow that a goal locked within one tolerance of its optimum still needs.
+            restore();
+            for (const lock of costLocks) model.constraints[lock.index].rhs = Math.max(model.constraints[lock.index].rhs, lock.optimum + 10 * tolerance(lock.optimum));
+            physicalOptimum = pinned();
+          }
           if ((maximize ? optimum - physicalOptimum : physicalOptimum - optimum) > 10 * tolerance(optimum)) {
             throw new SolveFailure('error', msg('solve.integerMachinesUnconfirmed'));
           }
@@ -123,10 +139,7 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
         } catch (error) {
           if (error instanceof SolveFailure && error.status === 'infeasible') throw new SolveFailure('error', msg('solve.integerToleranceFailure'));
           throw error;
-        } finally {
-          model.constraints.length = constraints;
-          for (const [id, upper] of bounds) model.variables.get(id)!.upper = upper;
-        }
+        } finally { restore(); }
       }
       return optimum;
     }
@@ -244,7 +257,6 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
       : plan.settings.objective === 'smooth-power' && plan.settings.resourcesFirst ? [normalize(built.resources), built.machineCount, built.power]
       : plan.settings.objective === 'buildings' || plan.settings.objective === 'smooth-power' ? [built.machineCount, built.power, normalize(built.resources)]
       : plan.settings.objective === 'power' ? [built.power, normalize(built.resources)] : [normalize(built.resources), built.power];
-    const costLocks: { index: number; expression: Expression; optimum: number }[] = [];
     for (const expression of costGoals) {
       const optimum = optimize(expression);
       if (!routingAttempt && !costLocks.length && expression === built.machineCount && !machineBudget) machineMinimum = Math.round(optimum);
@@ -326,7 +338,9 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
       result.objectiveValue = objectiveValue;
       if (machineBudget) result.machineBudget = { ...machineBudget, used: Math.round(dot(built.machineCount, values)) };
       result.products = built.targets.map(t => ({ itemId: t.target.itemId, rate: clean(values[t.variable] ?? 0) }));
-      result.steps = built.recipeVariables.filter(r => r.configuration.existing || (values[r.variable] ?? 0) > 1e-12 || routing && (values[r.countVariable!] ?? 0) >= .5).map(r => {
+      // A flow can stay a round-off above a zero bound; where machines come from the count variable, zero machines mean no step.
+      const counted = (r: typeof built.recipeVariables[number]) => !(r.autoClock || routing) || (values[r.countVariable!] ?? 0) >= .5;
+      result.steps = built.recipeVariables.filter(r => r.configuration.existing || (values[r.variable] ?? 0) > 1e-12 && counted(r) || routing && (values[r.countVariable!] ?? 0) >= .5).map(r => {
         const cycles = values[r.variable];
         const installedMachines = r.autoClock || routing ? Math.round(values[r.countVariable!] ?? 0) : r.configuration.existing || physicalCount(cycles / r.capacity);
         const clock = r.autoClock ? balancedClock(r.configuration, cycles, installedMachines) : r.configuration.clock;
@@ -346,7 +360,9 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
         installedMachines: s.source.kind === 'well' || routing && s.source.kind === 'node' ? Math.round(values[s.countVariable!] ?? 0) : s.source.kind === 'node' && (values[s.variable] ?? 0) > 1e-12 ? physicalCount(values[s.variable] / s.capacity) : 0,
         power: s.source.kind === 'well' ? Math.round(values[s.countVariable!] ?? 0) * s.installedPower : clean((values[s.variable] ?? 0) * s.powerPerUnit) }));
       result.exports = built.exports.filter(e => (values[e.variable] ?? 0) > 1e-12).map(e => ({ itemId: e.itemId, rate: values[e.variable] }));
-      result.somersloops = Math.round(dot(built.loops, values));
+      // Counted over the reported machines, not the count variables: where no goal counts machines, a count can exceed the machines the flow needs.
+      const amplifiers = new Map(built.recipeVariables.map(r => [r.configuration.id, r.configuration.somersloops]));
+      result.somersloops = result.steps.reduce((sum, step) => sum + step.installedMachines * (amplifiers.get(step.configurationId ?? step.recipeId) ?? 0), 0);
       result.surplus = built.disposal.filter(d => (values[d.variable] ?? 0) > 1e-12).map(d => ({ itemId: d.itemId, rate: values[d.variable] }));
       result.productionPower = result.steps.reduce((s, r) => s + r.power, 0);
       result.extractionPower = result.resources.reduce((s, r) => s + r.power, 0);

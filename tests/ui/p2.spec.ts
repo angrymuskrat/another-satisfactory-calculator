@@ -47,8 +47,8 @@ test('усилитель, существующая линия, сравнени�
   await page.getByRole('button', { name: 'Сравнить оставить / добавить / перестроить' }).click();
   await expect(page.getByRole('heading', { name: 'Результаты сравнения', exact: true })).toBeVisible({ timeout: 30000 });
   await expect(page.locator('.analysis-panel')).toContainText('Перестроить');
-  await page.getByText('Расширение фабрики и усилители', { exact: true }).click();
-  await page.getByLabel('Бюджет петлевиков', { exact: true }).fill('0');
+  await page.getByRole('navigation', { name: 'Основная навигация' }).getByRole('button', { name: 'Технологии', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Доступно петлевиков', exact: true }).fill('0');
   await page.getByRole('button', { name: 'Рассчитать', exact: true }).click();
   await chooseMaximum(page);
   await expect(page.getByRole('heading', { name: 'Заказ невыполним', exact: true })).toBeVisible({ timeout: 30000 });

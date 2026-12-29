@@ -422,8 +422,9 @@
   .recipe-title h3 {
     font-size: var(--text-sm);
   }
-  .technology-controls {
-    grid-template-columns: 1fr;
+  .amp-table th,
+  .amp-table td {
+    padding: 8px 4px;
   }
   .building-grid {
     grid-template-columns: 1fr;
