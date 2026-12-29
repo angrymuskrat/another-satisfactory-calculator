@@ -242,7 +242,7 @@ test('мир изменили в другой вкладке во время п�
 
   await button(page, 'Сохранить прогресс мира').click();
   const editor = page.getByRole('region', { name: 'Черновик прогресса мира' });
-  await expect(editor.getByRole('alert')).toHaveText(/Мир изменили в другой вкладке\./);
+  await expect(editor.getByRole('alert')).toHaveText(/Мир изменили в другой вкладке или на другом устройстве\. Его новое состояние — в карточке выше/);
   await expect(page.getByRole('region', { name: 'Просмотр изменений мира' })).toHaveCount(0);
   await expect(page.getByLabel('Разгон открыт в мире', { exact: true })).toBeChecked();
   expect((await workspace(page)).worlds[0]).toMatchObject({ beltId: 'belt1', overclockUnlocked: false, revision: 2 });
@@ -325,4 +325,90 @@ test('выключенный добытчик сохраняется вмест�
   await expect(page.locator('.save-status')).toContainText('Сохраняется');
   await expect(page.locator('.save-status')).toContainText('Сохранено');
   expect((await workspace(page)).factories[0].plan.settings.disabledExtractorIds).toEqual(['miner-mk2']);
+});
+
+test('мир удалили в другой вкладке при открытом редакторе: редактор закрывается с объяснением, страница не заблокирована', async ({ page }) => {
+  await seed(page, twoWorlds());
+  await page.goto('/'); await openWorlds(page);
+  await button(page, 'Изменить прогресс Кооператив').click();
+  await page.getByLabel('Разгон открыт в мире', { exact: true }).check();
+  await button(page, 'Просмотреть изменения мира').click();
+  const other = await page.context().newPage();
+  await other.goto('/'); await openWorlds(other);
+  await button(other, 'Удалить мир Кооператив').click();
+  await other.getByRole('region', { name: 'Удаление мира', exact: true }).getByRole('button', { name: 'Удалить мир', exact: true }).click();
+  await expect.poll(async () => (await workspace(other)).worlds.length).toBe(1);
+
+  await button(page, 'Сохранить прогресс мира').click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Этого мира больше нет' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Черновик прогресса мира' })).toHaveCount(0);
+  await expect(card(page, 'Кооператив')).toHaveCount(0);
+  await expect(button(page, 'Новый мир')).toBeEnabled();
+  await expect(button(page, 'Новая фабрика в мире Основной мир')).toBeEnabled();
+  expect((await workspace(page)).worlds.map(w => w.name)).toEqual(['Основной мир']);
+});
+
+test('удаление открытой фабрики открывает новый план, а не черновик, из которого она была создана', async ({ page }) => {
+  await seed(page, twoWorlds(), 'steel');
+  await page.addInitScript(({ draft }) => { if (!localStorage.getItem('ficsit-plan-v1')) localStorage.setItem('ficsit-plan-v1', draft); }, { draft: JSON.stringify(named('Старый черновик')) });
+  await page.goto('/'); await openWorlds(page);
+  await button(page, 'Удалить: Сталь').click();
+  await page.getByRole('region', { name: 'Удаление фабрики', exact: true }).getByRole('button', { name: 'Удалить фабрику', exact: true }).click();
+  await expect.poll(async () => (await workspace(page)).factories.map(f => f.id)).toEqual(['motors']);
+  await page.getByRole('navigation', { name: 'Основная навигация' }).getByRole('button', { name: 'Цели и ограничения', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Название плана', exact: true })).toHaveValue('Моя первая фабрика');
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).factoryId, ACTIVE)).toBeNull();
+});
+
+test('«Перенести все в мир»: состав фабрик без мира изменили в другой вкладке — перенос отменён целиком', async ({ page }) => {
+  const loose = [createFactory(named('Первая'), 'l1'), createFactory(named('Вторая', { settings: { ...named('x').settings, beltId: 'belt5' } }), 'l2')];
+  await seed(page, { ...emptyWorkspace(catalog.version), worlds: [], factories: loose });
+  await page.goto('/'); await openWorlds(page);
+  await button(page, 'Перенести все в мир').click();
+  const ask = page.getByRole('region', { name: 'Новый мир для 2 фабрик', exact: true });
+  await expect(ask).toContainText('Конвейерная лента ур. 5');
+  const other = await page.context().newPage();
+  await other.goto('/'); await openWorlds(other);
+  await button(other, 'Удалить: Вторая').click();
+  await other.getByRole('region', { name: 'Удаление фабрики', exact: true }).getByRole('button', { name: 'Удалить фабрику', exact: true }).click();
+  await expect.poll(async () => (await workspace(other)).factories.length).toBe(1);
+
+  await page.getByRole('button', { name: 'Создать мир и перенести', exact: true }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'изменил' })).toBeVisible();
+  const after = await workspace(page);
+  expect(after.worlds).toEqual([]);
+  expect(after.factories.map(f => [f.id, f.worldId])).toEqual([['l1', null]]);
+});
+
+test('сбой записи мира показан в редакторе, черновик и просмотр остаются', async ({ page }) => {
+  await seed(page, twoWorlds());
+  await page.goto('/'); await openWorlds(page);
+  await button(page, 'Изменить прогресс Основной мир').click();
+  await page.getByLabel('Разгон открыт в мире', { exact: true }).check();
+  await button(page, 'Просмотреть изменения мира').click();
+  await page.evaluate(key => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (name: string, value: string) { if (name === key) throw new DOMException('full', 'QuotaExceededError'); write.call(this, name, value); };
+  }, WORKSPACE);
+  await button(page, 'Сохранить прогресс мира').click();
+  const editor = page.getByRole('region', { name: 'Черновик прогресса мира' });
+  await expect(editor.getByRole('alert')).toBeVisible();
+  await expect(page.getByLabel('Разгон открыт в мире', { exact: true })).toBeChecked();
+  await expect(page.getByRole('region', { name: 'Просмотр изменений мира' })).toBeVisible();
+  expect((await workspace(page)).worlds[0]).toMatchObject({ overclockUnlocked: false, revision: 1 });
+});
+
+test('гость: предупреждение ведёт ко входу; фабрики без мира можно выгрузить файлом без новых полей', async ({ page }) => {
+  await seed(page, { ...emptyWorkspace(catalog.version), worlds: [], factories: [createFactory(named('Одна'), 'l1')] });
+  await page.goto('/'); await openWorlds(page);
+  await expect(page.locator('.world-info')).toContainText('Вы работаете без аккаунта');
+  const [download] = await Promise.all([page.waitForEvent('download'), button(page, 'Экспорт рабочего пространства в JSON').click()]);
+  const file = JSON.parse(await readFile((await download.path())!, 'utf8')) as Workspace;
+  expect(Object.keys(file.factories[0]).filter(key => !['id', 'name', 'plan', 'revision', 'worldId'].includes(key))).toEqual([]);
+  expect(file.factories[0]).not.toHaveProperty('recalculate');
+  await page.getByRole('button', { name: 'Перенести в мир: Одна', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Перенос фабрики', exact: true })).toContainText('Миров пока нет.');
+  await page.keyboard.press('Escape');
+  await button(page, 'Войти или создать аккаунт').click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Вход', exact: true })).toBeVisible();
 });

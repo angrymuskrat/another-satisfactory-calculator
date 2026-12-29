@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { randomId } from './randomId';
+import { createDefaultPlan } from '../../../packages/domain/defaults';
 import type { Catalog, Plan } from '../../../packages/domain/types';
 import { applyWorldUpdate, createWorld, mergeWorkspace, snapshotWorld, type Factory, type World, type Workspace } from '../../../packages/domain/worlds';
 import { factoryLag, newFactoryPlan, prepareDefaultWorld, prepareFactoryMove, prepareFactoryUpdate, sameSnapshotContent, sharedQuotaExcess, type SnapshotDiff } from '../../../packages/domain/factoryWorld';
@@ -28,13 +29,20 @@ interface Props {
 }
 type Next = { kind: 'open'; id: string } | { kind: 'new'; worldId: string; name: string };
 type Ask = { kind: 'world' } | { kind: 'adopt' } | { kind: 'new' | 'delete-world'; worldId: string }
-  | { kind: 'delete' | 'move'; factoryId: string } | { kind: 'update'; factoryId: string; diff: SnapshotDiff };
+  | { kind: 'delete' | 'move' | 'update'; factoryId: string };
 const LOOSE = 'loose';
 
 function RowAsk({ label, onCancel, children }: { label: string; onCancel: () => void; children: ReactNode }) {
   const region = useRef<HTMLElement>(null);
-  useEffect(() => { (region.current?.querySelector<HTMLElement>('input, select') ?? region.current)?.focus(); }, []);
-  return <section className="row-ask" ref={region} tabIndex={-1} aria-label={label} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); onCancel(); } }}>{children}</section>;
+  const cancel = useRef(onCancel);
+  cancel.current = onCancel;
+  useEffect(() => {
+    (region.current?.querySelector<HTMLElement>('input:not(:disabled), select') ?? region.current)?.focus();
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !event.defaultPrevented) cancel.current(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+  return <section className="row-ask" ref={region} tabIndex={-1} aria-label={label}>{children}</section>;
 }
 
 export function Worlds({ catalog, plan, store, activeFactoryId, autosave, exclusive, draftUnsaved, onSaveDraft, onGoToPlan, onSignIn }: Props) {
@@ -58,7 +66,8 @@ export function Worlds({ catalog, plan, store, activeFactoryId, autosave, exclus
   useEffect(() => {
     // Кнопка, открывшая редактор, недоступна, пока он открыт: фокус вернётся к ней после отрисовки.
     if (focusTrigger.current && trigger.current && !trigger.current.disabled) { focusTrigger.current = false; trigger.current.focus(); }
-    const target = focusNext.current && document.getElementById(focusNext.current);
+    if (!focusNext.current) return;
+    const target = document.getElementById(focusNext.current) ?? document.getElementById('worlds-top');
     if (!target || target.closest('[inert]')) return;
     focusNext.current = null;
     target.focus();
@@ -66,6 +75,11 @@ export function Worlds({ catalog, plan, store, activeFactoryId, autosave, exclus
   // Сбой могли решить кнопкой в верхней полосе: вопрос о правках, которым ничто не грозит, был бы неправдой.
   const nothingAtStake = activeFactoryId ? autosave.state.kind === 'saved' : !draftUnsaved;
   useEffect(() => setLeave(null), [activeFactoryId, nothingAtStake]);
+  // Редактор живёт в карточке своего мира: без мира его негде показать, а страница осталась бы заблокированной.
+  useEffect(() => {
+    if (!editing || !ready || workspace.worlds.some(w => w.id === editing)) return;
+    setEditing(null); setError(lazyText(m => m.worlds.worldGone));
+  }, [editing, ready, workspace]);
   const locked = !ready || busy || !!editing;
   const active = workspace.factories.find(f => f.id === activeFactoryId);
   const worldOf = (factory: Factory) => workspace.worlds.find(w => w.id === factory.worldId);
@@ -79,7 +93,7 @@ export function Worlds({ catalog, plan, store, activeFactoryId, autosave, exclus
   })), [workspace, catalog]);
   const now = new Date();
 
-  const run = async (action: () => Promise<void>) => {
+  const run = async (action: () => Promise<unknown>) => {
     setError(null); setMessage(null);
     try { await action(); } catch (e) { setError(lazyText(m => errorText(e, m, m.worlds.saveFailed))); }
   };
@@ -109,7 +123,7 @@ export function Worlds({ catalog, plan, store, activeFactoryId, autosave, exclus
       const id = randomId();
       await store.update(current => {
         const world = current.worlds.find(w => w.id === next.worldId);
-        if (!world) throw new LocalizedError(m => m.saveStatus.factoryMissing);
+        if (!world) throw new LocalizedError(m => m.worlds.worldGone);
         return { ...current, factories: [...current.factories, { id, name: next.name, worldId: world.id, plan: newFactoryPlan(catalog, world, next.name) }] };
       });
       await openNow(id, discard);
@@ -121,10 +135,13 @@ export function Worlds({ catalog, plan, store, activeFactoryId, autosave, exclus
       done(`factory-${next.id}`, lazyText(m => m.worlds.factoryOpened(name)));
     }
   };
+  /** `false` — правки не записаны: задан вопрос, что с ними делать. */
   const leaveTo = async (next: Next) => {
-    if (activeFactoryId ? (await autosave.flush()).kind !== 'saved' : draftUnsaved) { setLeave(next); return; }
+    if (activeFactoryId ? (await autosave.flush()).kind !== 'saved' : draftUnsaved) { setLeave(next); return false; }
     await exclusive(() => proceed(next, false));
+    return true;
   };
+  const saveAndLeave = async (next: Next) => { if (!await leaveTo(next)) throw new LocalizedError(m => m.saveStatus.notSavedYet); };
   const copyOpen = () => run(() => exclusive(async () => {
     if ((await autosave.flush()).kind !== 'saved') throw new LocalizedError(m => m.saveStatus.notSavedYet);
     const copy = await autosave.saveCopy();
@@ -132,7 +149,7 @@ export function Worlds({ catalog, plan, store, activeFactoryId, autosave, exclus
   }));
   const stored = (current: Workspace, factoryId: string) => {
     const factory = current.factories.find(f => f.id === factoryId);
-    if (!factory) throw new LocalizedError(m => m.saveStatus.factoryMissing);
+    if (!factory) throw new LocalizedError(m => m.worlds.factoryGone);
     return factory;
   };
   // Показанный список должен совпасть с тем, что будет записано: мир или фабрику могли изменить после просмотра.
@@ -142,7 +159,7 @@ export function Worlds({ catalog, plan, store, activeFactoryId, autosave, exclus
     let result: Factory | undefined;
     await change(factoryId === activeFactoryId, current => {
       const factory = stored(current, factoryId), world = current.worlds.find(w => w.id === factory.worldId);
-      if (!world) throw new LocalizedError(m => m.saveStatus.factoryMissing);
+      if (!world) throw new LocalizedError(m => m.worlds.worldGone);
       const updated = prepareFactoryUpdate(catalog, factory, world);
       reviewed(shown, updated.diff);
       result = updated.factory;
@@ -155,7 +172,7 @@ export function Worlds({ catalog, plan, store, activeFactoryId, autosave, exclus
     let result: Factory | undefined, worldTitle = '';
     await change(factoryId === activeFactoryId, current => {
       const factory = stored(current, factoryId), target = current.worlds.find(w => w.id === targetId);
-      if (!target) throw new LocalizedError(m => m.saveStatus.factoryMissing);
+      if (!target) throw new LocalizedError(m => m.worlds.worldGone);
       const moved = prepareFactoryMove(catalog, factory, target);
       reviewed(shown, moved.diff);
       result = moved.factory; worldTitle = target.name;
@@ -165,19 +182,23 @@ export function Worlds({ catalog, plan, store, activeFactoryId, autosave, exclus
     done(`factory-${factoryId}`, lazyText(m => m.worlds.factoryMoved(name, worldTitle, !!recalculate)));
   });
   const deleteFactory = (factory: Factory) => run(async () => {
+    const open = factory.id === activeFactoryId;
+    // При конфликте в хранилище лежит версия с другого устройства, которую здесь не видели: удалить её вслепую нельзя.
+    if (open && autosave.state.kind === 'conflict') throw new LocalizedError(m => m.worlds.deleteConflict);
     await store.update(current => ({ ...current, factories: current.factories.filter(f => f.id !== factory.id) }));
-    // Показывать удалённый план значило бы предложить сохранить его снова: открывается план без фабрики.
-    if (factory.id === activeFactoryId) await exclusive(autosave.loadFresh);
+    // Показывать удалённый план или черновик, из которого он вырос, значило бы предложить сохранить его снова.
+    if (open) autosave.detach(createDefaultPlan(catalog, t.app.firstPlanName));
     done(factory.worldId && workspace.worlds.some(w => w.id === factory.worldId) ? `world-${factory.worldId}` : `world-${LOOSE}`, lazyText(m => m.worlds.factoryDeleted(factory.name)));
   });
   const deleteWorld = (world: World) => run(async () => {
     await store.update(current => ({ ...current, worlds: current.worlds.filter(w => w.id !== world.id) }));
     done('worlds-top', lazyText(m => m.worlds.worldDeleted(world.name)));
   });
-  const adopt = (name: string) => run(async () => {
+  const adopt = (name: string, shown: World) => run(async () => {
     const id = randomId();
     await change(!!active && !worldOf(active), current => {
       const { world, factories } = prepareDefaultWorld(catalog, current.factories.filter(f => !current.worlds.some(w => w.id === f.worldId)), id, name);
+      if (!sameRecord({ ...shown, id, name }, world)) throw new LocalizedError(m => m.recipeSetup.stalePreviewError);
       return { ...current, worlds: [...current.worlds, world], factories: current.factories.map(f => factories.find(moved => moved.id === f.id) ?? f) };
     });
     setAdoptName(null);
@@ -209,8 +230,8 @@ export function Worlds({ catalog, plan, store, activeFactoryId, autosave, exclus
     <p>{activeFactoryId ? t.worlds.unsavedFactoryHint : t.worlds.unsavedDraftHint}</p>
     <div className="row-ask-actions"><button type="button" className="secondary-button" onClick={cancelAsk}>{t.app.cancel}</button>
       {!activeFactoryId ? <button type="button" className="secondary-button" onClick={() => { setLeave(null); onSaveDraft(); }}>{t.draftNotice.save}</button>
-        : autosave.state.kind === 'conflict' ? <button type="button" className="secondary-button" onClick={() => void run(async () => { await exclusive(autosave.saveCopy); await leaveTo(next); })}>{t.saveStatus.saveMineAsCopy}</button>
-          : <button type="button" className="secondary-button" onClick={() => void run(() => leaveTo(next))}>{t.worlds.saveAndContinue}</button>}
+        : autosave.state.kind === 'conflict' ? <button type="button" className="secondary-button" onClick={() => void run(async () => { await exclusive(autosave.saveCopy); await saveAndLeave(next); })}>{t.saveStatus.saveMineAsCopy}</button>
+          : <button type="button" className="secondary-button" onClick={() => void run(() => saveAndLeave(next))}>{t.worlds.saveAndContinue}</button>}
       <button type="button" className="danger-button" onClick={() => void run(() => exclusive(() => proceed(next, true)))}>{activeFactoryId ? t.worlds.continueWithoutEdits : next.kind === 'new' ? t.worlds.createAndReplace : t.worlds.openAndReplace}</button></div>
   </RowAsk>;
   const cancelButton = <button type="button" className="secondary-button" onClick={cancelAsk}>{t.app.cancel}</button>;
@@ -219,12 +240,15 @@ export function Worlds({ catalog, plan, store, activeFactoryId, autosave, exclus
   const factoryAsk = (factory: Factory, world: World | undefined) => {
     if (leave?.kind === 'open' && leave.id === factory.id) return leaveAsk(leave);
     if (!ask || !('factoryId' in ask) || ask.factoryId !== factory.id) return null;
-    if (ask.kind === 'update') return <RowAsk label={t.worlds.updateRegion} onCancel={cancelAsk}>
-      <h4>{t.worlds.updateTitle(factory.name)}</h4>
-      <SnapshotDiffLines catalog={catalog} diff={ask.diff} nothing={t.factoryUpdate.nothing} />
-      <p>{t.worlds.updateNote}</p>
-      <div className="row-ask-actions">{cancelButton}<button type="button" className="secondary-button" disabled={busy} onClick={() => void updateFactory(factory.id, ask.diff)}>{t.worlds.updateApply}</button></div>
-    </RowAsk>;
+    if (ask.kind === 'update') {
+      const diff = lags.get(factory.id);
+      return diff ? <RowAsk label={t.worlds.updateRegion} onCancel={cancelAsk}>
+        <h4>{t.worlds.updateTitle(factory.name)}</h4>
+        <SnapshotDiffLines catalog={catalog} diff={diff} nothing={t.factoryUpdate.nothing} />
+        <p>{t.worlds.updateNote}</p>
+        <div className="row-ask-actions">{cancelButton}<button type="button" className="secondary-button" disabled={busy} onClick={() => void updateFactory(factory.id, diff)}>{t.worlds.updateApply}</button></div>
+      </RowAsk> : null;
+    }
     if (ask.kind === 'delete') return <RowAsk label={t.worlds.deleteFactoryRegion} onCancel={cancelAsk}>
       <h4>{t.worlds.deleteFactoryTitle(factory.name)}</h4>
       <p>{t.worlds.deleteFactoryText(factory.id === activeFactoryId)}</p>
@@ -232,7 +256,7 @@ export function Worlds({ catalog, plan, store, activeFactoryId, autosave, exclus
     </RowAsk>;
     const targets = workspace.worlds.filter(w => w.id !== world?.id);
     if (!targets.length) return <RowAsk label={t.worlds.moveRegion} onCancel={cancelAsk}>
-      <h4>{t.worlds.moveNowhereTitle}</h4><p>{t.worlds.moveNowhereText}</p><div className="row-ask-actions">{cancelButton}</div>
+      <h4>{t.worlds.moveNowhereTitle}</h4><p>{t.worlds.moveNowhereText(!!workspace.worlds.length)}</p><div className="row-ask-actions">{cancelButton}</div>
     </RowAsk>;
     const target = targets.find(w => w.id === moveTo) ?? targets[0];
     const { diff } = prepareFactoryMove(catalog, factory, target);
@@ -249,7 +273,7 @@ export function Worlds({ catalog, plan, store, activeFactoryId, autosave, exclus
     return <FactoryRow key={factory.id} titleId={`factory-${factory.id}`} name={factory.name} goal={goalSummary(catalog, factory.plan, t)} open={open} disabled={locked}
       saved={factorySaved({ state: open ? autosave.state : undefined, at: store.savedAt.factories[factory.id] ?? null, account, now, tag, t })}
       lag={diff && lagText(diff, t)} recalculate={!!factory.recalculate}
-      onUpdate={diff ? button => openAsk({ kind: 'update', factoryId: factory.id, diff }, button) : undefined}
+      onUpdate={diff ? button => openAsk({ kind: 'update', factoryId: factory.id }, button) : undefined}
       onOpen={button => { trigger.current = button; setAsk(null); void run(() => leaveTo({ kind: 'open', id: factory.id })); }}
       onGoToPlan={onGoToPlan} onCopy={open ? () => void copyOpen() : undefined}
       onMove={button => openAsk({ kind: 'move', factoryId: factory.id }, button)} onDelete={button => openAsk({ kind: 'delete', factoryId: factory.id }, button)}>
@@ -270,9 +294,9 @@ export function Worlds({ catalog, plan, store, activeFactoryId, autosave, exclus
     return <RowAsk label={t.worlds.newFactoryTitle(world.name)} onCancel={cancelAsk}>
       <form onSubmit={e => { e.preventDefault(); if (name.trim()) void run(() => leaveTo({ kind: 'new', worldId: world.id, name: name.trim() })); }}>
         <h3>{t.worlds.newFactoryTitle(world.name)}</h3>
-        <label className="row-ask-field">{t.worlds.factoryNameLabel}<input value={name} maxLength={100} required onChange={e => setFactoryName(e.target.value)} /></label>
+        <label className="row-ask-field">{t.worlds.factoryNameLabel}<input value={name} maxLength={100} required disabled={!!pending} onChange={e => setFactoryName(e.target.value)} /></label>
         <p>{t.worlds.newFactoryHint(facts.recipes[0], facts.alternates[0])}</p>
-        <div className="row-ask-actions">{cancelButton}<button type="submit" className="secondary-button" disabled={busy || !name.trim()}>{t.worlds.createAndOpen}</button></div>
+        {!pending && <div className="row-ask-actions">{cancelButton}<button type="submit" className="secondary-button" disabled={busy || !name.trim()}>{t.worlds.createAndOpen}</button></div>}
       </form>
       {pending && leaveAsk(pending)}
     </RowAsk>;
@@ -281,7 +305,7 @@ export function Worlds({ catalog, plan, store, activeFactoryId, autosave, exclus
     if (ask?.kind !== 'delete-world' || ask.worldId !== world.id) return null;
     return own.length ? <RowAsk label={t.worlds.deleteWorldRegion} onCancel={cancelAsk}>
       <h3>{t.worlds.deleteWorldBlockedTitle(world.name)}</h3>
-      <p>{t.worlds.deleteWorldBlockedText(t.worlds.factoriesCount(own.length, 0), own.map(f => `«${f.name}»`).join(', '))}</p>
+      <p>{t.worlds.deleteWorldBlockedText(t.worlds.factoriesCount(own.length, 0), own.map(f => t.worlds.quoted(f.name)).join(', '))}</p>
       <div className="row-ask-actions"><button type="button" className="secondary-button" onClick={cancelAsk}>{t.worlds.understood}</button></div>
     </RowAsk> : <RowAsk label={t.worlds.deleteWorldRegion} onCancel={cancelAsk}>
       <h3>{t.worlds.deleteWorldTitle(world.name)}</h3><p>{t.worlds.deleteWorldText}</p>
@@ -317,7 +341,7 @@ export function Worlds({ catalog, plan, store, activeFactoryId, autosave, exclus
       </div>
       <p className="world-note">{t.worlds.looseText}</p>
       {preview && <RowAsk label={t.worlds.adoptTitle(loose.length)} onCancel={cancelAsk}>
-        <form onSubmit={e => { e.preventDefault(); if (name.trim()) void adopt(name.trim()); }}>
+        <form onSubmit={e => { e.preventDefault(); if (name.trim()) void adopt(name.trim(), preview); }}>
           <h3>{t.worlds.adoptTitle(loose.length)}</h3>
           <label className="row-ask-field">{t.worlds.worldNameLabel}<input value={name} maxLength={120} required onChange={e => setAdoptName(e.target.value)} /></label>
           <p>{t.worlds.adoptHint(preview.unlockedRecipeIds.length, preview.unlockedBuildingIds.length, transportName('belt', preview.beltId), transportName('pipe', preview.pipeId))}</p>
@@ -332,15 +356,18 @@ export function Worlds({ catalog, plan, store, activeFactoryId, autosave, exclus
   return <div className="worlds-view" id="worlds-top" tabIndex={-1}>
     <div className="worlds-head">
       <button type="button" className="text-button" disabled={locked} onClick={() => input.current?.click()}>{t.worlds.importWorkspace}</button>
-      {!!workspace.worlds.length && <button type="button" className="text-button" disabled={!ready} onClick={() => download(JSON.stringify({ ...workspace, locale: undefined }, null, 2), 'ficsit-workspace.json')}>{t.worlds.exportWorkspace}</button>}
+      {!empty && <button type="button" className="text-button" disabled={!ready} onClick={() => download(JSON.stringify({ ...workspace, locale: undefined }, null, 2), 'ficsit-workspace.json')}>{t.worlds.exportWorkspace}</button>}
       {!empty && <button type="button" className="secondary-button" disabled={locked} onClick={e => openAsk({ kind: 'world' }, e.currentTarget)}>{t.worlds.newWorld}</button>}
       <input ref={input} hidden type="file" accept=".json,application/json" aria-label={t.worlds.workspaceFileLabel} onChange={e => void importWorkspace(e.target.files?.[0])} />
     </div>
     {store.error && <div className="worlds-problem" role="alert"><p className="form-error">{store.error} {t.worlds.dataNotOverwritten}</p>
       <button type="button" className="secondary-button" disabled={busy} onClick={() => void reload()}>{t.worlds.reloadWorkspace}</button>
       {!account && <button type="button" className="secondary-button" onClick={() => { const raw = localStorage.getItem(WORKSPACE_KEY); if (raw) download(raw, 'ficsit-workspace-recovery.json'); }}>{t.worlds.exportRawGuest}</button>}</div>}
-    {error && <p role="alert" className="form-error">{error.render(t)}</p>}
-    {message && <p role="status" className="form-success">{message.render(t)}</p>}
+    <div className={`worlds-notice${error || message ? '' : ' is-idle'}`}>
+      {error && <p role="alert" className="form-error">{error.render(t)}</p>}
+      <div role="status">{message && <p className="form-success">{message.render(t)}</p>}</div>
+      {(error || message) && <button type="button" className="text-button" onClick={() => { setError(null); setMessage(null); }}>{t.worlds.dismiss}</button>}
+    </div>
     {ready && !account && <section className="panel world-info"><p>{t.worlds.guestInfo}</p><button type="button" className="secondary-button" onClick={onSignIn}>{t.worlds.signIn}</button></section>}
     {empty ? <section className="panel world-empty"><h2>{t.worlds.emptyTitle}</h2><p>{t.worlds.emptyLead}</p>
       <ol>{t.worlds.emptySteps.map(step => <li key={step}>{step}</li>)}</ol>{worldForm(true)}</section> : <>

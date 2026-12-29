@@ -109,6 +109,15 @@ describe('строка фабрики', () => {
   });
 });
 
+describe('время сохранения', () => {
+  const now = new Date(2026, 11, 29, 15, 0);
+  it('прошлый год показан с годом, нечитаемая дата — без времени', () => {
+    expect(savedWhen(new Date(2025, 11, 29, 12, 0).toISOString(), now, 'ru-RU', ru)).toBe('29 декабря 2025 г., 12:00');
+    expect(savedWhen('не дата', now, 'ru-RU', ru)).toBeNull();
+    expect(factorySaved({ at: 'не дата', account: true, now, tag: 'ru-RU', t: ru }).text).toBe('Сохранено в аккаунте');
+  });
+});
+
 describe('карточка мира', () => {
   const card = (props: Partial<Parameters<typeof WorldCard>[0]> = {}, children?: ReactNode) => text(createElement(WorldCard, {
     catalog, world: world(), factories: 0, behind: 0, primary: false, saved: 'Прогресс мира сохранён в аккаунте', excess: [], disabled: false,
@@ -134,10 +143,10 @@ describe('карточка мира', () => {
   it('общие месторождения показаны, когда они есть', () => {
     expect(card({ world: world({ resourceNodes: [{ id: 'n', name: 'Узел', itemId: 'iron-ore', limit: 120 }] }) })).toContain('Общие месторождения 1');
   });
-  it('английский интерфейс', () => {
-    const facts = worldFacts(catalog, world());
+  it('множественное число и кавычки по-английски', () => {
     expect(en.worlds.factoriesCount(1, 0)).toBe('1 factory');
     expect(en.worlds.factoriesCount(3, 1)).toBe('3 factories, behind the world: 1');
-    expect(facts.overclock).toBe(false);
+    expect(en.worlds.adoptHint(1, 1, 'Mk.3', 'Mk.1')).toContain('1 recipe, 1 building or extractor,');
+    expect(en.worlds.quoted('Steel')).toBe('"Steel"');
   });
 });

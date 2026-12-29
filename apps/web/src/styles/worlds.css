@@ -156,9 +156,35 @@
   justify-content: flex-end;
   gap: var(--space-2) var(--space-4);
 }
-.worlds-view > .form-error,
-.worlds-view > .form-success {
+/* Итог действия виден при любой прокрутке: действие могло быть в нижней карточке. */
+.worlds-notice {
+  position: fixed;
+  right: var(--space-5);
+  bottom: var(--space-5);
+  z-index: 20;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  max-width: min(34rem, calc(100vw - 2 * var(--space-5)));
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+}
+.worlds-notice.is-idle {
+  padding: 0;
+  border: 0;
+}
+.worlds-notice p {
   margin: 0;
+}
+.worlds-view:focus {
+  outline: none;
+}
+.diff-more summary {
+  cursor: pointer;
+}
+.diff-more {
+  margin-top: var(--space-2);
 }
 .world-slot {
   display: grid;
@@ -177,7 +203,8 @@
   gap: var(--space-3);
   padding: var(--space-5) var(--space-5) 0;
 }
-.world-head h2 {
+.world-head h2,
+.world-empty h2 {
   margin: 0;
   font: 600 var(--text-xl)/1.25 var(--font-label);
   letter-spacing: 0.005em;

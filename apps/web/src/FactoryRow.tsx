@@ -10,7 +10,7 @@ export function FactoryRow({ titleId, name, goal, open, saved, lag, recalculate,
   const t = useT().worlds;
   return <li>
     <div className={`factory-row${open ? ' is-open' : ''}`}>
-      <div><h3 id={titleId} tabIndex={-1}>{name}{open && <span className="factory-tag">{t.openedTag}</span>}</h3>{goal && <p className="factory-goal">{goal}</p>}</div>
+      <div><h3 id={titleId} tabIndex={-1}>{name}{open && <>{' '}<span className="factory-tag">{t.openedTag}</span></>}</h3>{goal && <p className="factory-goal">{goal}</p>}</div>
       <div className="factory-state"><span className={saved.bad ? 'is-bad' : undefined}>{saved.text}</span>
         {lag && <div className="factory-lag">{lag}</div>}{recalculate && <div className="factory-stale">{t.needsRecalculation}</div>}</div>
       <div className="factory-actions">

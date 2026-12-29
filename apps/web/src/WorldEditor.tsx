@@ -38,7 +38,7 @@ export function WorldEditor({ catalog, workspace, world, busy, onSave, onClose }
   const previewRegion = useRef<HTMLElement>(null);
   useEffect(() => { editor.current?.focus(); }, []);
   useEffect(() => { if (preview) previewRegion.current?.focus(); }, [preview]);
-  // Мир изменили в другом месте: показан свежий, а отметки остаются черновиком. Слить их молча нельзя — вернулось бы закрытое там.
+  // Мир изменили в другом месте: отметки остаются черновиком и ждут нового просмотра. Слить их молча нельзя — вернулось бы закрытое там.
   const stored = workspace.worlds.find(w => w.id === draft.id)?.revision;
   useEffect(() => {
     if (stored === undefined || stored === draft.revision) return;
@@ -124,7 +124,7 @@ export function WorldEditor({ catalog, workspace, world, busy, onSave, onClose }
       <label>{t.worlds.maxBelt}<select aria-label={t.worlds.maxBelt} value={draft.beltId} onChange={e => edit({ ...draft, beltId: e.target.value })}>{catalog.belts.map(belt => <option key={belt.id} value={belt.id}>{gameName('belt', belt.id, belt.name)}</option>)}</select></label>
       <label>{t.worlds.maxPipe}<select aria-label={t.worlds.maxPipe} value={draft.pipeId} onChange={e => edit({ ...draft, pipeId: e.target.value })}>{catalog.pipes.map(pipe => <option key={pipe.id} value={pipe.id}>{gameName('pipe', pipe.id, pipe.name)}</option>)}</select></label>
       <label><input type="checkbox" checked={draft.overclockUnlocked} onChange={e => edit({ ...draft, overclockUnlocked: e.target.checked })} />{t.worlds.overclockOpen}</label>
-      <div className="toolbar-actions" style={{ flexWrap: 'wrap' }}><button className="primary-button" disabled={!draft.name.trim()} onClick={() => { try { setPreview(previewWorldUpdate(workspace, draft)); setError(null); } catch (e) { setError(lazyText(m => errorText(e, m, m.worlds.previewFailed))); } }}>{t.worlds.previewChanges}</button><button className="secondary-button" onClick={onClose}>{t.worlds.cancelDraft}</button></div>
+      <div className="toolbar-actions" style={{ flexWrap: 'wrap' }}><button className={preview ? 'secondary-button' : 'primary-button'} disabled={!draft.name.trim()} onClick={() => { try { setPreview(previewWorldUpdate(workspace, draft)); setError(null); } catch (e) { setError(lazyText(m => errorText(e, m, m.worlds.previewFailed))); } }}>{t.worlds.previewChanges}</button><button className="secondary-button" onClick={onClose}>{t.worlds.cancelDraft}</button></div>
     </fieldset>
     {error && <p role="alert" className="form-error">{error.render(t)}</p>}
     {preview && <section ref={previewRegion} tabIndex={-1} aria-label={t.worlds.previewRegion}><h3>{t.worlds.previewTitle}</h3>

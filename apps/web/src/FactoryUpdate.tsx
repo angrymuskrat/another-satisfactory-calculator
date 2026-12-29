@@ -5,6 +5,8 @@ import { extractorName } from './extractorName';
 import { useT } from './i18n';
 import { gameName } from './i18n/gameNames';
 
+const LONG_LIST = 8;
+
 /** Строки списка изменений: общие для обновления по миру и переноса. `nothing` — что сказать, когда перечислять нечего. */
 export function SnapshotDiffLines({ catalog, diff, nothing }: { catalog: Catalog; diff: SnapshotDiff; nothing: string }) {
   const messages = useT(), t = messages.factoryUpdate;
@@ -16,11 +18,15 @@ export function SnapshotDiffLines({ catalog, diff, nothing }: { catalog: Catalog
   const transport = (kind: 'belt' | 'pipe', id: string) => { const found = (kind === 'belt' ? catalog.belts : catalog.pipes).find(entry => entry.id === id); return found ? gameName(kind, found.id, found.name) : id; };
   const kinds = ['recipes', 'buildings', 'milestones'] as const;
   const opened = kinds.filter(kind => diff.added[kind].length), closed = kinds.filter(kind => diff.removed[kind].length);
+  const line = (kind: typeof kinds[number], ids: string[], short: (kind: string, list: string) => string, long: (kind: string, count: number) => string) => {
+    const list = ids.map(names[kind]).join(', ');
+    return ids.length > LONG_LIST ? <details key={kind} className="diff-more"><summary>{long(t.kinds[kind], ids.length)}</summary><p>{list}</p></details> : <p key={kind}>{short(t.kinds[kind], list)}</p>;
+  };
   return <>
     {diff.empty && <p>{nothing}</p>}
-    {opened.map(kind => <p key={kind}>{t.opens(t.kinds[kind], diff.added[kind].map(names[kind]).join(', '))}</p>)}
+    {opened.map(kind => line(kind, diff.added[kind], t.opens, t.opensMany))}
     {!!(diff.added.recipes.length || diff.added.buildings.length) && <p className="hint">{t.opensHint}</p>}
-    {closed.map(kind => <p key={kind}>{t.closes(t.kinds[kind], diff.removed[kind].map(names[kind]).join(', '))}</p>)}
+    {closed.map(kind => line(kind, diff.removed[kind], t.closes, t.closesMany))}
     {!!closed.length && <p className="hint">{t.closesHint}</p>}
     {diff.belt && <p>{t.belt(transport('belt', diff.belt[0]), transport('belt', diff.belt[1]))}</p>}
     {diff.pipe && <p>{t.pipe(transport('pipe', diff.pipe[0]), transport('pipe', diff.pipe[1]))}</p>}

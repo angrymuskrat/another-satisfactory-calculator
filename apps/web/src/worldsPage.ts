@@ -19,10 +19,13 @@ export function worldFacts(catalog: Catalog, world: World): { recipes: Share; al
   };
 }
 
-export function savedWhen(at: string, now: Date, tag: string, t: Messages): string {
-  const date = new Date(at), time = date.toLocaleTimeString(tag, { hour: '2-digit', minute: '2-digit' });
+/** `null` — время в хранилище не читается как дата: гость мог получить его из повреждённой записи браузера. */
+export function savedWhen(at: string, now: Date, tag: string, t: Messages): string | null {
+  const date = new Date(at);
+  if (Number.isNaN(date.getTime())) return null;
+  const time = date.toLocaleTimeString(tag, { hour: '2-digit', minute: '2-digit' });
   if (date.toDateString() === now.toDateString()) return t.worlds.today(time);
-  return `${date.toLocaleDateString(tag, { day: 'numeric', month: 'long' })}, ${time}`;
+  return `${date.toLocaleDateString(tag, { day: 'numeric', month: 'long', year: date.getFullYear() === now.getFullYear() ? undefined : 'numeric' })}, ${time}`;
 }
 
 /** `state` есть только у открытой фабрики: её состояние знает автосохранение, а не время записи в хранилище. */
@@ -30,8 +33,8 @@ export function factorySaved({ state, at, account, now, tag, t }: { state?: Save
   if (state?.kind === 'saving') return { text: t.worlds.savingShort, bad: false };
   if (state?.kind === 'conflict') return { text: t.worlds.changedElsewhereShort, bad: true };
   if (state?.kind === 'failed' || state?.kind === 'invalid') return { text: t.worlds.notSavedShort, bad: true };
-  const known = (state?.kind === 'saved' ? state.at : null) ?? at;
-  return { text: known ? t.worlds.savedWhen(savedWhen(known, now, tag, t)) : t.saveStatus.saved(account ? t.saveStatus.inAccount : t.saveStatus.inBrowser), bad: false };
+  const known = (state?.kind === 'saved' ? state.at : null) ?? at, when = known && savedWhen(known, now, tag, t);
+  return { text: when ? t.worlds.savedWhen(when) : t.saveStatus.saved(account ? t.saveStatus.inAccount : t.saveStatus.inBrowser), bad: false };
 }
 
 export function lagText(diff: SnapshotDiff, t: Messages): string | null {

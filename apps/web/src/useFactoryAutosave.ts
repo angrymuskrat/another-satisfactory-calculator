@@ -223,12 +223,22 @@ export function useFactoryAutosave({ catalog, store, factoryId, setFactoryId, pl
     setFactoryId(null); setPlan(loadDraft());
   };
 
+  /** Открытую фабрику удалили здесь же: читать её заново незачем, а её правки и копия в браузере больше не нужны. */
+  const detach = (next: Plan): void => {
+    const current = session.current;
+    if (!current) return;
+    discard(current);
+    dispose();
+    rememberFactory(current.owner, null);
+    setFactoryId(null); setPlan(next);
+  };
+
   const settled = store.ready && restoredLoad === store.loads;
   return {
     state, problem, copyKept, settled,
     /** Запомненная фабрика ещё читается: правка черновика на её месте пропала бы. */
     loading: enabled && !settled && !store.error && (!!factoryId || expectsFactory()),
-    flush, retry: flush, secure, open, transact, close, saveCopy, loadFresh,
+    flush, retry: flush, secure, open, transact, close, saveCopy, loadFresh, detach,
     /** Смена аккаунта: область прежнего владельца больше не записывается. */
     release: dispose,
   };
