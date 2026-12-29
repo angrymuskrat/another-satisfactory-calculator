@@ -191,7 +191,8 @@ export interface Result {
   maxBalanceError: number;
 }
 export const hasSolution = (result: Result | null | undefined): result is Result & { status: 'optimal' | 'approximate' } => result?.status === 'optimal' || result?.status === 'approximate';
-export const canRefine = (result: Result) => !!result.searchProgress && !result.searchProgress.stopped;
+/** A numerically stopped search is final, except on a budget from a found plan: a later pass may still prove the minimum. */
+export const canRefine = (result: Result) => !!result.searchProgress && (!result.searchProgress.stopped || !!result.machineBudget?.unproven);
 export interface ProductionVariant { id: string; label: Message; plan: Plan; result: Result; sameAs?: ProductionVariant['id'] }
 export interface ProductionVariants { variants: ProductionVariant[]; equivalent: boolean;
   supplyGaps?: import('./supplyGap').SupplyGap[];

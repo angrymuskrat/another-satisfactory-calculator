@@ -432,14 +432,43 @@ describe('общая первая ступень заказа', () => {
     expect(limits[0]).toBeGreaterThan(10);
     expect(limits[0]).toBeLessThan(12.5);
   });
-  it('продолжение: доказанный минимум вытесняет недоказанный, даже пройдя меньше ступеней', () => {
-    const first = solveVariants(catalog, ironPlates(), slowMachineMinimum(Infinity), performance.now() + 20000);
-    expect(budgets(first).simple).toMatchObject({ unproven: true });
+  const machinesOf = (report: ProductionVariants, id: string) => report.variants.find(v => v.id === id)!.result.steps.reduce((sum, step) => sum + step.installedMachines, 0);
+  it('продолжение: доказанный меньший минимум вытесняет недоказанный, даже пройдя меньше ступеней', () => {
+    const first = solveVariants(catalog, ironPlates(), foundSevenMachines(), performance.now() + 20000);
+    expect(budgets(first).simple).toMatchObject({ minimum: 7, unproven: true });
     const second = solveVariants(catalog, ironPlates(), interruptedAfterMachineCount(ironPlates()), performance.now() + 20000, undefined, first);
     expectValid(second);
     for (const id of ['economy', 'simple']) {
       expect(budgets(second)[id], id).toMatchObject({ minimum: 6 });
       expect(budgets(second)[id]?.unproven, id).toBeUndefined();
+    }
+  });
+  it('продолжение: при равном минимуме досчитанный план не заменяется прерванным', () => {
+    const complete = solveVariants(catalog, ironPlates(), highs, performance.now() + 20000);
+    const first = solveVariants(catalog, ironPlates(), slowMachineMinimum(Infinity), performance.now() + 20000);
+    expect(budgets(first).simple).toMatchObject({ minimum: 6, unproven: true });
+    const second = solveVariants(catalog, ironPlates(), interruptedAfterMachineCount(ironPlates()), performance.now() + 20000, undefined, first);
+    expectValid(second);
+    for (const id of ['economy', 'simple']) {
+      expect(machinesOf(second, id), id).toBe(machinesOf(complete, id));
+      expect(second.variants.find(v => v.id === id)!.result.power, id).toBeCloseTo(complete.variants.find(v => v.id === id)!.result.power, 6);
+    }
+  });
+  it('продолжение: численный сбой при бюджете от найденного плана не мешает уточнить вариант, когда минимум доказан', () => {
+    const machineMinimum = machineMinimumModel(ironPlates());
+    const failingAfterFirstTier: typeof highs = { ...highs, solve: (lp, options, start) => {
+      const solution = highs.solve(lp, options, start);
+      if (!lp.includes('\nGenerals\n')) return solution;
+      return { ...solution, Status: lp === machineMinimum ? 'Time limit reached' : 'Unknown' } as typeof solution;
+    } };
+    const complete = solveVariants(catalog, ironPlates(), highs, performance.now() + 20000);
+    const first = solveVariants(catalog, ironPlates(), failingAfterFirstTier, performance.now() + 20000);
+    expect(first.variants.find(v => v.id === 'simple')!.result).toMatchObject({ machineBudget: { unproven: true }, searchProgress: { stopped: 'numeric' } });
+    const second = solveVariants(catalog, ironPlates(), highs, performance.now() + 20000, undefined, first);
+    expectValid(second);
+    for (const id of ['economy', 'simple']) {
+      expect(budgets(second)[id]?.unproven, id).toBeUndefined();
+      expect(machinesOf(second, id), id).toBe(machinesOf(complete, id));
     }
   });
   it('продолжение: недоказанный результат не вытесняет доказанный', () => {

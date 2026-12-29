@@ -1,7 +1,10 @@
 import { beforeAll, expect, it } from 'vitest';
-import type { Catalog } from '../packages/domain/types';
+import { hasSolution, type Catalog } from '../packages/domain/types';
 import { createHighs, type HighsSolver } from '../packages/solver/highs';
-import { confirmFirstTier } from '../packages/solver/solve';
+import { confirmFirstTier, solve } from '../packages/solver/solve';
+import { validateResult } from '../packages/solver/validate';
+import { renderMessage } from '../apps/web/src/i18n/renderMessage';
+import { ru } from '../apps/web/src/i18n/ru';
 import gameCatalog from '../packages/game-data/catalog.json';
 import { largeOrder } from './largeOrderFixture';
 
@@ -24,3 +27,18 @@ it('доказанный минимум машин не выше найденн�
   expect(confirmFirstTier(catalog, plan, reordered, performance.now() + 150_000)).toEqual({ proven: true });
   expect(proven[0]).toBe(218);
 }, 180_000);
+
+// Утилизатору такого остатка нужно меньше 1e-9 штуки: при допуске целочисленной цели он считался нулём.
+it.each([
+  ['только топливо', { fuel: 1e-6 }, 'smooth-power'],
+  ['рядом с обычным продуктом', { fuel: 1e-6, 'iron-plate': 60 }, 'buildings'],
+] as const)('выпуск 1e-6/мин с утилизацией побочного продукта остаётся с планом: %s', (_name, targets, objective) => {
+  const plan = largeOrder(catalog);
+  plan.targets = Object.entries(targets).map(([itemId, rate]) => ({ itemId, rate, weight: 1, scale: 1 }));
+  plan.settings.objective = objective;
+  plan.settings.allowSink = true;
+  const result = solve(catalog, plan, highs, performance.now() + 25000);
+  expect(hasSolution(result), renderMessage(result.message, ru)).toBe(true);
+  expect(result.sinkPower).toBeGreaterThan(0);
+  expect(validateResult(catalog, plan, result).errors).toEqual([]);
+});

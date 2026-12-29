@@ -65,7 +65,7 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
       return Object.fromEntries([...model.variables.keys()].map(id => [id, values[id]
         ?? (integerFlows.get(id)?.some(flow => values[flow] > 0) ? 1 : 0)]));
     }
-    function optimizeRaw(objective: Expression, maximize = false): number {
+    function optimizeRaw(objective: Expression, maximize = false, strict = false): number {
       currentObjective = objective;
       currentSign = maximize ? -1 : 1;
       const remaining = (deadline - performance.now()) / 1000;
@@ -74,8 +74,7 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
       // A whole-number objective turns LP round-off into a whole unit: at 1e-10 HiGHS proved a machine
       // minimum above an existing plan. Other objectives only shift by that round-off and keep 1e-10:
       // 1e-9 there changes the belt-routing search, and 1e-8 loses the sink of a 1e-6/min output.
-      const countObjective = [...objective].every(([id, coefficient]) => Number.isInteger(coefficient) && model.variables.get(id)!.integer);
-      const integrality = countObjective ? 1e-9 : 1e-10;
+      const integrality = isCount(objective) && !strict ? 1e-9 : 1e-10;
       const solution = runHighs(model.serialize(objective, maximize), {
         time_limit: remaining, output_flag: false, log_to_console: false,
         primal_feasibility_tolerance: 1e-8, dual_feasibility_tolerance: 1e-8,
@@ -103,9 +102,10 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
         for (const flow of flows) model.variables.get(flow)!.upper = 0;
       }
     }
-    function optimize(objective: Expression, maximize = false): number {
+    const isCount = (objective: Expression) => [...objective].every(([id, coefficient]) => Number.isInteger(coefficient) && model.variables.get(id)!.integer);
+    function optimizeWhole(objective: Expression, maximize: boolean, strict: boolean): number {
       let optimum: number;
-      try { optimum = optimizeRaw(objective, maximize); }
+      try { optimum = optimizeRaw(objective, maximize, strict); }
       catch (error) {
         if (confirmed && error instanceof SolveFailure && error.status === 'infeasible') throw new SolveFailure('error', msg('solve.refinementNumericFailure'));
         throw error;
@@ -115,7 +115,7 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
         const bounds = new Map([...model.variables].map(([id, v]) => [id, v.upper]));
         try {
           for (const [variable, flows] of integerFlows) fixCount(variable, flows);
-          const physicalOptimum = optimizeRaw(objective, maximize);
+          const physicalOptimum = optimizeRaw(objective, maximize, strict);
           if ((maximize ? optimum - physicalOptimum : physicalOptimum - optimum) > 10 * tolerance(optimum)) {
             throw new SolveFailure('error', msg('solve.integerMachinesUnconfirmed'));
           }
@@ -127,6 +127,18 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
           model.constraints.length = constraints;
           for (const [id, upper] of bounds) model.variables.get(id)!.upper = upper;
         }
+      }
+      return optimum;
+    }
+    function optimize(objective: Expression, maximize = false): number {
+      let optimum: number;
+      try { optimum = optimizeWhole(objective, maximize, false); }
+      catch (error) {
+        // At 1e-9 a machine count below that passes for zero (a sink of a 1e-6/min residue on a fast belt),
+        // and pinning it to zero forbids the flow it carried. The strict tolerance keeps such a machine.
+        const wholeMachines = error instanceof SolveFailure && (error.detail?.code === 'solve.integerToleranceFailure' || error.detail?.code === 'solve.integerMachinesUnconfirmed');
+        if (!wholeMachines || !isCount(objective)) throw error;
+        optimum = optimizeWhole(objective, maximize, true);
       }
       confirmed = true;
       completedTiers++;

@@ -9,7 +9,7 @@ import { memoizedHighs } from './memoizedHighs';
 import { messageOf, msg, type Message } from '../domain/messages';
 
 /**
- * Доля остатка срока на доказательство минимума машин. В первом проходе оно редко укладывается в срок,
+ * Доля остатка срока на доказательство минимума машин. На крупном заказе оно не укладывается в первый проход,
  * а варианты строятся и от найденного плана. При продолжении планы уже показаны, и без большей доли
  * доказательство крупного заказа не закрылось бы ни в одном проходе.
  */
@@ -112,12 +112,19 @@ export function solveVariants(catalog: Catalog, input: Plan, rawHighs: Parameter
   return report;
 }
 
-/** Доказанный минимум машин важнее числа пройденных ступеней; из двух недоказанных бюджетов — отсчитанный от меньшего плана. */
+/**
+ * Меньший бюджет машин важнее числа пройденных ступеней, при равном минимуме доказанный важнее недоказанного.
+ * Исключение: прежний недоказанный план того же минимума остаётся, если прошёл дальше нового — бюджет у них один.
+ */
 function tighterBudget(kept: Result, found: Result): Result | undefined {
   const a = kept.machineBudget, b = found.machineBudget;
   if (!a || !b || !a.unproven && !b.unproven) return undefined;
-  if (!a.unproven || !b.unproven) return a.unproven ? found : kept;
-  return a.minimum === b.minimum ? undefined : a.minimum < b.minimum ? kept : found;
+  if (a.minimum !== b.minimum && a.unproven && b.unproven) return a.minimum < b.minimum ? kept : found;
+  if (a.unproven === b.unproven) return undefined;
+  if (!a.unproven) return kept;
+  // У доказанного результата в счёт ступеней входит сам минимум машин, у недоказанного — нет.
+  const provenTiers = found.searchProgress ? found.searchProgress.completedTiers - 1 : Infinity;
+  return a.minimum === b.minimum && kept.searchProgress!.completedTiers > provenTiers ? kept : found;
 }
 
 /** Прежний план не хуже найденного до сбоя, но дальше той же ступени поиск не продвинется. */
