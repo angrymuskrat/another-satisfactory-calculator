@@ -1,6 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createHighs } from '../packages/solver/highs';
-import { analyze, constraintCandidates, summarizeResult } from '../packages/solver/analysis';
+import { analyze, constraintCandidates, summarizeResult, withoutAmplifiers } from '../packages/solver/analysis';
+import { hasSolution } from '../packages/domain/types';
+import { fixture as amplifierFixture } from './p2Fixture';
 import { createDefaultPlan } from '../packages/domain/defaults';
 import type { Catalog, Plan } from '../packages/domain/types';
 import gameCatalog from '../packages/game-data/catalog.json';
@@ -220,5 +222,54 @@ describe('повторный анализ полного плана', () => {
     expect(report.variants[0].benefit).toBe('none');
     expect(report.variants[0].result.products[0].rate).toBeCloseTo(0, 4);
     expect(plan.world.unlockedRecipeIds).toEqual([]);
+  });
+});
+
+describe('сравнение без петлевиков', () => {
+  function order() {
+    const { catalog, plan } = amplifierFixture();
+    plan.mode = 'target'; plan.targets[0].rate = 40; plan.settings.objective = 'buildings';
+    plan.sources[0].limit = 120; plan.somersloopBudget = 1;
+    return { catalog, plan };
+  }
+  it('усиленный конструктор заменяет два обычных: 1 машина и 16 MW против 2 машин и 8 MW, руды 30 против 60', () => {
+    const { catalog, plan } = order(), original = structuredClone(plan);
+    const report = analyze(catalog, plan, highs, { kind: 'amplifiers' });
+    expect(report.baseline.somersloops).toBe(1);
+    expect(report.variants.map(v => v.id)).toEqual(['no-amplifiers']);
+    const { result, comparison } = report.variants[0];
+    expect(hasSolution(result)).toBe(true);
+    expect(result.somersloops ?? 0).toBe(0);
+    expect(comparison?.physical.production).toMatchObject({ before: 1, after: 2 });
+    expect(comparison?.power.before).toBeCloseTo(16, 5);
+    expect(comparison?.power.after).toBeCloseTo(8, 5);
+    expect(comparison?.sources[0].before).toBeCloseTo(30, 5);
+    expect(comparison?.sources[0].after).toBeCloseTo(60, 5);
+    expect(comparison?.outputs[0].delta).toBeCloseTo(0, 5);
+    expect(plan).toEqual(original);
+  });
+  it('снимает петлевики и с построенной линии, поэтому вариант выполним: выпуск 40 против 20', () => {
+    const { catalog, plan } = amplifierFixture();
+    plan.somersloopBudget = 1; plan.expansion = 'keep';
+    plan.lines = [{ id: 'old', name: 'Первый цех', recipeId: 'plate', count: 1, clock: 100, somersloops: 1, duty: 1, locked: true }];
+    expect(withoutAmplifiers(plan)).toMatchObject({ somersloopBudget: 0, lines: [{ id: 'old', somersloops: 0, count: 1 }] });
+    expect(plan.lines[0].somersloops).toBe(1);
+    const report = analyze(catalog, plan, highs, { kind: 'amplifiers' });
+    expect(hasSolution(report.variants[0].result)).toBe(true);
+    expect(report.variants[0].comparison?.outputs[0]).toMatchObject({ before: expect.closeTo(40, 4), after: expect.closeTo(20, 4) });
+  });
+  it('заказ, выполнимый только с усилением, без петлевиков назван невыполнимым без сравнения', () => {
+    const { catalog, plan } = order(); plan.sources[0].limit = 30;
+    const report = analyze(catalog, plan, highs, { kind: 'amplifiers' });
+    expect(report.baseline.status).toBe('optimal');
+    expect(report.variants[0].result.status).toBe('infeasible');
+    expect(report.variants[0].comparison).toBeNull();
+    expect(report.complete).toBe(true);
+  });
+  it('план без запаса и без линий возвращается без поля линий', () => {
+    const { plan } = amplifierFixture();
+    const stripped = withoutAmplifiers(plan);
+    expect(stripped).toStrictEqual({ ...plan, somersloopBudget: 0 });
+    expect('lines' in stripped).toBe(false);
   });
 });

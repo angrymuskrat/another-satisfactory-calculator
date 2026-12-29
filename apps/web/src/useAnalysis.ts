@@ -46,7 +46,7 @@ export function useAnalysis(catalog: Catalog, plan: Plan | null, scope = '') {
       };
       instance.onerror = event => { if (worker.current === instance) fail(lazyText(m => event.message || m.useAnalysis.loadFailed)); };
       instance.onmessageerror = () => { if (worker.current === instance) fail(lazyText(m => m.useAnalysis.unreadable)); };
-      timer.current = setTimeout(() => { if (worker.current === instance) fail(lazyText(m => request.kind === 'alternates' ? m.alternatesRanking.timedOut : m.useAnalysis.timeout)); }, request.kind === 'alternates' || request.kind === 'residues' ? 60000 : 25000);
+      timer.current = setTimeout(() => { if (worker.current === instance) fail(lazyText(m => request.kind === 'alternates' ? m.alternatesRanking.timedOut : request.kind === 'amplifiers' ? m.results.amplifiers.timedOut : m.useAnalysis.timeout)); }, request.kind === 'alternates' || request.kind === 'residues' ? 60000 : 25000);
       instance.postMessage({ catalog, plan, request });
     } catch (error) { fail(lazyText(m => errorText(error, m, m.useAnalysis.startFailed))); }
   }, [catalog, plan, fingerprint, stop]);
