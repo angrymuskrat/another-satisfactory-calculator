@@ -7,6 +7,7 @@ import { analyze } from '../packages/solver/analysis';
 import type { Catalog, Plan } from '../packages/domain/types';
 import gameCatalog from '../packages/game-data/catalog.json';
 import { createDefaultPlan } from '../packages/domain/defaults';
+import { fixture } from './p2Fixture';
 let highs: Awaited<ReturnType<typeof createHighs>>;
 beforeAll(async () => { highs = await createHighs(); });
 it('плавильня использует общий слот подсистемы: один Somersloop, 60 слитков из 30 руды, 16 МВт', () => {
@@ -21,17 +22,6 @@ it('плавильня использует общий слот подсисте
   expect(buildConstruction(catalog, plan, result).production[0].activeOutputs[0].rate).toBe(60);
   expect(validateResult(catalog, plan, result).errors).toEqual([]);
 });
-export function fixture() {
-  const catalog: Catalog = { version: 'test', provenance: { source: 'test', commit: '', importedAt: '', verified: true, notes: [] },
-    items: ['ore', 'plate', 'water'].map(id => ({ id, name: id, nameEn: id, category: '', raw: id !== 'plate', fluid: id === 'water', sinkable: id !== 'water' })),
-    buildings: [{ id: 'constructor', name: 'Конструктор', nameEn: 'Constructor', power: 4, buildCost: [{ itemId: 'plate', amount: 2 }] }],
-    recipes: [{ id: 'plate', name: 'Пластина', nameEn: 'Plate', category: '', buildingId: 'constructor', seconds: 6, inputs: [{ itemId: 'ore', amount: 3 }], outputs: [{ itemId: 'plate', amount: 2 }], alternate: false }],
-    miners: [], belts: [{ id: 'belt', name: 'Лента', rate: 120 }], pipes: [{ id: 'pipe', name: 'Труба', rate: 300 }], categories: [] };
-  const plan: Plan = { schemaVersion: 1, catalogVersion: 'test', name: 'P2', mode: 'maximize', policy: 'proportional', targets: [{ itemId: 'plate', rate: 1, weight: 1, scale: 1 }],
-    sources: [{ id: 'ore', itemId: 'ore', kind: 'flow', limit: 30, count: 1, purity: 1, minerId: '', clock: 100 }],
-    settings: { enabledRecipeIds: ['plate'], enabledBuildingIds: ['constructor'], beltId: 'belt', pipeId: 'pipe', clock: 100, resourcePolicy: 'listed-only', objective: 'power', powerLimit: null, outputSlack: 0, allowSink: false, resourceWeights: {} } };
-  return { catalog, plan };
-}
 it('усилитель ограничен бюджетом физических машин и удваивает выход при ×4 MW', () => {
   const { catalog, plan } = fixture(); plan.somersloopBudget = 1;
   const r = solve(catalog, plan, highs);

@@ -113,6 +113,7 @@ export const samples: { [K in MessageCode]: Message } = {
   'analysis.expansionKeep': msg('analysis.expansionKeep'),
   'analysis.expansionAdd': msg('analysis.expansionAdd'),
   'analysis.expansionRebuild': msg('analysis.expansionRebuild'),
+  'analysis.withoutAmplifiers': msg('analysis.withoutAmplifiers'),
   'analysis.objectivePower': msg('analysis.objectivePower'),
   'analysis.objectiveSmoothPower': msg('analysis.objectiveSmoothPower'),
   'analysis.objectiveResources': msg('analysis.objectiveResources'),
