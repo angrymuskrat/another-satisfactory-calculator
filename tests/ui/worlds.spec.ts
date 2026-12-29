@@ -450,7 +450,7 @@ test('Escape на другом экране и в диалоге сброса н
   await expect(page.locator('.row-ask')).toHaveCount(0);
 });
 
-test('открытую фабрику изменили в другой вкладке: удаление сначала записывает правки, видит конфликт и отказывает', async ({ page }) => {
+test('открытую фабрику изменили в другой вкладке: удаление видит конфликт её сохранения и отказывает', async ({ page }) => {
   await seed(page, twoWorlds(), 'steel');
   await page.goto('/');
   const other = await page.context().newPage();
