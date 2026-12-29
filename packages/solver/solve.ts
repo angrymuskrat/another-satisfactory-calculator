@@ -288,7 +288,9 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
       result.objectiveValue = objectiveValue;
       if (machineBudget) result.machineBudget = { ...machineBudget, used: Math.round(dot(built.machineCount, values)) };
       result.products = built.targets.map(t => ({ itemId: t.target.itemId, rate: clean(values[t.variable] ?? 0) }));
-      result.steps = built.recipeVariables.filter(r => r.configuration.existing || (values[r.variable] ?? 0) > 1e-12 || routing && (values[r.countVariable!] ?? 0) >= .5).map(r => {
+      // A flow can stay a round-off above a zero bound; where machines come from the count variable, zero machines mean no step.
+      const counted = (r: typeof built.recipeVariables[number]) => !(r.autoClock || routing) || (values[r.countVariable!] ?? 0) >= .5;
+      result.steps = built.recipeVariables.filter(r => r.configuration.existing || (values[r.variable] ?? 0) > 1e-12 && counted(r) || routing && (values[r.countVariable!] ?? 0) >= .5).map(r => {
         const cycles = values[r.variable];
         const installedMachines = r.autoClock || routing ? Math.round(values[r.countVariable!] ?? 0) : r.configuration.existing || physicalCount(cycles / r.capacity);
         const clock = r.autoClock ? balancedClock(r.configuration, cycles, installedMachines) : r.configuration.clock;
@@ -308,7 +310,7 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
         installedMachines: s.source.kind === 'well' || routing && s.source.kind === 'node' ? Math.round(values[s.countVariable!] ?? 0) : s.source.kind === 'node' && (values[s.variable] ?? 0) > 1e-12 ? physicalCount(values[s.variable] / s.capacity) : 0,
         power: s.source.kind === 'well' ? Math.round(values[s.countVariable!] ?? 0) * s.installedPower : clean((values[s.variable] ?? 0) * s.powerPerUnit) }));
       result.exports = built.exports.filter(e => (values[e.variable] ?? 0) > 1e-12).map(e => ({ itemId: e.itemId, rate: values[e.variable] }));
-      // Counted over the reported machines, not the count variables: where no goal counts machines, an unused configuration keeps a positive count.
+      // Counted over the reported machines, not the count variables: where no goal counts machines, a count can exceed the machines the flow needs.
       const amplifiers = new Map(built.recipeVariables.map(r => [r.configuration.id, r.configuration.somersloops]));
       result.somersloops = result.steps.reduce((sum, step) => sum + step.installedMachines * (amplifiers.get(step.configurationId ?? step.recipeId) ?? 0), 0);
       result.surplus = built.disposal.filter(d => (values[d.variable] ?? 0) > 1e-12).map(d => ({ itemId: d.itemId, rate: values[d.variable] }));

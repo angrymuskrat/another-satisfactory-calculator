@@ -6,6 +6,9 @@ import { clockPower } from './clockPower';
 import { buildFuelProvenance } from './fuelProvenance';
 import { shipmentLimit, sinkAccepts } from '../domain/disposal';
 import { DomainError } from '../domain/messages';
+
+/** Under 1% of its minimum load an amplified machine is a trace of solver tolerance, not a machine. */
+const AMPLIFIED_IDLE_ALLOWANCE = 0.99;
 export interface RecipeVariable { configuration: ProductionConfiguration; recipe: Recipe; variable: string; countVariable: string | null; capacity: number; cyclesAtClock: number; power: number; powerMax: number; powerPerCycle: number; minimumPowerPerCycle: number; autoClock: boolean }
 export interface SourceVariable { source: Source; variable: string; countVariable: string | null; capacity: number; limit: number | null; powerPerUnit: number; installedPower: number }
 
@@ -62,10 +65,11 @@ export function buildModel(catalog: Catalog, plan: Plan) {
     const countVariable = needsCounts ? countFor(recipe.buildingId, configuration.existing || null) : null;
     if (countVariable) {
       if (recipe.generation) { model.constrain(new Map([[variable, 1], [countVariable, -1]]), '=', 0); add(generation, variable, recipe.generation.power); }
-      // Beyond full load at 1%, extra idle new machines cannot improve energy. An amplified machine gets no idle allowance:
+      // Beyond full load at 1%, extra idle new machines cannot improve energy. An amplified machine gets less than one idle machine:
       // a later Pareto goal would spend an earlier lock's tolerance on a trace flow through one, and it would hold a Somersloop.
       const amplified = configuration.somersloops > 0;
-      if (plan.settings.pareto && (autoClock || amplified) && !configuration.existing) model.constrain(new Map([[countVariable, 1], [variable, -1 / ((60 / recipe.seconds) * MIN_CLOCK_RATIO)]]), '<=', amplified ? 0 : 1);
+      const minimumLoad = (autoClock ? 60 / recipe.seconds : capacity) * MIN_CLOCK_RATIO;
+      if (plan.settings.pareto && (autoClock || amplified) && !configuration.existing) model.constrain(new Map([[countVariable, 1], [variable, -1 / minimumLoad]]), '<=', amplified ? AMPLIFIED_IDLE_ALLOWANCE : 1);
       if (configuration.existing) model.constrain(new Map([[countVariable, 1]]), '=', configuration.existing);
       if (configuration.duty !== null) model.constrain(new Map([[variable, 1]]), '=', configuration.existing * cyclesAtClock * configuration.duty);
       model.constrain(new Map([[variable, 1 / capacity], [countVariable, -1]]), '<=', 0);
