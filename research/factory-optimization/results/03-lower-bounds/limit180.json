@@ -1,0 +1,1 @@
+{"limit": 203, "source": "dg", "solver": "feas", "random": 0, "tag": "limit180", "status": "Time limit reached", "elapsed": 180.04485840024427, "solve": 180.02993909968063, "dual": 0.0, "nodes": 14373, "m": null}

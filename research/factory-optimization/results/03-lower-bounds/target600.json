@@ -1,0 +1,1 @@
+{"limit": 203, "source": "groups", "solver": "highs", "random": 42, "tag": "target600", "status": "Time limit reached", "elapsed": 600.0317480000667, "solve": 600.0232680002227, "dual": 199.0, "nodes": 85110, "m": null}

@@ -1,0 +1,1 @@
+{"limit": 203, "source": "plain", "solver": "scipfeas", "random": 0, "tag": "scip203", "status": "timelimit", "elapsed": 179.85957360034809, "solve": 180.0, "dual": 0.0, "nodes": 57081, "m": null}

@@ -1,0 +1,86 @@
+Running HiGHS 1.16.1 (git hash: ae2dc9e): Copyright (c) 2026 under MIT licence terms
+Includes third-party software components, see THIRD_PARTY_NOTICES.md for full details
+MIP has 525 rows; 780 cols; 2424 nonzeros; 277 integer variables (0 binary)
+Coefficient ranges:
+  Matrix  [2e-02, 1e+03]
+  Cost    [1e+00, 1e+00]
+  Bound   [1e+00, 1e+04] (continuous)
+  Bound   [0e+00, 0e+00] (non-continuous)
+  RHS     [1e+00, 2e+02]
+Attempting to find feasible solution by solving LP for user-supplied values of discrete variables
+Presolving model
+525 rows, 780 cols, 2424 nonzeros 0s
+Initial sweep removes 1 + 277 = 278 / 780 empty + fixed columns
+Initial sweep identifies 2 + 379 + 0 = 381 / 525 empty + singleton + redundant rows
+75 rows, 143 cols, 381 nonzeros 0s
+48 rows, 106 cols, 289 nonzeros 0s
+Considering dependency of 37 equations in 97 variables with 230 nonzeros
+Dependent equations search removed 0 equations and 0 nonzeros
+43 rows, 97 cols, 279 nonzeros 0s
+Presolve reductions: rows 43(-482); columns 97(-683); nonzeros 279(-2145)
+Presolve reductions: rows 43(-482); columns 97(-683); nonzeros 279(-2145)
+Solving the presolved LP
+Choosing to use dual simplex solver
+Using dual simplex solver
+  Iteration        Objective     Infeasibilities num(sum)
+          0     2.0300005397e+02 Pr: 24(913.583) 0.0s
+         61     2.0300000000e+02 Pr: 0(0) 0.0s
+Performed postsolve
+Solving the original LP from the solution after postsolve
+Model status        : Optimal
+Simplex   iterations: 61
+Objective value     :  2.0300000000e+02
+P-D objective error :  0.0000000000e+00
+HiGHS run time      :          0.01
+Presolving model
+525 rows, 780 cols, 2424 nonzeros 0s
+414 rows, 643 cols, 2155 nonzeros 0s
+391 rows, 446 cols, 1449 nonzeros 0s
+282 rows, 429 cols, 1377 nonzeros 0s
+279 rows, 425 cols, 1381 nonzeros 0s
+Presolve reductions: rows 279(-246); columns 425(-355); nonzeros 1381(-1043)
+Objective function is integral with scale 1
+
+Solving MIP model with:
+   279 rows
+   425 cols (100 binary, 59 integer, 0 implied int., 266 continuous, 0 domain fixed)
+   1381 nonzeros
+   Thread count: 16 available cores, 22 logical processors, using up to 1 workers across 1 threads.
+
+Src: B => Branching; C => Central rounding; F => Feasibility pump; H => Heuristic;
+     I => Shifting; J => Feasibility jump; L => Sub-MIP; P => Empty MIP; R => Randomized rounding;
+     S => Solve LP; T => Evaluate node; U => Unbounded; X => User solution; Y => HiGHS solution;
+     Z => ZI Round; l => Trivial lower; p => Trivial point; u => Trivial upper; z => Trivial zero
+
+        Nodes      |    B&B Tree     |            Objective Bounds              |  Dynamic Constraints |       Work
+Src  Proc. InQueue |  Leaves   Expl. | BestBound       BestSol              Gap |   Cuts   InLp Confl. | LpIters     Time
+
+         0       0         0   0.00%   74              203               63.55%        0      0      0         0     0.4s
+         0       0         0   0.00%   189.7128956     203                6.55%        0      0      9       202     0.4s
+        13       0         7 100.00%   203             203                0.00%      774     49    559     11039     3.1s
+
+Solving report
+  Status            Optimal
+  Primal bound      203
+  Dual bound        203
+  Gap               0% (tolerance: 0%)
+  P-D integral      0.43
+  Solution status   feasible
+                    203 (objective)
+  Timing            3.11
+                    0.50 (Presolve)
+                        MIP    time [calls] = 0.37 [1]
+                        subMIP time [calls] = 0.14 [18]
+                    2.60 (Solve)
+                        MIP    time [calls] = 1.23 [1]
+                        subMIP time [calls] = 1.37 [18]
+                    0.00 (Postsolve)
+                        MIP    time [calls] = 0.00 [1]
+                        subMIP time [calls] = 0.00 [18]
+  Max sub-MIP depth 8
+  Nodes             13
+  Repair LPs        0
+  LP iterations     11039
+                    5385 (strong br.)
+                    624 (separation)
+                    3941 (heuristics)

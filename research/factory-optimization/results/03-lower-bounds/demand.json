@@ -1,0 +1,1 @@
+{"initial": 177.21172329124963, "demand": 189.22006000645487, "cuts": 55, "lp": 189.22006000645487, "prep": 0.3260192000307143, "tag": "demand", "status": "Time limit reached", "elapsed": 60.08470360003412, "solve": 59.75339670013636, "dual": 198.0, "nodes": 5314, "m": null}
