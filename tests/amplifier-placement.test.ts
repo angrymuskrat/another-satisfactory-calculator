@@ -107,6 +107,7 @@ describe('остаток запаса петлевиков', () => {
     expect(result.somersloops ?? 0).toBe(0);
     expect(result.steps[0].installedMachines).toBe(2);
     expect(amplifierRemainder(plan, result, false)).toEqual({ kind: 'variant', left: 3 });
+    expect(amplifierRemainder({ ...plan, mode: 'maximize' }, result, false)).toEqual({ kind: 'optimal', left: 3 });
   });
   it('отсутствующий запас при петлевиках в результате остатка не даёт', () => {
     const { plan, result } = solved(plan => { plan.somersloopBudget = 1; });

@@ -224,12 +224,6 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
       const optimum = optimize(built.machineCount);
       model.constrain(built.machineCount, '<=', Math.round(optimum));
     }
-    if (plan.settings.pareto && built.recipeVariables.some(r => r.countVariable && r.configuration.somersloops > 0)) {
-      // Pareto goals do not count machines: an idle amplified machine would hold Somersloops without a production step,
-      // and a later goal can spend an earlier lock's tolerance on a trace flow through one. Dropping it needs room in the later locks.
-      for (const lock of costLocks.slice(1)) model.constraints[lock.index].rhs = lock.optimum + 10 * tolerance(lock.optimum);
-      model.constrain(built.loops, '<=', Math.round(optimize(built.loops)));
-    }
     if (!plan.settings.pareto) {
       // Discrete tie-breaking needs room for propagated LP round-off. This changes
       // only objective locks, never source/target/grid/building constraints.
@@ -314,7 +308,9 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
         installedMachines: s.source.kind === 'well' || routing && s.source.kind === 'node' ? Math.round(values[s.countVariable!] ?? 0) : s.source.kind === 'node' && (values[s.variable] ?? 0) > 1e-12 ? physicalCount(values[s.variable] / s.capacity) : 0,
         power: s.source.kind === 'well' ? Math.round(values[s.countVariable!] ?? 0) * s.installedPower : clean((values[s.variable] ?? 0) * s.powerPerUnit) }));
       result.exports = built.exports.filter(e => (values[e.variable] ?? 0) > 1e-12).map(e => ({ itemId: e.itemId, rate: values[e.variable] }));
-      result.somersloops = Math.round(dot(built.loops, values));
+      // Counted over the reported machines, not the count variables: where no goal counts machines, an unused configuration keeps a positive count.
+      const amplifiers = new Map(built.recipeVariables.map(r => [r.configuration.id, r.configuration.somersloops]));
+      result.somersloops = result.steps.reduce((sum, step) => sum + step.installedMachines * (amplifiers.get(step.configurationId ?? step.recipeId) ?? 0), 0);
       result.surplus = built.disposal.filter(d => (values[d.variable] ?? 0) > 1e-12).map(d => ({ itemId: d.itemId, rate: values[d.variable] }));
       result.productionPower = result.steps.reduce((s, r) => s + r.power, 0);
       result.extractionPower = result.resources.reduce((s, r) => s + r.power, 0);

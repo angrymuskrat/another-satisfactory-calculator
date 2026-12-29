@@ -62,8 +62,10 @@ export function buildModel(catalog: Catalog, plan: Plan) {
     const countVariable = needsCounts ? countFor(recipe.buildingId, configuration.existing || null) : null;
     if (countVariable) {
       if (recipe.generation) { model.constrain(new Map([[variable, 1], [countVariable, -1]]), '=', 0); add(generation, variable, recipe.generation.power); }
-      // Beyond full load at 1%, extra idle new machines cannot improve energy.
-      if (plan.settings.pareto && autoClock && !configuration.existing) model.constrain(new Map([[countVariable, 1], [variable, -1 / ((60 / recipe.seconds) * MIN_CLOCK_RATIO)]]), '<=', 1);
+      // Beyond full load at 1%, extra idle new machines cannot improve energy. An amplified machine gets no idle allowance:
+      // a later Pareto goal would spend an earlier lock's tolerance on a trace flow through one, and it would hold a Somersloop.
+      const amplified = configuration.somersloops > 0;
+      if (plan.settings.pareto && (autoClock || amplified) && !configuration.existing) model.constrain(new Map([[countVariable, 1], [variable, -1 / ((60 / recipe.seconds) * MIN_CLOCK_RATIO)]]), '<=', amplified ? 0 : 1);
       if (configuration.existing) model.constrain(new Map([[countVariable, 1]]), '=', configuration.existing);
       if (configuration.duty !== null) model.constrain(new Map([[variable, 1]]), '=', configuration.existing * cyclesAtClock * configuration.duty);
       model.constrain(new Map([[variable, 1 / capacity], [countVariable, -1]]), '<=', 0);

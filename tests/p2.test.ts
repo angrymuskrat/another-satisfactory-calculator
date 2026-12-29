@@ -4,6 +4,9 @@ import { solve } from '../packages/solver/solve';
 import { validateResult } from '../packages/solver/validate';
 import { buildConstruction } from '../packages/domain/construction';
 import { analyze } from '../packages/solver/analysis';
+import { solvePareto } from '../packages/solver/pareto';
+import { renderMessage } from '../apps/web/src/i18n/renderMessage';
+import { ru } from '../apps/web/src/i18n/ru';
 import type { Catalog, Plan } from '../packages/domain/types';
 import gameCatalog from '../packages/game-data/catalog.json';
 import { createDefaultPlan } from '../packages/domain/defaults';
@@ -134,21 +137,85 @@ describe('поиск Парето с запасом петлевиков', () =>
     expect(r.power).toBeCloseTo(base.power, 5);
     expect(validateResult(stocked.catalog, stocked.plan, r).errors).toEqual([]);
   });
-  it('игровой каталог, плавильня: запас 3 не добавляет усиленную плавильню без потока и не меняет энергию', () => {
-    const solved = (budget: number) => {
-      const catalog = gameCatalog as Catalog, plan = createDefaultPlan(catalog);
-      plan.mode = 'target'; plan.targets = [{ itemId: 'iron-ingot', rate: 60, weight: 1, scale: 1 }];
-      plan.sources = [{ id: 'ore', itemId: 'iron-ore', kind: 'flow', limit: 120, count: 1, purity: 1, minerId: '', clock: 100 }];
-      plan.settings.enabledRecipeIds = ['iron-ingot']; plan.settings.pareto = true; plan.somersloopBudget = budget;
-      expect(plan.settings.objective).toBe('smooth-power');
-      const result = solve(catalog, plan, highs);
-      expect(validateResult(catalog, plan, result).errors).toEqual([]);
-      return result;
-    };
-    const base = solved(0), stocked = solved(3);
+  const smelting = (rate: number, budget: number) => {
+    const catalog = gameCatalog as Catalog, plan = createDefaultPlan(catalog);
+    plan.mode = 'target'; plan.targets = [{ itemId: 'iron-ingot', rate, weight: 1, scale: 1 }];
+    plan.sources = [{ id: 'ore', itemId: 'iron-ore', kind: 'flow', limit: 120, count: 1, purity: 1, minerId: '', clock: 100 }];
+    plan.settings.enabledRecipeIds = ['iron-ingot']; plan.settings.pareto = true; plan.somersloopBudget = budget;
+    expect(plan.settings.objective).toBe('smooth-power');
+    const result = solve(catalog, plan, highs);
+    expect(validateResult(catalog, plan, result).errors).toEqual([]);
+    return result;
+  };
+  // A smelter makes 30 ingots/min at 4 MW; at the 1% minimum clock it makes 0.3, so `rate / 0.3` smelters draw 4 · n · 0.01^log2(2.5) MW.
+  it.each([[0.3, 1], [1.5, 5], [6, 20], [60, 200]])('игровой каталог: %f слитков/мин с запасом 3 — %i плавилен на 1%%, без усиленной плавильни и петлевиков', (rate, smelters) => {
+    const stocked = smelting(rate, 3);
     expect(stocked.status).toBe('approximate');
     expect(stocked.steps.map(s => s.configurationId ?? s.recipeId)).toEqual(['iron-ingot']);
-    expect(stocked.somersloops ?? 0).toBe(0);
-    expect(stocked.power).toBeCloseTo(base.power, 5);
+    expect(stocked.somersloops).toBe(0);
+    expect(stocked.resources[0].rate).toBeCloseTo(rate, 6);
+    expect(stocked.steps[0].clock).toBeCloseTo(1, 6);
+    expect(stocked.steps[0].installedMachines).toBeGreaterThanOrEqual(smelters);
+    expect(stocked.steps[0].installedMachines).toBeLessThanOrEqual(smelters + 1);
+    expect(stocked.power).toBeCloseTo(4 * smelters * 0.01 ** Math.log2(2.5), 4);
+    expect(stocked.steps[0].installedMachines).toBe(smelting(rate, 0).steps[0].installedMachines);
+  });
+  const chain = (itemId: string, objective: Plan['settings']['objective']) => {
+    const catalog = gameCatalog as Catalog, plan = createDefaultPlan(catalog);
+    plan.mode = 'target'; plan.targets = [{ itemId, rate: 1, weight: 1, scale: 1 }];
+    plan.sources = []; plan.settings.resourcePolicy = 'unlimited-unlisted';
+    plan.settings.objective = objective; plan.settings.pareto = true; plan.somersloopBudget = 4;
+    const result = solve(catalog, plan, highs);
+    return { result, errors: validateResult(catalog, plan, result).errors };
+  };
+  it.each([['modular-frame', 'power'], ['smart-plating', 'power'], ['cable', 'smooth-power'], ['rotor', 'power']] as const)(
+    'игровой каталог, цепочка %s 1/мин при цели %s: план есть, усиленных машин с ничтожным потоком нет', (itemId, objective) => {
+      const { result, errors } = chain(itemId, objective);
+      expect(['optimal', 'approximate']).toContain(result.status);
+      expect(errors).toEqual([]);
+      const amplified = result.steps.filter(s => s.configurationId?.startsWith('boost:'));
+      for (const step of amplified) expect(step.cycles, step.configurationId).toBeGreaterThan(1e-3);
+      expect(result.somersloops).toBe(amplified.reduce((sum, s) => sum + s.installedMachines * Number(s.configurationId!.split(':')[2]), 0));
+    });
+  it('построенная усиленная линия при Парето сохраняет свой петлевик, запас сверх неё не занят', () => {
+    const { catalog, plan } = order('power', 3);
+    plan.expansion = 'add';
+    plan.lines = [{ id: 'old', name: 'Цех', recipeId: 'plate', count: 1, clock: 100, somersloops: 1, duty: 1, locked: true }];
+    const r = solve(catalog, plan, highs);
+    expect(r.status).toBe('optimal');
+    expect(r.steps.map(s => [s.configurationId ?? s.recipeId, s.installedMachines])).toEqual([['line:old', 1]]);
+    expect(r.products[0].rate).toBeCloseTo(40, 5);
+    expect(r.power).toBeCloseTo(16, 5);
+    expect(r.somersloops).toBe(1);
+    expect(validateResult(catalog, plan, r).errors).toEqual([]);
+  });
+  it('обзор Парето целиком с запасом 3: отказов нет, каждая точка проходит проверку, петлевики совпадают с шагами', () => {
+    const { catalog, plan } = order('smooth-power', 3);
+    const report = solvePareto(catalog, plan, highs, performance.now() + 20000);
+    expect(report.pareto?.failures).toEqual([]);
+    expect(report.variants.length).toBeGreaterThan(0);
+    for (const variant of report.variants) {
+      expect(validateResult(catalog, variant.plan, variant.result).errors, variant.id).toEqual([]);
+      const amplified = variant.result.steps.filter(s => s.configurationId?.startsWith('boost:'));
+      for (const step of amplified) expect(step.cycles, variant.id).toBeGreaterThanOrEqual(0.1 - 1e-6);
+      expect(variant.result.somersloops, variant.id).toBe(amplified.reduce((sum, s) => sum + s.installedMachines, 0));
+    }
+    expect(report.variants.some(v => (v.result.somersloops ?? 0) > 0)).toBe(true);
+  });
+  // An amplified constructor at the 1% minimum clock makes 0.4 plates/min from 0.15 ore.
+  it('граница модели: при Парето усиленная машина несёт не меньше 1% своей скорости, меньший заказ на одной руде плана не получает', () => {
+    const scarce = (rate: number, pareto: boolean, objective: Plan['settings']['objective'] = 'smooth-power') => {
+      const { catalog, plan } = order(objective, 1);
+      plan.targets[0].rate = rate; plan.sources[0].limit = rate * 0.75 + 1e-9; plan.settings.pareto = pareto;
+      return solve(catalog, plan, highs);
+    };
+    const enough = scarce(0.4, true);
+    expect(enough.status).toBe('approximate');
+    expect(enough.steps.map(s => [s.configurationId ?? s.recipeId, s.installedMachines])).toEqual([['boost:plate:1', 1]]);
+    const below = scarce(0.3, true);
+    expect(below.status).toBe('error');
+    expect(renderMessage(below.message, ru)).toContain('Невыполнимость точной нелинейной модели не доказана');
+    expect(scarce(0.3, true, 'power').status).toBe('infeasible');
+    expect(scarce(0.3, false).status).toBe('approximate');
   });
 });
