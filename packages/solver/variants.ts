@@ -104,7 +104,7 @@ export function solveVariants(catalog: Catalog, input: Plan, rawHighs: Parameter
     if (!hasSolution(variant.result) || tighter === result || tighter === undefined && hasSolution(result) && (!next || !last
       || next.completedTiers > last.completedTiers
       || next.completedTiers === last.completedTiers && (next.currentCost ?? Infinity) < (last.currentCost ?? Infinity))) variant.result = result;
-    else if (next?.stopped && next.completedTiers === last?.completedTiers) variant.result = stopRefinement(variant.result, result.message, next.stopped);
+    else if (tighter === undefined && next?.stopped && next.completedTiers === last?.completedTiers) variant.result = stopRefinement(variant.result, result.message, next.stopped);
     if (variant.id !== 'maximum') variant.result = enforceVariantOutputLoss(input, variants[0].result, variant.result);
     refresh(remaining.slice(index + 1).map(v => v.id));
   }

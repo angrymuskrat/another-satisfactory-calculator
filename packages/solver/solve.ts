@@ -132,12 +132,14 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
     }
     function optimize(objective: Expression, maximize = false): number {
       let optimum: number;
+      const previous = values;
       try { optimum = optimizeWhole(objective, maximize, false); }
       catch (error) {
-        // At 1e-9 a machine count below that passes for zero (a sink of a 1e-6/min residue on a fast belt),
+        // At 1e-9 a machine count below that passes for zero (the sink of what a 1e-6/min output leaves over),
         // and pinning it to zero forbids the flow it carried. The strict tolerance keeps such a machine.
-        const wholeMachines = error instanceof SolveFailure && (error.detail?.code === 'solve.integerToleranceFailure' || error.detail?.code === 'solve.integerMachinesUnconfirmed');
-        if (!wholeMachines || !isCount(objective)) throw error;
+        if (!(error instanceof SolveFailure) || error.detail?.code !== 'solve.integerToleranceFailure' || !isCount(objective)) throw error;
+        // The failed attempt's plan relies on that zero and would be an infeasible start.
+        values = previous;
         optimum = optimizeWhole(objective, maximize, true);
       }
       confirmed = true;
@@ -165,8 +167,9 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
         const result = materialize(candidate);
         if (!hasSolution(result)) continue;
         result.status = 'approximate';
-        result.message = reason === 'numeric' ? msg('solve.numericFailureWithPlan')
-          : machineBudget?.unproven ? unprovenMinimum(machineBudget)
+        // A numeric stop on a found-plan budget is not final: a later pass may prove the minimum and replace the plan.
+        result.message = machineBudget?.unproven ? unprovenMinimum(machineBudget)
+          : reason === 'numeric' ? msg('solve.numericFailureWithPlan')
           : msg('solve.timedOutWithPlan', machineMinimum !== undefined ? { machineMinimum } : undefined);
         result.modelNotes?.unshift(result.message);
         result.searchProgress = { completedTiers, currentCost: cost(candidate), machineMinimum, ...(reason === 'numeric' ? { stopped: reason } : {}) };

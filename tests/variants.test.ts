@@ -453,23 +453,47 @@ describe('общая первая ступень заказа', () => {
       expect(machinesOf(second, id), id).toBe(machinesOf(complete, id));
       expect(second.variants.find(v => v.id === id)!.result.power, id).toBeCloseTo(complete.variants.find(v => v.id === id)!.result.power, 6);
     }
+    // У «Экономии энергии» прерванный план совпадает с досчитанным, различает только пометка: остался прежний результат.
+    expect(budgets(second)).toMatchObject({ economy: { minimum: 6, unproven: true }, simple: { minimum: 6, unproven: true } });
   });
-  it('продолжение: численный сбой при бюджете от найденного плана не мешает уточнить вариант, когда минимум доказан', () => {
+  /** Первая ступень прервана сроком на найденном плане, остальные целочисленные модели отвечают численным сбоем. */
+  function failingAfterFirstTier(): typeof highs {
     const machineMinimum = machineMinimumModel(ironPlates());
-    const failingAfterFirstTier: typeof highs = { ...highs, solve: (lp, options, start) => {
+    return { ...highs, solve: (lp, options, start) => {
       const solution = highs.solve(lp, options, start);
       if (!lp.includes('\nGenerals\n')) return solution;
       return { ...solution, Status: lp === machineMinimum ? 'Time limit reached' : 'Unknown' } as typeof solution;
     } };
+  }
+  it('продолжение: численный сбой при бюджете от найденного плана не мешает уточнить вариант, когда минимум доказан', () => {
     const complete = solveVariants(catalog, ironPlates(), highs, performance.now() + 20000);
-    const first = solveVariants(catalog, ironPlates(), failingAfterFirstTier, performance.now() + 20000);
-    expect(first.variants.find(v => v.id === 'simple')!.result).toMatchObject({ machineBudget: { unproven: true }, searchProgress: { stopped: 'numeric' } });
+    const first = solveVariants(catalog, ironPlates(), failingAfterFirstTier(), performance.now() + 20000);
+    expect(first.variants.find(v => v.id === 'simple')!.result).toMatchObject({
+      machineBudget: { unproven: true }, searchProgress: { completedTiers: 0, stopped: 'numeric' }, message: { code: 'solve.unprovenMachineMinimum' },
+    });
     const second = solveVariants(catalog, ironPlates(), highs, performance.now() + 20000, undefined, first);
     expectValid(second);
     for (const id of ['economy', 'simple']) {
       expect(budgets(second)[id]?.unproven, id).toBeUndefined();
       expect(machinesOf(second, id), id).toBe(machinesOf(complete, id));
     }
+  });
+  it('продолжение: найденный план без пройденных ступеней уступает доказанному минимуму с тем же числом машин', () => {
+    const first = solveVariants(catalog, ironPlates(), failingAfterFirstTier(), performance.now() + 20000);
+    const second = solveVariants(catalog, ironPlates(), interruptedAfterMachineCount(ironPlates()), performance.now() + 20000, undefined, first);
+    expectValid(second);
+    for (const id of ['economy', 'simple']) {
+      expect(budgets(second)[id], id).toMatchObject({ minimum: 6 });
+      expect(budgets(second)[id]?.unproven, id).toBeUndefined();
+    }
+  });
+  it('продолжение: одна ступень после найденного плана больше, чем один доказанный минимум', () => {
+    const first = solveVariants(catalog, ironPlates(), slowMachineMinimum(Infinity), performance.now() + 20000);
+    // Как у восстановленного отчёта, в котором поиск прервался после первой ступени бюджета.
+    for (const id of ['economy', 'simple']) first.variants.find(v => v.id === id)!.result.searchProgress = { completedTiers: 1 };
+    const second = solveVariants(catalog, ironPlates(), interruptedAfterMachineCount(ironPlates()), performance.now() + 20000, undefined, first);
+    expectValid(second);
+    expect(budgets(second)).toMatchObject({ economy: { minimum: 6, unproven: true }, simple: { minimum: 6, unproven: true } });
   });
   it('продолжение: недоказанный результат не вытесняет доказанный', () => {
     const first = solveVariants(catalog, ironPlates(), interruptedAfterMachineCount(ironPlates()), performance.now() + 20000);

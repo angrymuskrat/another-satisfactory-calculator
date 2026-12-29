@@ -28,17 +28,19 @@ it('доказанный минимум машин не выше найденн�
   expect(proven[0]).toBe(218);
 }, 180_000);
 
-// Утилизатору такого остатка нужно меньше 1e-9 штуки: при допуске целочисленной цели он считался нулём.
+// При допуске целочисленной цели машина, которой нужно меньше 1e-9 штуки, считалась нулём:
+// с утилизатором это он сам, без него — машина следового рецепта.
 it.each([
-  ['только топливо', { fuel: 1e-6 }, 'smooth-power'],
-  ['рядом с обычным продуктом', { fuel: 1e-6, 'iron-plate': 60 }, 'buildings'],
-] as const)('выпуск 1e-6/мин с утилизацией побочного продукта остаётся с планом: %s', (_name, targets, objective) => {
+  ['топливо с утилизатором', { fuel: 1e-6 }, 'smooth-power', true],
+  ['топливо с утилизатором рядом с обычным продуктом', { fuel: 1e-6, 'iron-plate': 60 }, 'buildings', true],
+  ['патроны без утилизатора', { 'turbo-rifle-ammo': 1e-6 }, 'smooth-power', false],
+] as const)('выпуск 1e-6/мин остаётся с планом: %s', (_name, targets, objective, allowSink) => {
   const plan = largeOrder(catalog);
   plan.targets = Object.entries(targets).map(([itemId, rate]) => ({ itemId, rate, weight: 1, scale: 1 }));
   plan.settings.objective = objective;
-  plan.settings.allowSink = true;
+  plan.settings.allowSink = allowSink;
   const result = solve(catalog, plan, highs, performance.now() + 25000);
   expect(hasSolution(result), renderMessage(result.message, ru)).toBe(true);
-  expect(result.sinkPower).toBeGreaterThan(0);
+  expect(result.sinkPower > 0).toBe(allowSink);
   expect(validateResult(catalog, plan, result).errors).toEqual([]);
 });
