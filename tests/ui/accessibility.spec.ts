@@ -29,7 +29,7 @@ test('выбор предмета закрывается с возвратом �
 test('редактор мира и просмотр изменений получают фокус, отмена возвращает к миру', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Миры и фабрики', exact: true }).click();
-  await page.getByRole('button', { name: 'Создать пустой мир', exact: true }).click();
+  await page.getByRole('button', { name: 'Создать мир', exact: true }).click();
   const edit = page.getByRole('button', { name: 'Изменить прогресс Новое прохождение', exact: true });
   await edit.focus();
   await page.keyboard.press('Enter');
@@ -42,6 +42,33 @@ test('редактор мира и просмотр изменений полу�
   await page.getByRole('button', { name: 'Отменить черновик мира', exact: true }).focus();
   await page.keyboard.press('Enter');
   await expect(edit).toBeFocused();
+});
+
+test('страница миров с клавиатуры: вопрос под строкой получает фокус, Escape и «Отмена» возвращают его на кнопку', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Миры и фабрики', exact: true }).click();
+  await page.getByRole('button', { name: 'Создать мир', exact: true }).click();
+  const create = page.getByRole('button', { name: 'Новая фабрика в мире Новое прохождение', exact: true });
+  await create.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('textbox', { name: 'Название', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(create).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 3, name: /^Новая фабрика/ })).toBeFocused();
+  const remove = page.getByRole('button', { name: 'Удалить: Новая фабрика', exact: true });
+  await remove.focus();
+  await page.keyboard.press('Enter');
+  const ask = page.getByRole('region', { name: 'Удаление фабрики', exact: true });
+  await expect(ask).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(ask.getByRole('button', { name: 'Отмена', exact: true })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(ask.getByRole('button', { name: 'Удалить фабрику', exact: true })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Enter');
+  await expect(remove).toBeFocused();
 });
 
 test('сброс удерживает фокус внутри диалога и возвращает его после Escape и отмены', async ({ page }) => {
@@ -174,7 +201,7 @@ test('контраст и размер основных второстепенн
   for (const name of ['Цели и ограничения', 'Рецепты', 'Технологии', 'Миры и фабрики']) {
     await page.getByRole('button', { name, exact: true }).click();
     await expect(page.locator('.lazy-screen-loading')).toHaveCount(0);
-    const samples = await page.locator('.constraint-summary, .field-label, .source-preview, .hint, .recipe-title small, .building-card small').evaluateAll(elements => {
+    const samples = await page.locator('.constraint-summary, .field-label, .source-preview, .hint, .recipe-title small, .building-card small, .world-info p, .world-empty p, .world-empty li').evaluateAll(elements => {
       const rgb = (text: string) => text.match(/[\d.]+/g)?.map(Number) ?? [];
       const luminance = (color: number[]) => color.slice(0, 3).map(c => c / 255).map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4).reduce((a, v, i) => a + v * [.2126, .7152, .0722][i], 0);
       return elements.filter(el => el.getClientRects().length && el.textContent?.trim()).map(el => {

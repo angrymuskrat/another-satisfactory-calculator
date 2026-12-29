@@ -65,9 +65,9 @@ test('отставшая фабрика: быстрая настройка пр�
   expect(after.worlds).toEqual(before.worlds);
 
   await nav(page, 'Миры и фабрики');
-  await expect(page.locator('article').filter({ hasText: 'Сталь у реки' })).toContainText('нужен пересчёт');
-  await expect(page.locator('article').filter({ hasText: 'Сталь у реки' })).not.toContainText('отстала от мира');
-  await expect(page.locator('article').filter({ hasText: 'Моторы' })).toContainText('отстала от мира');
+  await expect(page.locator('.factory-row').filter({ hasText: 'Сталь у реки' })).toContainText('Нужен пересчёт');
+  await expect(page.locator('.factory-row').filter({ hasText: 'Сталь у реки' })).not.toContainText('Отстала от мира');
+  await expect(page.locator('.factory-row').filter({ hasText: 'Моторы' })).toContainText('Отстала от мира: новое 1');
 });
 
 test('метка «нужен пересчёт» снимается после удавшегося расчёта и переживает перезагрузку до него', async ({ page }) => {

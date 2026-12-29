@@ -249,12 +249,15 @@ test('«Новая фабрика» создаётся в мире открыт�
   await seedGuest(page, { workspace }); await page.goto('/');
   await expect(planName(page)).toHaveValue('Сталь');
   await nav(page, 'Миры и фабрики');
-  await expect(page.getByLabel('Мир для новой фабрики', { exact: true })).toHaveValue('coop');
-  await button(page, 'Новая фабрика').click();
+  await expect(button(page, 'Новая фабрика в мире Кооператив')).toHaveClass(/primary-button/);
+  await expect(button(page, 'Новая фабрика в мире Основной мир')).toHaveClass(/secondary-button/);
+  await button(page, 'Новая фабрика в мире Кооператив').click();
+  await page.getByRole('textbox', { name: 'Название', exact: true }).fill('Провод');
+  await button(page, 'Создать и открыть').click();
   await expect.poll(async () => (await guestWorkspace(page)).factories.length).toBe(3);
   const created = (await guestWorkspace(page)).factories[2]!;
-  expect(created.worldId).toBe('coop');
-  expect(coop.unlockedRecipeIds.every(id => created.plan.settings.enabledRecipeIds.includes(id))).toBe(true);
+  expect(created).toMatchObject({ worldId: 'coop', name: 'Провод' });
+  expect(created.plan.settings.enabledRecipeIds).toEqual(coop.unlockedRecipeIds);
   expect(created.plan.world?.unlockedRecipeIds).toEqual(coop.unlockedRecipeIds);
   await expect(status(page)).toContainText(`Кооператив / ${created.name}`);
 });
@@ -283,7 +286,8 @@ test('открытие фабрики поверх черновика требу
   await ask.getByRole('button', { name: 'Отмена' }).click();
   await expect(button(page, 'Открыть Сталь')).toBeFocused();
   await expect(planName(page)).toHaveValue('Черновик');
-  await button(page, 'Новая фабрика').click();
+  await button(page, 'Новая фабрика в мире Основной мир').click();
+  await button(page, 'Создать и открыть').click();
   await ask.getByRole('button', { name: 'Сохранить как фабрику' }).click();
   await expect(page.locator('.draft-notice')).toBeVisible();
   await nav(page, 'Миры и фабрики');
@@ -627,11 +631,12 @@ test('пока создаётся фабрика или копия, план н�
   const { server, elsewhere } = await fakeAccount(page), main = page.locator('main');
   server.delay = 1200;
   await nav(page, 'Миры и фабрики');
-  await button(page, 'Новая фабрика').click();
+  await button(page, 'Новая фабрика в мире Основной мир').click();
+  await button(page, 'Создать и открыть').click();
   await expect(main).toHaveAttribute('inert');
   await expect.poll(() => server.workspace.factories.length).toBe(3);
   await expect(main).not.toHaveAttribute('inert');
-  await expect.poll(() => focusedTag(page)).toBe('MAIN');
+  await expect(page.getByRole('heading', { name: /^Новая фабрика/, level: 3 })).toBeFocused();
   server.delay = 0;
   await button(page, 'Открыть Сталь').click();
   await expect(planName(page)).toHaveValue('Сталь');
@@ -658,9 +663,6 @@ test('правки только на странице: заказ, ссылка 
   await expect(page.locator('.order-session')).toHaveCount(0);
   await page.evaluate(() => { location.hash = '#order=x'; });
   await expect.poll(() => page.evaluate(() => location.hash)).toBe('');
-  await nav(page, 'Миры и фабрики');
-  await button(page, 'Загрузить рабочее пространство заново').click();
-  await expect(page.locator('.worlds-view').getByText('Правки фабрики не сохранены нигде', { exact: false })).toBeVisible();
   server.mode = 'ok';
   await expect(planName(page)).toHaveValue('Только здесь');
   await button(page, 'Повторить').click();
@@ -674,8 +676,8 @@ test('конфликт и недоступный сервер: пока загр
   await planName(page).fill('Моя');
   await expect(button(page, 'Сохранить мои правки копией')).toBeVisible();
   server.mode = 'down';
+  await page.reload();
   await nav(page, 'Миры и фабрики');
-  await button(page, 'Загрузить рабочее пространство заново').click();
   const alert = page.locator('.worlds-view').getByRole('alert').first();
   await expect(alert).toBeVisible();
   await expect(problem(page)).toHaveCount(0);
@@ -801,28 +803,32 @@ test('гость без миров: «Сохранить как фабрику»
   await expect(planName(page)).toHaveValue('Черновик');
   await expect(page.locator('.draft-notice')).toHaveCount(0);
   await nav(page, 'Миры и фабрики');
-  await button(page, 'Новая фабрика').click();
+  await button(page, 'Создать мир').click();
+  await button(page, 'Новая фабрика в мире Новое прохождение').click();
+  await button(page, 'Создать и открыть').click();
   await page.getByRole('region', { name: 'Несохранённые правки' }).getByRole('button', { name: 'Сохранить как фабрику' }).click();
   await page.locator('.draft-notice').getByRole('button', { name: 'Сохранить как фабрику' }).click();
   await expect.poll(() => guestNames(page)).toEqual(['Черновик']);
 });
 
-test('сбой перечитывания: одна полоса, её «Повторить» возвращает правку, фокус не теряется', async ({ page }) => {
+test('сбой загрузки пространства: одна полоса, её «Повторить» открывает ту же фабрику, фокус не теряется', async ({ page }) => {
   const { server } = await fakeAccount(page);
-  await nav(page, 'Миры и фабрики');
   const refuse = (route: Route) => route.fulfill({ status: 502, body: 'Bad Gateway' });
   await page.route('**/api/workspace', refuse);
-  await button(page, 'Загрузить рабочее пространство заново').click();
+  await page.reload();
+  await nav(page, 'Миры и фабрики');
   await expect(page.locator('.worlds-view').getByRole('alert')).toContainText('Ошибка загрузки');
+  await expect(page.locator('.factory-row')).toHaveCount(0);
   await nav(page, 'Цели и ограничения');
-  await planName(page).fill('Во время сбоя');
+  await expect(planName(page)).not.toHaveValue('Сталь');
   await expect(problem(page)).toHaveCount(1);
   await page.waitForTimeout(1800);
   await expect(problem(page)).toHaveCount(1);
   await expect(problem(page)).toContainText('Ошибка загрузки');
   await page.unroute('**/api/workspace', refuse);
   await button(page, 'Повторить').click();
-  await expect.poll(server.names).toEqual(['Во время сбоя', 'Моторы']);
+  await expect(planName(page)).toHaveValue('Сталь');
+  expect(server.names()).toEqual(['Сталь', 'Моторы']);
   await expect(problem(page)).toHaveCount(0);
   await expect.poll(() => focusedTag(page)).toBe('MAIN');
 });
@@ -872,10 +878,10 @@ test('«Сохранить копию» не принимает правок у�
   await nav(page, 'Миры и фабрики');
   server.delay = 1000;
   await planName(page).fill('Раз');
-  await button(page, 'Сохранить копию текущего плана').click();
+  await button(page, 'Сохранить копию: Сталь').click();
   await expect(page.locator('main')).toHaveAttribute('inert');
   expect(server.names()).toEqual(['Сталь', 'Моторы']);
-  await expect.poll(server.names).toEqual(['Раз', 'Моторы', 'Раз']);
+  await expect.poll(server.names).toEqual(['Раз', 'Моторы', 'Раз (копия)']);
 });
 
 test('фабрику закрыли и открыли снова: поздний ответ не затирает новую копию правок', async ({ page }) => {

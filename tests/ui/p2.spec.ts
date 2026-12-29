@@ -90,12 +90,12 @@ test('сумма квот двух фабрик выше общего узла �
   await expect(page.locator('.save-status')).toContainText('Сохранено');
   await expect(page.locator('.save-problem')).toHaveCount(0);
   await page.getByRole('button', { name: 'Миры и фабрики', exact: true }).click();
-  await expect(page.locator('.worlds-view').getByRole('alert')).toHaveText('Сумма квот общего узла «Северный узел» (130) превышает его лимит (120). Фабрики: Первая, Вторая.');
+  await expect(page.locator('.world-excess')).toHaveText('Сумма квот общего узла «Северный узел» (130) превышает его лимит (120). Фабрики: Первая, Вторая.');
   await page.getByRole('button', { name: 'Цели и ограничения', exact: true }).click();
   await page.getByLabel('Квота общего узла quota', { exact: true }).fill('80');
   await expect.poll(quota).toBe(80);
   await page.getByRole('button', { name: 'Миры и фабрики', exact: true }).click();
-  await expect(page.locator('.worlds-view').getByRole('alert')).toHaveCount(0);
+  await expect(page.locator('.world-excess')).toHaveCount(0);
   await page.getByRole('button', { name: 'Цели и ограничения', exact: true }).click();
   await page.getByLabel('Тип источника 1', { exact: true }).selectOption('well');
   await page.getByLabel('Общий узел источника quota', { exact: true }).selectOption('iron-node');

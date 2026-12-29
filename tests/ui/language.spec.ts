@@ -148,7 +148,7 @@ test.describe('английский браузер', () => {
     }
 
     await nav(page, en, 'worlds');
-    await page.getByRole('button', { name: en.worlds.createEmptyWorld, exact: true }).click();
+    await page.getByRole('button', { name: en.worlds.createWorld, exact: true }).click();
     await page.getByRole('button', { name: en.worlds.editProgress(en.worlds.newWorldName), exact: true }).click();
     await expectEnglish(page, 'world editor');
     await page.getByRole('button', { name: en.worlds.cancelDraft, exact: true }).click();
@@ -470,6 +470,7 @@ test.describe('язык аккаунта', () => {
     await page.waitForLoadState('networkidle');
     expect((await (await page.request.get('/api/workspace')).json()).workspace.locale).toBe('en');
     await nav(page, en, 'worlds');
+    await page.getByRole('button', { name: en.worlds.createWorld, exact: true }).click();
     const button = page.getByRole('button', { name: en.worlds.exportWorkspace, exact: true });
     await expect(button).toBeEnabled();
     const [download] = await Promise.all([page.waitForEvent('download'), button.click()]);

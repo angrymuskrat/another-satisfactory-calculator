@@ -57,20 +57,21 @@ test('«Технологии»: включённое здание без акц�
   await expect(pressurizer).toHaveClass(/\boff\b/);
 });
 
-test('«Миры»: без повтора заголовка, одна главная кнопка в секции, поле названия очищается после создания', async ({ page }) => {
+test('«Миры»: без повтора заголовка, одна главная кнопка на странице, форма первого мира уступает место карточке', async ({ page }) => {
   await page.goto('/');
   await openScreen(page, 'Миры и фабрики');
   await expect(page.getByRole('heading', { level: 2, name: 'Миры и фабрики', exact: true })).toHaveCount(0);
-  for (const section of await page.locator('.worlds-view fieldset').all()) {
-    expect(await section.locator(':scope > .toolbar-actions .primary-button, :scope > div > .primary-button').count()).toBeLessThanOrEqual(1);
-  }
+  await expect(page.locator('.worlds-view .primary-button')).toHaveCount(1);
   const name = page.getByRole('textbox', { name: 'Название мира', exact: true });
   await name.fill('Северная база');
-  await page.getByRole('button', { name: 'Создать пустой мир', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Северная база', exact: true })).toBeVisible();
-  await expect(page.getByText(/^Версия 1 · рецептов/)).toBeVisible();
-  await expect(name).toHaveValue('');
-  await expect(page.getByRole('button', { name: 'Создать пустой мир', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: 'Создать мир', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Северная база', exact: true })).toBeFocused();
+  await expect(page.locator('.world-facts')).toContainText('Рецепты0 из');
+  await expect(name).toHaveCount(0);
+  await expect(page.locator('.worlds-view .primary-button')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Новый мир', exact: true }).click();
+  await expect(name).toHaveValue('Новое прохождение');
+  await expect(page.locator('.worlds-view .primary-button')).toHaveCount(0);
 });
 
 test('«Профили» у гостя: заголовок «Вход» и переход к мирам из пустой панели', async ({ page }) => {
@@ -81,14 +82,12 @@ test('«Профили» у гостя: заголовок «Вход» и пе�
   await expect(nav(page).getByRole('button', { name: 'Миры и фабрики', exact: true })).toHaveAttribute('aria-current', 'page');
 });
 
-test('подтверждение сброса — опасная кнопка; «Загрузить заново» — обычная второстепенная', async ({ page }) => {
+test('подтверждение сброса — опасная кнопка', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Сбросить план', exact: true }).click();
   const confirm = page.getByRole('dialog', { name: 'Начать с исходного плана?' }).getByRole('button', { name: 'Сбросить', exact: true });
   await expect(confirm).toHaveClass(/danger-button/);
   await page.keyboard.press('Escape');
-  await openScreen(page, 'Миры и фабрики');
-  await expect(page.getByRole('button', { name: 'Загрузить рабочее пространство заново', exact: true })).toHaveClass(/secondary-button/);
 });
 
 test('«Разделители» 390: неверный ввод отмечен у поля', async ({ page }) => {

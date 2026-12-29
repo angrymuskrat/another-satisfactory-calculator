@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createDefaultPlan } from '../../packages/domain/defaults';
 import type { Plan } from '../../packages/domain/types';
+import { createFactory, createWorld, emptyWorkspace } from '../../packages/domain/worlds';
 import { parseCatalogPlan } from '../../apps/web/src/planStorage';
 import { REPORT_CACHE_KEY } from '../../apps/web/src/reportCache';
 import { catalog } from './catalog';
@@ -291,19 +292,22 @@ test('новый расчёт снимает пометку «восстанов
 
 test('фабрика мира: расчёт → перезагрузка → открыть фабрику → отчёт восстановлен; у другой фабрики его нет', async ({ page }) => {
   await seed(page);
+  const world = createWorld(catalog, 'Общий мир', 'shared', plan);
+  await page.addInitScript(json => {
+    if (localStorage.getItem('ficsit-workspace-v1')) return;
+    localStorage.setItem('ficsit-workspace-v1', json);
+    localStorage.setItem('planovy-otdel:active-factory:v1', JSON.stringify({ owner: null, factoryId: 'second' }));
+  },
+    JSON.stringify({ ...emptyWorkspace(catalog.version), worlds: [world], factories: [createFactory(plan, 'first', world), createFactory(plan, 'second', world)] }));
   await page.goto('/');
-  await nav(page, 'Миры и фабрики');
-  await page.getByRole('textbox', { name: 'Название мира', exact: true }).fill('Общий мир');
-  await page.getByRole('button', { name: 'Создать мир из настроек плана', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Изменить прогресс Общий мир', exact: true })).toBeVisible();
-  for (const index of [0, 1]) {
-    await page.getByRole('button', { name: 'Сохранить копию текущего плана', exact: true }).click();
-    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('ficsit-workspace-v1')!).factories.length)).toBe(index + 1);
-  }
   const factories: { id: string; plan: Plan }[] = await page.evaluate(() => JSON.parse(localStorage.getItem('ficsit-workspace-v1')!).factories);
   expect(factories[1].plan).toEqual(factories[0].plan);
-  const openFactory = (index: number) => page.getByRole('button', { name: /^Открыть / }).nth(index).click();
-  await page.reload();
+  // У открытой фабрики вместо «Открыть» стоит «К расчёту»: строка выбирается по месту, а не по имени кнопки.
+  const openFactory = async (index: number) => {
+    await expect(page.locator('.factory-row').nth(index)).toBeVisible();
+    const open = page.locator('.factory-row').nth(index).getByRole('button', { name: /^Открыть / });
+    if (await open.count()) await open.click();
+  };
   await nav(page, 'Миры и фабрики');
   await openFactory(0);
   await nav(page, 'Результаты');
