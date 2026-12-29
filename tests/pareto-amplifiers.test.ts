@@ -12,7 +12,7 @@ import { fixture } from './p2Fixture';
 
 let highs: Awaited<ReturnType<typeof createHighs>>;
 beforeAll(async () => { highs = await createHighs(); });
-// The solves are synchronous and long; without a turn of the event loop between them the test worker stops answering Vitest.
+// The solves are synchronous; on a loaded machine, without a turn of the event loop between them, the test worker stopped answering Vitest.
 afterEach(() => new Promise(resolve => setTimeout(resolve)));
 
 describe('поиск Парето с запасом петлевиков', () => {

@@ -121,7 +121,7 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
           try { physicalOptimum = pinned(); }
           catch (error) {
             if (!(error instanceof SolveFailure && error.status === 'infeasible') || !costLocks.length) throw error;
-            // A count rounded to zero also zeroes a round-off flow that a goal locked at its exact optimum still needs.
+            // A count rounded to zero also zeroes a round-off flow that a goal locked within one tolerance of its optimum still needs.
             restore();
             for (const lock of costLocks) model.constraints[lock.index].rhs = Math.max(model.constraints[lock.index].rhs, lock.optimum + 10 * tolerance(lock.optimum));
             physicalOptimum = pinned();
