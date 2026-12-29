@@ -50,6 +50,10 @@ describe('тексты кодов ядра', () => {
   it('параметры подставляются в прежнем виде', () => {
     expect(render(samples['solve.timedOutWithPlan'])).toBe('Получен проверенный план. Время уточнения по полному набору рецептов истекло. Подтверждённый минимум для этого выпуска в полной модели — 12 машин.');
     expect(render(msg('solve.timedOutWithPlan'))).toBe('Получен проверенный план. Время уточнения по полному набору рецептов истекло.');
+    expect(render(samples['solve.unprovenMachineMinimum'])).toBe('Минимум машин не доказан: бюджет до 13 машин отсчитан от найденного плана на 12 машин. Продолжение поиска может его сузить.');
+    expect(render(msg('solve.unprovenMachineMinimum', { machines: 21, limit: 22 }))).toContain('до 22 машин отсчитан от найденного плана на 21 машину.');
+    expect(render(msg('solve.smoothUnprovenBudget', { machines: 1, limit: 1 }))).toContain('до 1 машины, отсчитанном от найденного плана на 1 машину.');
+    expect(render(msg('solve.smoothUnprovenRecipesFirst', { machines: 2, limit: 3 }))).toContain('до 3 машин, отсчитанном от найденного плана на 2 машины, минимизируется');
     expect(render(samples['pareto.itemCap'])).toBe('Железная руда ≤ 12.35/мин');
     expect(render(samples['pareto.minimumItem'])).toBe('Минимум Железная руда');
     expect(render(samples['workingPlans.resourceItem'])).toBe('Рабочий план · Железная руда');

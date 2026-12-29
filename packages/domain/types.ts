@@ -168,7 +168,8 @@ export interface Result {
   fuelProvenance?: { sources: { sourceId: string; rate: number }[]; steps: { configurationId: string; cycles: number }[] };
   generation?: { power: number; localPower: number; localPeak: number; importPower: number; reserve: number };
   beltRouting?: import('./beltRoutingResult').BeltRoutingResult;
-  machineBudget?: { minimum: number; limit: number; used: number };
+  /** `unproven`: `minimum` is the machine count of a found plan, not a proven minimum, so a plan may use fewer. */
+  machineBudget?: { minimum: number; limit: number; used: number; unproven?: true };
   exports?: ProductResult[];
   somersloops?: number;
   feasibleAlternative?: { products: ProductResult[]; fraction: number; power: number; bottlenecks: Message[] };
@@ -190,7 +191,8 @@ export interface Result {
   maxBalanceError: number;
 }
 export const hasSolution = (result: Result | null | undefined): result is Result & { status: 'optimal' | 'approximate' } => result?.status === 'optimal' || result?.status === 'approximate';
-export const canRefine = (result: Result) => !!result.searchProgress && !result.searchProgress.stopped;
+/** A numerically stopped search is final, except on a budget from a found plan: a later pass may still prove the minimum. */
+export const canRefine = (result: Result) => !!result.searchProgress && (!result.searchProgress.stopped || !!result.machineBudget?.unproven);
 export interface ProductionVariant { id: string; label: Message; plan: Plan; result: Result; sameAs?: ProductionVariant['id'] }
 export interface ProductionVariants { variants: ProductionVariant[]; equivalent: boolean;
   supplyGaps?: import('./supplyGap').SupplyGap[];

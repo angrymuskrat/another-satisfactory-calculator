@@ -106,7 +106,7 @@ export function ProductionVariants({ catalog, plan: currentPlan, setPlan, solver
       return <>{recipes}{text.piecesSuffix}{v.id !== 'maximum' && base !== undefined && <small>{text.versusMaximum(`${recipes - base >= 0 ? '+' : '−'}${Math.abs(recipes - base)}`)}</small>}</>;
     } },
     { key: 'weighted', label: text.rows.weighted, value: v => <>{displayMetric(weightedResources(v.plan, v.result))}{text.weightedSuffix}{baseResult && baseline && versus(v, weightedResources(v.plan, v.result), weightedResources(baseline.plan, baseResult))}</> },
-    ...(solved.some(v => v.result.machineBudget) ? [{ key: 'budget', label: text.rows.budget, value: (v: Variant) => v.result.machineBudget ? <>{v.result.machineBudget.used} / {v.result.machineBudget.limit}{text.piecesSuffix}<small>{text.budgetNote(v.result.machineBudget.minimum)}</small></> : '—' }] : []),
+    ...(solved.some(v => v.result.machineBudget) ? [{ key: 'budget', label: text.rows.budget, value: (v: Variant) => v.result.machineBudget ? <>{v.result.machineBudget.used} / {v.result.machineBudget.limit}{text.piecesSuffix}<small>{v.result.machineBudget.unproven ? text.budgetNoteUnproven(v.result.machineBudget.minimum) : text.budgetNote(v.result.machineBudget.minimum)}</small></> : '—' }] : []),
     ...[...sources].map(([id, itemId]) => ({ key: `source:${id}`, label: renderMessage(sourceLabel(catalog, plan, id, itemId), t), value: (v: Variant) => {
       const source = v.result.resources.find(r => r.sourceId === id);
       return source ? `${displayMetric(source.rate)} ${unit(item(itemId))}` : '—';

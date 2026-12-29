@@ -8,8 +8,12 @@ import { findWorkingPlans } from './workingPlans';
 import { memoizedHighs } from './memoizedHighs';
 import { messageOf, msg, type Message } from '../domain/messages';
 
-/** Остаток срока после общей ступени нужен вариантам на следующие ступени. */
-const SHARED_TIER_FRACTION = 0.9;
+/**
+ * Доля остатка срока на доказательство минимума машин. На крупном заказе оно не укладывается в первый проход,
+ * а варианты строятся и от найденного плана. При продолжении планы уже показаны, и без большей доли
+ * доказательство крупного заказа не закрылось бы ни в одном проходе.
+ */
+const SHARED_TIER_FRACTION = { first: 0.3, continued: 0.6 };
 
 export type { ProductionVariant, ProductionVariants } from '../domain/types';
 export type VariantProgress = (report: ProductionVariants, pending: ProductionVariant['id'][]) => void;
@@ -81,28 +85,46 @@ export function solveVariants(catalog: Catalog, input: Plan, rawHighs: Parameter
   }
   // Неиспользованное время варианта переходит следующим; ошибка одного варианта не стирает остальные.
   let queueStart = performance.now(), queued = 0;
+  let machineStart: Record<string, number> | undefined;
   for (const [index, variant] of remaining.entries()) {
     if (sharesFirstTier && variant === sharing[0]) {
-      // Эти варианты начинают с одной модели, минимума машин. «Экономия энергии» и «Проще построить»
-      // без её оптимума не имеют бюджета машин, а значит и плана. Ответ они берут из кеша highs.
+      // Эти варианты начинают с одной модели, минимума машин; её ответ они берут из кеша highs.
+      // Без доказанного оптимума «Экономия энергии» и «Проще построить» считают бюджет от найденного плана.
       const now = performance.now();
-      confirmFirstTier(catalog, variant.plan, highs, now + (deadline - now) * SHARED_TIER_FRACTION);
+      const first = confirmFirstTier(catalog, variant.plan, highs, now + (deadline - now) * (previous ? SHARED_TIER_FRACTION.continued : SHARED_TIER_FRACTION.first));
+      if (!first.proven) machineStart = first.incumbent;
       queueStart = performance.now(); queued = 0;
     }
     // Доли считаются от всей очереди прохода и после общей ступени: доля уже решённого сырья достаётся последнему.
     const span = Math.max(0, deadline - queueStart);
     const until = index === remaining.length - 1 ? deadline : queueStart + span * ++queued / remaining.length;
-    const result = solve(catalog, variant.plan, highs, until, { retainConfirmed: true });
+    const result = solve(catalog, variant.plan, highs, until, { retainConfirmed: true, machineStart });
     const last = variant.result.searchProgress, next = result.searchProgress;
-    if (!hasSolution(variant.result) || hasSolution(result) && (!next || !last
+    const tighter = hasSolution(result) ? tighterBudget(variant.result, result) : undefined;
+    if (!hasSolution(variant.result) || tighter === result || tighter === undefined && hasSolution(result) && (!next || !last
       || next.completedTiers > last.completedTiers
       || next.completedTiers === last.completedTiers && (next.currentCost ?? Infinity) < (last.currentCost ?? Infinity))) variant.result = result;
-    else if (next?.stopped && next.completedTiers === last?.completedTiers) variant.result = stopRefinement(variant.result, result.message, next.stopped);
+    else if (tighter === undefined && next?.stopped && next.completedTiers === last?.completedTiers) variant.result = stopRefinement(variant.result, result.message, next.stopped);
     if (variant.id !== 'maximum') variant.result = enforceVariantOutputLoss(input, variants[0].result, variant.result);
     refresh(remaining.slice(index + 1).map(v => v.id));
   }
   if (!remaining.length) refresh([]);
   return report;
+}
+
+/**
+ * Меньший бюджет машин важнее числа пройденных ступеней, при равном минимуме доказанный важнее недоказанного.
+ * Исключение: прежний недоказанный план того же минимума остаётся, если прошёл дальше нового — бюджет у них один.
+ */
+function tighterBudget(kept: Result, found: Result): Result | undefined {
+  const a = kept.machineBudget, b = found.machineBudget;
+  if (!a || !b || !a.unproven && !b.unproven) return undefined;
+  if (a.minimum !== b.minimum && a.unproven && b.unproven) return a.minimum < b.minimum ? kept : found;
+  if (a.unproven === b.unproven) return undefined;
+  if (!a.unproven) return kept;
+  // У доказанного результата в счёт ступеней входит сам минимум машин, у недоказанного — нет.
+  const provenTiers = found.searchProgress ? found.searchProgress.completedTiers - 1 : Infinity;
+  return a.minimum === b.minimum && kept.searchProgress!.completedTiers > provenTiers ? kept : found;
 }
 
 /** Прежний план не хуже найденного до сбоя, но дальше той же ступени поиск не продвинется. */

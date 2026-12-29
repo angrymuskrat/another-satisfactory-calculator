@@ -18,12 +18,14 @@ const physicalCount = (equivalent: number) => Math.max(1, Math.ceil(equivalent -
 export function emptyResult(status: Result['status'], message: Message): Result {
   return { status, message, products: [], steps: [], resources: [], surplus: [], power: 0, productionPower: 0, extractionPower: 0, sinkPower: 0, installedPower: 0, objectiveValue: 0, warnings: [], diagnostics: [], maxBalanceError: 0 };
 }
-export interface SolveOptions { primary?: string; inputCaps?: Record<string, number>; powerCap?: number; routingAttempt?: RoutingAttempt; retainConfirmed?: boolean }
+/** `machineStart`: a found whole-machine plan of an order whose machine minimum is not proven; the machine budget is counted from it. */
+export interface SolveOptions { machineStart?: Record<string, number>; primary?: string; inputCaps?: Record<string, number>; powerCap?: number; routingAttempt?: RoutingAttempt; retainConfirmed?: boolean }
 export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadline = performance.now() + 20000, options: SolveOptions & { firstTierOnly?: boolean } = {}): Result {
   const { routingAttempt } = options;
   let requested = input;
   let approximatePower = false;
   let recover: ((reason: 'timeout' | 'numeric') => Result | null) | undefined;
+  let timedValues: Record<string, number> | undefined;
   try {
     if (input.settings.beltRouting?.enabled && !routingAttempt) return solveWithBeltRouting(catalog, input, deadline, (candidate, limit, attempt) => solve(catalog, candidate, highs, limit, { ...options, retainConfirmed: false, routingAttempt: attempt }));
     const plan = effectivePlan(catalog, applyBatch(parsePlan(input)));
@@ -48,7 +50,6 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
     let currentObjective: Expression = new Map();
     let currentSign = 1;
     let lastConfirmed: Record<string, number> | undefined;
-    let timedValues: Record<string, number> | undefined;
     const integerFlows = new Map<string, string[]>();
     for (const r of built.recipeVariables) if (r.countVariable) integerFlows.set(r.countVariable, [r.variable]);
     for (const s of built.sourceVariables) if (s.countVariable) integerFlows.set(s.countVariable, [s.variable]);
@@ -64,31 +65,36 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
       return Object.fromEntries([...model.variables.keys()].map(id => [id, values[id]
         ?? (integerFlows.get(id)?.some(flow => values[flow] > 0) ? 1 : 0)]));
     }
-    function optimizeRaw(objective: Expression, maximize = false): number {
+    function optimizeRaw(objective: Expression, maximize = false, strict = false): number {
       currentObjective = objective;
       currentSign = maximize ? -1 : 1;
       const remaining = (deadline - performance.now()) / 1000;
       if (remaining <= 0) throw new SolveFailure('timeout');
       const start = warmStart();
+      // A whole-number objective turns LP round-off into a whole unit: at 1e-10 HiGHS proved a machine
+      // minimum above an existing plan. Other objectives only shift by that round-off and keep 1e-10:
+      // 1e-9 there changes the belt-routing search, and 1e-8 loses the sink of a 1e-6/min output.
+      const integrality = isCount(objective) && !strict ? 1e-9 : 1e-10;
       const solution = runHighs(model.serialize(objective, maximize), {
         time_limit: remaining, output_flag: false, log_to_console: false,
         primal_feasibility_tolerance: 1e-8, dual_feasibility_tolerance: 1e-8,
         mip_rel_gap: 1e-9, mip_abs_gap: 1e-8,
-        mip_feasibility_tolerance: 1e-10,
+        mip_feasibility_tolerance: integrality,
       }, start);
-      if (retain && statusOf(solution.Status) === 'timeout' && Object.keys(solution.Columns ?? {}).length) {
+      if ((retain || options.firstTierOnly) && statusOf(solution.Status) === 'timeout' && Object.keys(solution.Columns ?? {}).length) {
         const primal = Object.fromEntries(Object.entries(solution.Columns).map(([id, c]) => [id, c.Primal]));
         if (model.accepts(primal)) timedValues = primal;
       }
       if (solution.Status !== 'Optimal') {
         if (solution.Status.toLowerCase().includes('infeasible')) {
-          const checked = runHighs(model.serialize(objective, maximize), { presolve: 'off', time_limit: Math.max(0.01, (deadline - performance.now()) / 1000), output_flag: false, primal_feasibility_tolerance: 1e-8, dual_feasibility_tolerance: 1e-8, mip_feasibility_tolerance: 1e-10, mip_rel_gap: 1e-9, mip_abs_gap: 1e-8 }, start);
+          const checked = runHighs(model.serialize(objective, maximize), { presolve: 'off', time_limit: Math.max(0.01, (deadline - performance.now()) / 1000), output_flag: false, primal_feasibility_tolerance: 1e-8, dual_feasibility_tolerance: 1e-8, mip_feasibility_tolerance: integrality, mip_rel_gap: 1e-9, mip_abs_gap: 1e-8 }, start);
           if (checked.Status !== 'Optimal') throw new SolveFailure(statusOf(checked.Status));
           values = Object.fromEntries(Object.entries(checked.Columns).map(([name, c]) => [name, c.Primal]));
         } else throw new SolveFailure(statusOf(solution.Status));
       } else values = Object.fromEntries(Object.entries(solution.Columns).map(([name, c]) => [name, c.Primal]));
       return dot(objective, values);
     }
+    const costLocks: { index: number; expression: Expression; optimum: number }[] = [];
     function fixCount(variable: string, flows: string[]) {
       const count = Math.round(values[variable] ?? 0);
       model.constrain(new Map([[variable, 1]]), '=', count);
@@ -97,9 +103,10 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
         for (const flow of flows) model.variables.get(flow)!.upper = 0;
       }
     }
-    function optimize(objective: Expression, maximize = false): number {
+    const isCount = (objective: Expression) => [...objective].every(([id, coefficient]) => Number.isInteger(coefficient) && model.variables.get(id)!.integer);
+    function optimizeWhole(objective: Expression, maximize: boolean, strict: boolean): number {
       let optimum: number;
-      try { optimum = optimizeRaw(objective, maximize); }
+      try { optimum = optimizeRaw(objective, maximize, strict); }
       catch (error) {
         if (confirmed && error instanceof SolveFailure && error.status === 'infeasible') throw new SolveFailure('error', msg('solve.refinementNumericFailure'));
         throw error;
@@ -107,9 +114,24 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
       if (integerFlows.size) {
         const constraints = model.constraints.length;
         const bounds = new Map([...model.variables].map(([id, v]) => [id, v.upper]));
-        try {
+        const restore = () => {
+          model.constraints.length = constraints;
+          for (const [id, upper] of bounds) model.variables.get(id)!.upper = upper;
+        };
+        const pinned = () => {
           for (const [variable, flows] of integerFlows) fixCount(variable, flows);
-          const physicalOptimum = optimizeRaw(objective, maximize);
+          return optimizeRaw(objective, maximize, strict);
+        };
+        try {
+          let physicalOptimum: number;
+          try { physicalOptimum = pinned(); }
+          catch (error) {
+            if (!(error instanceof SolveFailure && error.status === 'infeasible') || !costLocks.length) throw error;
+            // A count rounded to zero also zeroes a round-off flow that a goal locked within one tolerance of its optimum still needs.
+            restore();
+            for (const lock of costLocks) model.constraints[lock.index].rhs = Math.max(model.constraints[lock.index].rhs, lock.optimum + 10 * tolerance(lock.optimum));
+            physicalOptimum = pinned();
+          }
           if ((maximize ? optimum - physicalOptimum : physicalOptimum - optimum) > 10 * tolerance(optimum)) {
             throw new SolveFailure('error', msg('solve.integerMachinesUnconfirmed'));
           }
@@ -117,10 +139,21 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
         } catch (error) {
           if (error instanceof SolveFailure && error.status === 'infeasible') throw new SolveFailure('error', msg('solve.integerToleranceFailure'));
           throw error;
-        } finally {
-          model.constraints.length = constraints;
-          for (const [id, upper] of bounds) model.variables.get(id)!.upper = upper;
-        }
+        } finally { restore(); }
+      }
+      return optimum;
+    }
+    function optimize(objective: Expression, maximize = false): number {
+      let optimum: number;
+      const previous = values;
+      try { optimum = optimizeWhole(objective, maximize, false); }
+      catch (error) {
+        // At 1e-9 a machine count below that passes for zero (the sink of what a 1e-6/min output leaves over),
+        // and pinning it to zero forbids the flow it carried. The strict tolerance keeps such a machine.
+        if (!(error instanceof SolveFailure) || error.detail?.code !== 'solve.integerToleranceFailure' || !isCount(objective)) throw error;
+        // The failed attempt's plan relies on that zero and would be an infeasible start.
+        values = previous;
+        optimum = optimizeWhole(objective, maximize, true);
       }
       confirmed = true;
       completedTiers++;
@@ -147,7 +180,9 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
         const result = materialize(candidate);
         if (!hasSolution(result)) continue;
         result.status = 'approximate';
-        result.message = reason === 'numeric' ? msg('solve.numericFailureWithPlan')
+        // A numeric stop on a found-plan budget is not final: a later pass may prove the minimum and replace the plan.
+        result.message = machineBudget?.unproven ? unprovenMinimum(machineBudget)
+          : reason === 'numeric' ? msg('solve.numericFailureWithPlan')
           : msg('solve.timedOutWithPlan', machineMinimum !== undefined ? { machineMinimum } : undefined);
         result.modelNotes?.unshift(result.message);
         result.searchProgress = { completedTiers, currentCost: cost(candidate), machineMinimum, ...(reason === 'numeric' ? { stopped: reason } : {}) };
@@ -174,11 +209,20 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
     }
     outputConfirmed = true;
     if (!plan.settings.pareto && plan.settings.objective === 'smooth-power' && (plan.settings.smoothPowerExtraMachines !== undefined || recipesFirst)) {
-      const minimum = routingAttempt?.machineBudget?.minimum ?? Math.round(optimize(built.machineCount));
+      // Only an order has the machine minimum as its first tier; elsewhere a found plan may fall short of the output optimum.
+      // A plan found at the looser tolerance may carry a flow on a machine count that rounds to zero; it is not a whole-machine plan.
+      const wholeMachines = (candidate: Record<string, number>) => [...integerFlows].every(([count, flows]) => Math.round(candidate[count]) > 0 || flows.every(flow => !(candidate[flow] > 1e-8)));
+      const found = !routingAttempt && plan.mode === 'target' && options.machineStart && model.accepts(options.machineStart) && wholeMachines(options.machineStart) ? options.machineStart : undefined;
+      if (found) {
+        values = found;
+        confirmed = true;
+        if (retain) lastConfirmed = found;
+      }
+      const minimum = routingAttempt?.machineBudget?.minimum ?? Math.round(found ? dot(built.machineCount, found) : optimize(built.machineCount));
       const limit = routingAttempt?.machineBudget?.limit ?? minimum + (recipesFirst ? simplerMachineAllowance(minimum, recipesFirst.extraPercent) : plan.settings.smoothPowerExtraMachines!);
       model.constrain(built.machineCount, '<=', limit);
-      machineBudget = { minimum, limit, used: 0 };
-      machineMinimum = minimum;
+      machineBudget = { minimum, limit, used: 0, ...(found ? { unproven: true as const } : {}) };
+      if (!found) machineMinimum = minimum;
     }
     if (recipesFirst && machineBudget) {
       // Each recipe uses at most the whole finite machine budget, which proves the
@@ -213,7 +257,6 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
       : plan.settings.objective === 'smooth-power' && plan.settings.resourcesFirst ? [normalize(built.resources), built.machineCount, built.power]
       : plan.settings.objective === 'buildings' || plan.settings.objective === 'smooth-power' ? [built.machineCount, built.power, normalize(built.resources)]
       : plan.settings.objective === 'power' ? [built.power, normalize(built.resources)] : [normalize(built.resources), built.power];
-    const costLocks: { index: number; expression: Expression; optimum: number }[] = [];
     for (const expression of costGoals) {
       const optimum = optimize(expression);
       if (!routingAttempt && !costLocks.length && expression === built.machineCount && !machineBudget) machineMinimum = Math.round(optimum);
@@ -278,7 +321,14 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
         break;
       }
     }
-    return materialize(values);
+    const complete = materialize(values);
+    if (machineBudget?.unproven && hasSolution(complete)) {
+      complete.status = 'approximate';
+      complete.message = unprovenMinimum(machineBudget);
+      complete.modelNotes?.unshift(complete.message);
+      complete.searchProgress = { completedTiers };
+    }
+    return complete;
     function materialize(values: Record<string, number>): Result {
       const result = emptyResult('optimal', msg('solve.optimalFixedClock'));
       if (approximatePower) {
@@ -288,7 +338,9 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
       result.objectiveValue = objectiveValue;
       if (machineBudget) result.machineBudget = { ...machineBudget, used: Math.round(dot(built.machineCount, values)) };
       result.products = built.targets.map(t => ({ itemId: t.target.itemId, rate: clean(values[t.variable] ?? 0) }));
-      result.steps = built.recipeVariables.filter(r => r.configuration.existing || (values[r.variable] ?? 0) > 1e-12 || routing && (values[r.countVariable!] ?? 0) >= .5).map(r => {
+      // A flow can stay a round-off above a zero bound; where machines come from the count variable, zero machines mean no step.
+      const counted = (r: typeof built.recipeVariables[number]) => !(r.autoClock || routing) || (values[r.countVariable!] ?? 0) >= .5;
+      result.steps = built.recipeVariables.filter(r => r.configuration.existing || (values[r.variable] ?? 0) > 1e-12 && counted(r) || routing && (values[r.countVariable!] ?? 0) >= .5).map(r => {
         const cycles = values[r.variable];
         const installedMachines = r.autoClock || routing ? Math.round(values[r.countVariable!] ?? 0) : r.configuration.existing || physicalCount(cycles / r.capacity);
         const clock = r.autoClock ? balancedClock(r.configuration, cycles, installedMachines) : r.configuration.clock;
@@ -308,7 +360,9 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
         installedMachines: s.source.kind === 'well' || routing && s.source.kind === 'node' ? Math.round(values[s.countVariable!] ?? 0) : s.source.kind === 'node' && (values[s.variable] ?? 0) > 1e-12 ? physicalCount(values[s.variable] / s.capacity) : 0,
         power: s.source.kind === 'well' ? Math.round(values[s.countVariable!] ?? 0) * s.installedPower : clean((values[s.variable] ?? 0) * s.powerPerUnit) }));
       result.exports = built.exports.filter(e => (values[e.variable] ?? 0) > 1e-12).map(e => ({ itemId: e.itemId, rate: values[e.variable] }));
-      result.somersloops = Math.round(dot(built.loops, values));
+      // Counted over the reported machines, not the count variables: where no goal counts machines, a count can exceed the machines the flow needs.
+      const amplifiers = new Map(built.recipeVariables.map(r => [r.configuration.id, r.configuration.somersloops]));
+      result.somersloops = result.steps.reduce((sum, step) => sum + step.installedMachines * (amplifiers.get(step.configurationId ?? step.recipeId) ?? 0), 0);
       result.surplus = built.disposal.filter(d => (values[d.variable] ?? 0) > 1e-12).map(d => ({ itemId: d.itemId, rate: values[d.variable] }));
       result.productionPower = result.steps.reduce((s, r) => s + r.power, 0);
       result.extractionPower = result.resources.reduce((s, r) => s + r.power, 0);
@@ -327,7 +381,8 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
       result.modelNotes = [];
       result.modelNotes.push(msg('solve.noteAveragePower'));
       if (plan.settings.pareto) result.modelNotes.push(msg('solve.noteParetoApproximate'));
-      if (!plan.settings.pareto && plan.settings.objective === 'smooth-power') result.modelNotes.push(msg('solve.noteSmoothPower', { order: recipesFirst && machineBudget ? msg('solve.smoothRecipesFirst', { minimum: machineBudget.minimum, limit: machineBudget.limit })
+      if (!plan.settings.pareto && plan.settings.objective === 'smooth-power') result.modelNotes.push(msg('solve.noteSmoothPower', { order: machineBudget?.unproven ? msg(recipesFirst ? 'solve.smoothUnprovenRecipesFirst' : 'solve.smoothUnprovenBudget', { machines: machineBudget.minimum, limit: machineBudget.limit })
+        : recipesFirst && machineBudget ? msg('solve.smoothRecipesFirst', { minimum: machineBudget.minimum, limit: machineBudget.limit })
         : machineBudget ? msg('solve.smoothMachineBudget', { minimum: machineBudget.minimum, limit: machineBudget.limit })
         : plan.settings.resourcesFirst ? msg('solve.smoothResourcesFirst') : msg('solve.smoothMachinesFirst') }));
       if (approximatePower) result.modelNotes.push(msg('solve.noteConservativePower'));
@@ -350,6 +405,7 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
     }
   } catch (error) {
     if (error instanceof FirstTierConfirmed) throw error;
+    if (options.firstTierOnly && error instanceof SolveFailure && error.status === 'timeout' && timedValues) throw new FirstTierFound(timedValues);
     if (error instanceof SolveFailure) {
       // A confirmed solution stays feasible for every later tier and costs are never negative,
       // so any later refusal except a timeout is numerical, whatever status HiGHS reports.
@@ -380,16 +436,21 @@ export function solve(catalog: Catalog, input: Plan, highs: HighsSolver, deadlin
     return emptyResult('error', messageOf(error, msg('solve.unknownError')));
   }
 }
-/** Решает только первую ступень; false — она не подтверждена к сроку или решатель отказал. */
-export function confirmFirstTier(catalog: Catalog, input: Plan, highs: HighsSolver, deadline: number): boolean {
+/** `incumbent`: целочисленный план, найденный до срока, оптимальность которого не доказана. */
+export type FirstTier = { proven: true } | { proven: false; incumbent?: Record<string, number> };
+/** Решает только первую ступень; без `incumbent` плана нет: срок вышел раньше или решатель отказал. */
+export function confirmFirstTier(catalog: Catalog, input: Plan, highs: HighsSolver, deadline: number): FirstTier {
   try { solve(catalog, input, highs, deadline, { firstTierOnly: true }); }
   catch (error) {
-    if (error instanceof FirstTierConfirmed) return true;
+    if (error instanceof FirstTierConfirmed) return { proven: true };
+    if (error instanceof FirstTierFound) return { proven: false, incumbent: error.incumbent };
     throw error;
   }
-  return false;
+  return { proven: false };
 }
+const unprovenMinimum = (budget: { minimum: number; limit: number }) => msg('solve.unprovenMachineMinimum', { machines: budget.minimum, limit: budget.limit });
 class FirstTierConfirmed extends Error {}
+class FirstTierFound extends Error { constructor(public incumbent: Record<string, number>) { super('first tier interrupted'); } }
 class SolveFailure extends Error { constructor(public status: Result['status'], public detail?: Message) { super(detail?.code ?? status); } }
 function statusOf(status: string): Result['status'] {
   if (status.toLowerCase().includes('unbounded')) return 'unbounded';
