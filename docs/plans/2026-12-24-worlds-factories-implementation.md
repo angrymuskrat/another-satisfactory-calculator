@@ -263,7 +263,7 @@ export function writeChanges(db: DatabaseSync, ownerId: string, changes: Workspa
 
 ## Этап 3. Фабрика как снимок
 
-Выполнен в ветке `claude/rec3-stage3-snapshot` поверх ветки этапа 2. Отличия от текста задач:
+Выполнен в ветке `claude/rec3-stage3-snapshot` поверх ветки этапа 2, [PR 34](https://github.com/angrymuskrat/another-satisfactory-calculator/pull/34). Отличия от текста задач:
 
 - `factoryLag` принимает каталог: без скоростей лент нельзя сказать, изменится ли лента фабрики.
 - В `SnapshotDiff` два признака вместо одного: `empty` — перечислять нечего, `behind` — снимок отличается от мира содержимым. Мир может закрыть то, чем фабрика не пользуется: список пуст, но обновить снимок нужно, иначе фабрике недоступны новые узлы и лента мира.
