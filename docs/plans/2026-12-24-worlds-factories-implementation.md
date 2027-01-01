@@ -184,7 +184,7 @@ export function rememberedFactory(owner: string | null): string | null;
 
 ## Этап 2. Раздельное хранение
 
-Выполнен в ветке `worktree-rec3-stage2-storage`, [PR 32](https://github.com/angrymuskrat/another-satisfactory-calculator/pull/32). Отличия от текста задач:
+Выполнен в ветке `worktree-rec3-stage2-storage`, вошёл в [PR 41](https://github.com/angrymuskrat/another-satisfactory-calculator/pull/41) (отдельный PR 32 закрыт без слияния). Отличия от текста задач:
 
 - `savedAt` — `{ worlds, factories }` по ID записи (`RecordTimes`), как и ревизии: ID мира и фабрики могут совпасть.
 - `readWorkspace` и `writeChanges` принимают версию каталога для пространства без единой записи; проверку итогового пространства `writeChanges` получает параметром `check` и записывает то, что она вернула.
@@ -263,7 +263,7 @@ export function writeChanges(db: DatabaseSync, ownerId: string, changes: Workspa
 
 ## Этап 3. Фабрика как снимок
 
-Выполнен в ветке `claude/rec3-stage3-snapshot` поверх ветки этапа 2, [PR 34](https://github.com/angrymuskrat/another-satisfactory-calculator/pull/34). Отличия от текста задач:
+Выполнен в ветке `claude/rec3-stage3-snapshot` поверх ветки этапа 2, вошёл в [PR 41](https://github.com/angrymuskrat/another-satisfactory-calculator/pull/41) (отдельный PR 34 закрыт без слияния). Отличия от текста задач:
 
 - `factoryLag` принимает каталог: без скоростей лент нельзя сказать, изменится ли лента фабрики.
 - В `SnapshotDiff` два признака вместо одного: `empty` — перечислять нечего, `behind` — снимок отличается от мира содержимым. Мир может закрыть то, чем фабрика не пользуется: список пуст, но обновить снимок нужно, иначе фабрике недоступны новые узлы и лента мира.
