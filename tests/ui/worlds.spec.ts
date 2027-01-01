@@ -539,3 +539,13 @@ test('открытую фабрику без своих правок измен�
   await expect(page.getByRole('alert').filter({ hasText: 'изменил' })).toBeVisible();
   expect((await workspace(page)).factories.map(f => [f.id, f.worldId])).toEqual([['steel', 'coop'], ['motors', 'main']]);
 });
+
+test('открытая фабрика с несохранённой правкой имени удаляется без отказа', async ({ page }) => {
+  await seed(page, twoWorlds(), 'steel');
+  await page.goto('/'); await openWorlds(page);
+  await button(page, 'Удалить: Сталь').click();
+  await page.getByRole('textbox', { name: 'Название плана', exact: true }).fill('Сталь у реки ');
+  await page.getByRole('region', { name: 'Удаление фабрики', exact: true }).getByRole('button', { name: 'Удалить фабрику', exact: true }).click();
+  await expect.poll(async () => (await workspace(page)).factories.map(f => f.id)).toEqual(['motors']);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});

@@ -98,7 +98,7 @@ describe('обновление фабрики по миру', () => {
     expect(diff.added.buildings).toEqual(['assembler', 'miner-mk3']);
     expect(updated.plan.settings.enabledBuildingIds).toEqual(['constructor', 'assembler']);
   });
-  it('лента поднимается, только если стоял предел прежнего снимка; сознательно выбранная младшая остаётся', () => {
+  it('лента на пределе прежнего снимка поднимается за миром; сознательно выбранная младшая остаётся', () => {
     const fresh = next(world(), { beltId: 'belt5', pipeId: 'pipe2' });
     const atLimit = prepareFactoryUpdate(catalog, factory(), fresh);
     expect([atLimit.factory.plan.settings.beltId, atLimit.factory.plan.settings.pipeId]).toEqual(['belt5', 'pipe2']);
