@@ -19,7 +19,7 @@ export interface SnapshotDiff {
   detachedNodes: SharedResourceNode[];
   /** Узел остался, но его лимит теперь меньше квоты фабрики: расчёт откажет, пока квоту не снизят. */
   overQuotaNodes: { node: SharedResourceNode; quota: number }[];
-  /** Перечислять нечего: настройки и источники фабрики останутся прежними. */
+  /** Перечислять нечего: расчёт фабрики останется прежним. Перенос при этом может убрать из настроек то, что не работало. */
   empty: boolean;
   /** Снимок фабрики отличается от мира содержимым; номер ревизии и имя мира не считаются. */
   behind: boolean;
@@ -56,7 +56,7 @@ function reconcile(catalog: Catalog, plan: Plan, from: WorldSnapshot | undefined
     const lower = (a: string, b: string) => rate(a) <= rate(b) ? a : b;
     const effective = limit === undefined ? local : lower(local, limit);
     // Младшая лента, выбранная в фабрике сознательно, остаётся; за миром следует только та, что стояла на его пределе.
-    const id = mode === 'move' ? lower(effective, next) : limit !== undefined && rate(local) >= rate(limit) ? next : lower(local, next);
+    const id = mode === 'move' ? lower(effective, next) : limit !== undefined && rate(local) === rate(limit) ? next : lower(local, next);
     // Настройка выше прежнего предела не работала. При обновлении она остаётся как была: предел тот же. При переносе предел другой, и она бы заработала.
     return id === effective ? { id: mode === 'move' ? id : local } : { id, change: [effective, id] };
   };

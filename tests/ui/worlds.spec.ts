@@ -501,3 +501,14 @@ test('«Перенести все в мир»: фабрику без мира у
   expect(after.worlds).toEqual([]);
   expect(after.factories.map(f => [f.id, f.worldId])).toEqual([['l1', null]]);
 });
+
+test('копия открытой фабрики с меткой пересчёта тоже ждёт пересчёта', async ({ page }) => {
+  const data = twoWorlds();
+  await seed(page, { ...data, factories: [{ ...data.factories[0], recalculate: true }, data.factories[1]] }, 'steel');
+  await page.goto('/'); await openWorlds(page);
+  await button(page, 'Сохранить копию: Сталь').click();
+  await expect.poll(async () => (await workspace(page)).factories.length).toBe(3);
+  const copy = (await workspace(page)).factories[2];
+  expect([copy.name, copy.recalculate]).toEqual(['Сталь (копия)', true]);
+  await expect(page.locator('.factory-row').filter({ hasText: 'Сталь (копия)' })).toContainText('Нужен пересчёт');
+});

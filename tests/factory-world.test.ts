@@ -107,6 +107,9 @@ describe('обновление фабрики по миру', () => {
     const chosen = prepareFactoryUpdate(catalog, factory(withSettings({ beltId: 'belt2' })), fresh);
     expect(chosen.factory.plan.settings.beltId).toBe('belt2');
     expect(chosen.diff.belt).toBeUndefined();
+    const above = prepareFactoryUpdate(catalog, factory(withSettings({ beltId: 'belt4' })), fresh);
+    expect(above.factory.plan.settings.beltId).toBe('belt4');
+    expect(above.diff.belt).toEqual(['belt3', 'belt4']);
   });
   it('лента выше нового предела мира опускается и названа в разнице', () => {
     const { factory: updated, diff } = prepareFactoryUpdate(catalog, factory(), next(world(), { beltId: 'belt1' }));

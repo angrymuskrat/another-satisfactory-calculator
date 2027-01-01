@@ -33,7 +33,7 @@ export function SnapshotDiffLines({ catalog, diff, nothing }: { catalog: Catalog
     {diff.pipe && <p>{t.pipe(transport('pipe', diff.pipe[0]), transport('pipe', diff.pipe[1]))}</p>}
     {diff.overclock !== undefined && <p>{diff.overclock ? t.overclockOpened : t.overclockClosed}</p>}
     {!!diff.detachedNodes.length && <p>{t.detached(diff.detachedNodes.map(node => node.name).join(', '))}</p>}
-    {diff.overQuotaNodes.map(({ node, quota }) => <p key={node.id}>{t.overQuota(node.name, formatNumber(node.limit), formatNumber(quota))}</p>)}
+    {diff.overQuotaNodes.map(({ node, quota }) => <p key={node.id}>{t.overQuota(node.name, formatNumber(node.limit, 4), formatNumber(quota, 4))}</p>)}
   </>;
 }
 
