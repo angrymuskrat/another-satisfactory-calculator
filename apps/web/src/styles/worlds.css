@@ -142,6 +142,346 @@
   flex-wrap: wrap;
   margin: var(--space-3) 0 0;
 }
+.worlds-head,
+.world-actions,
+.factory-actions,
+.row-ask-actions,
+.worlds-problem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.worlds-head {
+  justify-content: flex-end;
+  gap: var(--space-2) var(--space-4);
+}
+/* Итог действия виден при любой прокрутке: действие могло быть в нижней карточке. */
+.worlds-notice {
+  position: fixed;
+  right: var(--space-5);
+  bottom: var(--space-5);
+  z-index: 20;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  max-width: min(34rem, calc(100vw - 2 * var(--space-5)));
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+}
+.worlds-notice.is-idle {
+  padding: 0;
+  border: 0;
+}
+.worlds-notice p {
+  margin: 0;
+}
+.worlds-view:focus {
+  outline: none;
+}
+.diff-more summary {
+  cursor: pointer;
+}
+.diff-more {
+  margin-top: var(--space-2);
+}
+.world-slot {
+  display: grid;
+  gap: var(--space-5);
+  min-width: 0;
+}
+.panel.world-card {
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+.world-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-5) 0;
+}
+.world-head h2,
+.world-empty h2 {
+  margin: 0;
+  font: 600 var(--text-xl)/1.25 var(--font-label);
+  letter-spacing: 0.005em;
+}
+.world-sub,
+.factory-goal {
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+.world-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  margin: 0;
+  padding: var(--space-3) var(--space-5) var(--space-5);
+  font-size: var(--text-sm);
+}
+.world-facts div {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.world-facts dt {
+  color: var(--text-3);
+}
+.world-facts dd {
+  margin: 0;
+  color: var(--text);
+}
+.world-number {
+  font-family: var(--font-number);
+  font-size: var(--text-md);
+  font-variant-numeric: tabular-nums;
+}
+.world-excess,
+.world-note {
+  max-width: 80ch;
+  margin: 0;
+  padding: 0 var(--space-5) var(--space-4);
+  font-size: var(--text-sm);
+}
+.world-excess {
+  color: var(--danger);
+}
+.world-note {
+  color: var(--text-2);
+}
+.factory-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.factory-list > li,
+.world-none,
+.world-foot {
+  border-top: 1px solid var(--border);
+}
+.factory-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.25fr) auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-5);
+  padding: var(--space-3) var(--space-5);
+}
+.factory-row.is-open {
+  background: var(--accent-soft);
+}
+.factory-row h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--space-2);
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.factory-tag {
+  padding: 2px 7px;
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+  color: var(--accent-text);
+  font: 600 var(--text-xs)/1.4 var(--font-label);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.factory-state {
+  color: var(--text-3);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+.factory-state .is-bad {
+  color: var(--danger);
+  font-weight: 600;
+}
+.factory-lag {
+  color: var(--steel-text);
+}
+.factory-stale {
+  color: var(--warning-text);
+}
+.factory-actions {
+  justify-content: flex-end;
+  gap: var(--space-1) var(--space-3);
+}
+.worlds-view :is(.factory-actions, .world-actions, .row-ask-actions, .worlds-head, .worlds-problem, .world-info, .world-form) :is(.secondary-button, .primary-button, .danger-button) {
+  min-height: 32px;
+  padding: 0 13px;
+  white-space: nowrap;
+}
+.worlds-view :is(.factory-actions, .world-foot, .worlds-head) .text-button {
+  min-height: 32px;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  color: var(--text-3);
+  font-weight: 500;
+}
+.worlds-view :is(.factory-actions, .world-foot, .worlds-head) .text-button:hover {
+  background: var(--tint-2);
+  color: var(--text);
+}
+.worlds-view :is(.factory-actions, .world-foot) .text-button.danger {
+  color: var(--danger);
+}
+.world-none {
+  margin: 0;
+  padding: var(--space-4) var(--space-5);
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+.world-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-5);
+}
+.world-card.is-loose {
+  border: 4px solid transparent;
+  border-image: var(--hazard-warning) 4;
+}
+.panel.world-info,
+.panel.world-new {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+}
+.panel.world-info {
+  border-color: var(--steel-line);
+}
+.world-info p {
+  flex: 1 1 380px;
+  max-width: 70ch;
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+.panel.world-new {
+  display: block;
+  padding: 0;
+}
+.panel.world-empty {
+  border-style: dashed;
+  border-color: var(--border-strong);
+}
+.world-empty h2 {
+  margin: 0;
+}
+.world-empty p,
+.world-empty ol {
+  max-width: 65ch;
+  color: var(--text-2);
+}
+.world-empty ol {
+  margin: var(--space-4) 0;
+  padding-left: 20px;
+}
+.worlds-view .world-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+.worlds-view .world-form .row-ask-field {
+  flex: 0 1 320px;
+  margin: 0;
+}
+.row-ask {
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--border);
+  background: var(--surface-sunken);
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  animation: row-ask-in var(--motion-base) var(--motion-ease);
+}
+.row-ask .row-ask {
+  margin: var(--space-4) calc(-1 * var(--space-5)) calc(-1 * var(--space-4));
+}
+.worlds-view .row-ask :is(h3, h4) {
+  margin: 0 0 var(--space-2);
+  color: var(--text);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+.row-ask p {
+  max-width: 75ch;
+  margin: var(--space-2) 0 0;
+}
+.worlds-view .row-ask form {
+  display: block;
+}
+.worlds-view .row-ask-field {
+  display: block;
+  max-width: 360px;
+  margin: 0 0 var(--space-3);
+  color: var(--text-3);
+  line-height: 1.5;
+}
+.row-ask-field :is(input, select) {
+  display: block;
+  width: 100%;
+  margin-top: var(--space-1);
+}
+.row-ask-actions {
+  margin-top: var(--space-4);
+}
+.row-ask[tabindex="-1"]:focus,
+.worlds-view [tabindex="-1"]:focus {
+  outline: none;
+}
+@keyframes row-ask-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .row-ask {
+    animation: none;
+  }
+}
+@media (min-width: 1321px) {
+  .factory-list {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.25fr) 34rem;
+    column-gap: var(--space-5);
+  }
+  .factory-list > li,
+  .factory-list .factory-row {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+  .factory-list .factory-row {
+    padding-inline: var(--space-5);
+    column-gap: 0;
+  }
+  .factory-list .row-ask {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 1320px) {
+  .factory-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .factory-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    margin-left: -6px;
+  }
+  .factory-actions :is(.secondary-button, .primary-button):first-child {
+    margin-left: 6px;
+  }
+}
 main[inert] {
   opacity: 0.55;
 }
@@ -180,6 +520,53 @@ main[inert] {
   .save-status-world,
   .save-status-separator {
     display: none;
+  }
+  .world-head,
+  .panel.world-info {
+    padding: 18px 18px 0;
+  }
+  .panel.world-info {
+    padding-bottom: 18px;
+  }
+  .world-facts {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 2px var(--space-4);
+    padding: var(--space-3) 18px 18px;
+  }
+  .world-facts div {
+    display: contents;
+  }
+  .factory-row {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--space-4) 18px;
+  }
+  .factory-actions {
+    margin-top: var(--space-2);
+  }
+  .row-ask,
+  .world-foot,
+  .world-none,
+  .world-excess,
+  .world-note {
+    padding-inline: 18px;
+  }
+  .row-ask .row-ask {
+    margin-inline: -18px;
+  }
+  .row-ask-actions :is(.secondary-button, .danger-button),
+  .worlds-view .world-form :is(.secondary-button, .primary-button),
+  .world-info .secondary-button {
+    flex: 1 1 100%;
+  }
+  .worlds-view .row-ask-field,
+  .worlds-view .world-form .row-ask-field {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+  .worlds-view :is(.factory-actions, .world-actions, .row-ask-actions, .worlds-head, .world-info, .world-form) :is(.secondary-button, .primary-button, .danger-button),
+  .worlds-view :is(.factory-actions, .world-foot, .worlds-head) .text-button {
+    min-height: 38px;
   }
   .save-problem p,
   .save-problem button,

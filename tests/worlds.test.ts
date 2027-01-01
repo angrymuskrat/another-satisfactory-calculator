@@ -47,7 +47,7 @@ describe('миры и фабрики', () => {
     expect(workspace.factories[1].plan.sources).toEqual([]);
     expect(parseCatalogPlan(JSON.parse(original), catalog)).toEqual(plan);
   });
-  it('preview не изменяет действующий мир; apply обновляет обе фабрики и сохраняет локальные исключения', () => {
+  it('preview не изменяет действующий мир; apply меняет только мир, фабрики остаются с прежним снимком', () => {
     const workspace = fixture();
     const original = structuredClone(workspace);
     const preview = previewWorldUpdate(workspace, { ...workspace.worlds[0], unlockedRecipeIds: [], beltId: catalog.belts[0].id });
@@ -56,11 +56,8 @@ describe('миры и фабрики', () => {
     expect(workspace).toEqual(original);
     const next = applyWorldUpdate(workspace, preview);
     expect(next.worlds[0].revision).toBe(2);
-    for (let i = 0; i < 2; i++) {
-      expect(next.factories[i].plan.world?.revision).toBe(2);
-      expect(next.factories[i].plan.settings).toEqual(original.factories[i].plan.settings);
-      expect(next.factories[i].plan.sources).toEqual(original.factories[i].plan.sources);
-    }
+    expect(next.worlds[0].unlockedRecipeIds).toEqual([]);
+    expect(next.factories).toEqual(original.factories);
     expect(rendered(() => applyWorldUpdate(next, preview))).toContain('устарел');
     expect(parseCatalogWorkspace(next, catalog)).toEqual(next);
   });
@@ -68,7 +65,9 @@ describe('миры и фабрики', () => {
     const a = fixture(); a.factories[0].worldId = 'missing';
     expect(rendered(() => parseWorkspace(a))).toContain('отсутствует');
     const b = fixture(); b.factories[0].plan.world!.revision++;
-    expect(rendered(() => parseWorkspace(b))).toContain('Snapshot');
+    expect(rendered(() => parseWorkspace(b))).toContain('Снимок мира');
+    const older = fixture(); older.worlds[0].revision++;
+    expect(parseWorkspace(older).factories[0].plan.world?.revision).toBe(1);
     const c = fixture(); c.factories.push(c.factories[0]);
     expect(rendered(() => parseWorkspace(c))).toContain('Повторяющиеся');
     expect(rendered(() => parseCatalogWorkspace({ ...emptyWorkspace('other') }, catalog))).toContain('каталога');

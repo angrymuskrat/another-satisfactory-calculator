@@ -6,7 +6,7 @@ import { createWorld, snapshotWorld } from '../../packages/domain/worlds';
 test('ветки MAM, неизвестные координаты и фазы HUB остаются справочными', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Миры и фабрики', exact: true }).click();
-  await page.getByRole('button', { name: 'Создать пустой мир', exact: true }).click();
+  await page.getByRole('button', { name: 'Создать мир', exact: true }).click();
   await page.getByRole('button', { name: 'Изменить прогресс Новое прохождение', exact: true }).click();
   const guide = page.locator('.research-guide');
   await guide.locator(':scope > summary').click();

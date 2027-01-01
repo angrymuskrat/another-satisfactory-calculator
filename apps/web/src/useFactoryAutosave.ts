@@ -84,8 +84,6 @@ export function useFactoryAutosave({ catalog, store, factoryId, setFactoryId, pl
     current.base = outcome.factory; current.sent = written ? [] : current.sent.filter(plan => !samePlan(plan, mine));
     if (current.handled === mine) dropCopy(current, mine);
     else keepCopy(current);
-    const { world } = outcome.factory.plan;
-    if (session.current === current) setPlan(shown => JSON.stringify(shown.world) === JSON.stringify(world) ? shown : { ...shown, world });
     return outcome;
   }
 
@@ -108,7 +106,7 @@ export function useFactoryAutosave({ catalog, store, factoryId, setFactoryId, pl
     if (unsaved && edited && !samePlan(unsaved.plan, factory.plan)) {
       current.base = { ...factory, name: unsaved.base.name, plan: unsaved.base };
       current.sent = unsaved.sent ?? [];
-      current.handled = { ...unsaved.plan, world: factory.plan.world };
+      current.handled = unsaved.plan;
       current.copied = unsaved.plan;
       keepCopy(current);
       current.saver.change(current.handled);
@@ -207,8 +205,12 @@ export function useFactoryAutosave({ catalog, store, factoryId, setFactoryId, pl
   const saveCopy = async (): Promise<Factory> => {
     const current = session.current, mine = current?.handled ?? plan, id = randomId();
     const name = copyName(mine.name.trim() || current?.base.name || '');
-    const saved = await storeRef.current.update(workspace => ({ ...workspace, factories: [...workspace.factories,
-      createFactory({ ...mine, name }, id, workspace.worlds.find(w => w.id === current?.base.worldId))] }));
+    // Метку пересчёта расчёт снимает мимо сессии: пока сохранённый план тот же, что в основе, верна запись хранилища, при чужой правке — основа.
+    const saved = await storeRef.current.update(workspace => {
+      const stored = workspace.factories.find(f => f.id === current?.base.id);
+      const source = stored && current && samePlan(stored.plan, current.base.plan) ? stored : current?.base;
+      return { ...workspace, factories: [...workspace.factories, createFactory({ ...mine, name }, id, workspace.worlds.find(w => w.id === current?.base.worldId), source)] };
+    });
     if (current) discard(current);
     const factory = saved.factories.find(f => f.id === id)!;
     attach(factory, storeRef.current.ownerId);
@@ -225,12 +227,22 @@ export function useFactoryAutosave({ catalog, store, factoryId, setFactoryId, pl
     setFactoryId(null); setPlan(loadDraft());
   };
 
+  /** Открытую фабрику удалили здесь же: читать её заново незачем, а её правки и копия в браузере больше не нужны. */
+  const detach = (): void => {
+    const current = session.current;
+    if (!current) return;
+    discard(current);
+    dispose();
+    rememberFactory(current.owner, null);
+    setFactoryId(null); setPlan(loadDraft());
+  };
+
   const settled = store.ready && restoredLoad === store.loads;
   return {
     state, problem, copyKept, settled,
     /** Запомненная фабрика ещё читается: правка черновика на её месте пропала бы. */
     loading: enabled && !settled && !store.error && (!!factoryId || expectsFactory()),
-    flush, retry: flush, secure, open, transact, close, saveCopy, loadFresh,
+    flush, retry: flush, secure, open, transact, close, saveCopy, loadFresh, detach,
     /** Смена аккаунта: область прежнего владельца больше не записывается. */
     release: dispose,
   };

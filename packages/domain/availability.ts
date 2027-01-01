@@ -1,6 +1,6 @@
 import type { Catalog, Plan, Source } from './types';
 import { extractorDisabled } from './extractors';
-import { validatePlanSharedResources } from './sharedResources';
+import { validatePlanSharedQuotas, validatePlanSharedResources } from './sharedResources';
 import { DomainError } from './messages';
 
 const withoutFlow = (sources: Source[], unavailable: (source: Source) => boolean) => sources.map(s => unavailable(s) ? { ...s, limit: 0 } : s);
@@ -8,6 +8,7 @@ const withoutFlow = (sources: Source[], unavailable: (source: Source) => boolean
 /** A world snapshot only restricts local choices; it cannot silently unlock them. */
 export function effectivePlan(catalog: Catalog, plan: Plan): Plan {
   validatePlanSharedResources(plan);
+  validatePlanSharedQuotas(plan);
   const disabled = (source: Source) => extractorDisabled(plan.settings, source);
   if (!plan.world) return plan.sources.some(disabled) ? { ...plan, sources: withoutFlow(plan.sources, disabled) } : plan;
   const world = plan.world;

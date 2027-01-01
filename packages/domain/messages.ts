@@ -93,7 +93,7 @@ export type MessageCode = 'result.timeout'
   | 'recipeSettingsFile.kindBuildingLimits' | 'recipeSettingsFile.kindExtractors' | 'recipeSettingsFile.kindBelt' | 'recipeSettingsFile.kindPipe'
   | 'worlds.unknownContent' | 'worlds.unknownUnlock' | 'worlds.duplicateIds' | 'worlds.worldCatalogsDiffer'
   | 'worlds.factoryMismatch' | 'worlds.factoryWorldMissing' | 'worlds.snapshotMismatch' | 'worlds.workspaceCatalogVersion'
-  | 'worlds.worldChanged' | 'worlds.catalogChange' | 'worlds.previewStale' | 'worlds.factoriesChanged'
+  | 'worlds.worldChanged' | 'worlds.catalogChange' | 'worlds.previewStale'
   | 'worlds.workspaceCatalogsDiffer'
   | 'worldPlanValidation.catalogVersion' | 'worldPlanValidation.unknownSchemes' | 'worldPlanValidation.unknownLimitItem'
   | 'worldPlanValidation.unknownIds' | 'worldPlanValidation.unknownTransport' | 'worldPlanValidation.minerMismatch'
@@ -122,7 +122,7 @@ export type MessageCode = 'result.timeout'
   | 'schematic.beltCheckFailed'
   | 'api.originForbidden' | 'api.invalidFields' | 'api.internalError' | 'api.rateLimited' | 'api.usernameTaken'
   | 'api.invalidCredentials' | 'api.loginRequired' | 'api.invalidPlan' | 'api.notFound' | 'api.revisionConflict'
-  | 'api.routeNotFound' | 'api.worldsLoginRequired' | 'api.ownerChanged' | 'api.invalidWorkspace' | 'api.workspaceConflict'
+  | 'api.routeNotFound' | 'api.worldsLoginRequired' | 'api.ownerChanged' | 'api.invalidWorkspace' | 'api.workspaceConflict' | 'api.recordConflict'
   | 'api.bodyTooLarge' | 'api.unsupportedMediaType' | 'api.invalidRequest'
   | 'sourceLabel.item' | 'sourceLabel.named' | 'sourceLabel.numbered'
   | 'construction.name' | 'construction.wellPressurizer' | 'construction.wellSatellites'
@@ -144,7 +144,7 @@ export type MessageCode = 'result.timeout'
   | 'research.reasonParents' | 'research.reasonRequired' | 'research.reasonGrantedBy' | 'research.reasonPhase' | 'research.reasonCycle'
   | 'recipeProgress.hubSection' | 'recipeProgress.gameStart' | 'recipeProgress.mamSection' | 'recipeProgress.hardDriveSection'
   | 'recipeProgress.otherSection' | 'recipeProgress.unknownSection' | 'recipeProgress.step' | 'recipeProgress.unknownStep'
-  | 'recipeProgress.invalidSelection' | 'recipeProgress.planChanged' | 'recipeProgress.worldStale';
+  | 'recipeProgress.invalidSelection' | 'recipeProgress.planChanged' | 'recipeProgress.worldStale' | 'recipeProgress.factoryBehind';
 
 export type Message = { code: MessageCode; params?: Record<string, MessageParam> };
 

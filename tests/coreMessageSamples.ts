@@ -252,7 +252,6 @@ export const samples: { [K in MessageCode]: Message } = {
   'worlds.worldChanged': msg('worlds.worldChanged'),
   'worlds.catalogChange': msg('worlds.catalogChange'),
   'worlds.previewStale': msg('worlds.previewStale'),
-  'worlds.factoriesChanged': msg('worlds.factoriesChanged'),
   'worlds.workspaceCatalogsDiffer': msg('worlds.workspaceCatalogsDiffer'),
   'worldPlanValidation.catalogVersion': msg('worldPlanValidation.catalogVersion'),
   'worldPlanValidation.unknownSchemes': msg('worldPlanValidation.unknownSchemes'),
@@ -340,6 +339,7 @@ export const samples: { [K in MessageCode]: Message } = {
   'api.ownerChanged': msg('api.ownerChanged'),
   'api.invalidWorkspace': msg('api.invalidWorkspace'),
   'api.workspaceConflict': msg('api.workspaceConflict'),
+  'api.recordConflict': msg('api.recordConflict'),
   'api.bodyTooLarge': msg('api.bodyTooLarge'),
   'api.unsupportedMediaType': msg('api.unsupportedMediaType'),
   'api.invalidRequest': msg('api.invalidRequest'),
@@ -418,4 +418,5 @@ export const samples: { [K in MessageCode]: Message } = {
   'recipeProgress.invalidSelection': msg('recipeProgress.invalidSelection'),
   'recipeProgress.planChanged': msg('recipeProgress.planChanged'),
   'recipeProgress.worldStale': msg('recipeProgress.worldStale'),
+  'recipeProgress.factoryBehind': msg('recipeProgress.factoryBehind'),
 };

@@ -11,6 +11,7 @@ import { lazyText, LocalizedError } from '../apps/web/src/i18n/localized';
 import { errorText } from '../apps/web/src/i18n/errorText';
 import { en } from '../apps/web/src/i18n/en';
 import { ru } from '../apps/web/src/i18n/ru';
+import { readStored, saveWorkspace } from './workspaceRequests';
 
 const catalog = catalogJson as Catalog;
 const plan = createDefaultPlan(catalog);
@@ -54,18 +55,19 @@ describe('API: locale в workspace', () => {
     const instance = createApp({ databasePath: ':memory:', secureCookies: false });
     apps.push(instance);
     const response = await instance.inject({ method: 'POST', url: '/api/auth/register', payload: { username: 'alice', password: 'correct-horse-battery' } });
-    return { instance, cookie: response.cookies.map(c => `${c.name}=${c.value}`).join('; '), userId: response.json().user.id as string };
+    return { instance, cookie: response.cookies.map(c => `${c.name}=${c.value}`).join('; ') };
   }
-  it('PUT сохраняет locale, GET возвращает его', async () => {
-    const { instance, cookie, userId } = await session();
-    const put = await instance.inject({ method: 'PUT', url: '/api/workspace', headers: { cookie }, payload: { expectedOwnerId: userId, revision: 0, workspace: { ...base(), locale: 'en' } } });
-    expect(put.statusCode).toBe(200);
-    expect((await instance.inject({ url: '/api/workspace', headers: { cookie } })).json().workspace.locale).toBe('en');
+  it('язык сохраняется изменением и возвращается при чтении', async () => {
+    const { instance, cookie } = await session();
+    expect((await saveWorkspace(instance, cookie, { ...base(), locale: 'en' })).statusCode).toBe(200);
+    expect((await readStored(instance, cookie)).workspace.locale).toBe('en');
+    expect((await saveWorkspace(instance, cookie, { ...base(), locale: 'ru' })).json().revisions).toEqual({ worlds: {}, factories: {} });
+    expect((await readStored(instance, cookie)).workspace.locale).toBe('ru');
   });
-  it('PUT без locale не добавляет ключ в ответ GET', async () => {
-    const { instance, cookie, userId } = await session();
-    await instance.inject({ method: 'PUT', url: '/api/workspace', headers: { cookie }, payload: { expectedOwnerId: userId, revision: 0, workspace: base() } });
-    expect((await instance.inject({ url: '/api/workspace', headers: { cookie } })).json().workspace).not.toHaveProperty('locale');
+  it('пространство без языка читается без ключа locale', async () => {
+    const { instance, cookie } = await session();
+    await saveWorkspace(instance, cookie, base());
+    expect((await readStored(instance, cookie)).workspace).not.toHaveProperty('locale');
   });
 });
 

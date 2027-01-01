@@ -3,13 +3,13 @@ import type { Factory } from '../../../packages/domain/worlds';
 
 export type SaveOutcome =
   | { kind: 'saved'; at: string }
-  /** `remote: null` — фабрику удалили. */
-  | { kind: 'conflict'; remote: Factory | null }
+  /** `remote: null` — фабрику удалили; `at` — когда записана чужая версия, если это известно. */
+  | { kind: 'conflict'; remote: Factory | null; at?: string | null }
   | { kind: 'invalid' | 'failed'; error: unknown };
 export type SaveState =
   | { kind: 'saved'; at: string | null } | { kind: 'saving' }
   | { kind: 'failed' | 'invalid'; error: unknown; lastSavedAt: string | null }
-  | { kind: 'conflict'; remote: Factory | null };
+  | { kind: 'conflict'; remote: Factory | null; at?: string | null };
 
 export const AUTOSAVE_DELAY = 1500, AUTOSAVE_MAX_WAIT = 10_000;
 

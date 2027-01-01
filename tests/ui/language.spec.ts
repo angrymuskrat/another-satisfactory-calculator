@@ -148,7 +148,7 @@ test.describe('английский браузер', () => {
     }
 
     await nav(page, en, 'worlds');
-    await page.getByRole('button', { name: en.worlds.createEmptyWorld, exact: true }).click();
+    await page.getByRole('button', { name: en.worlds.createWorld, exact: true }).click();
     await page.getByRole('button', { name: en.worlds.editProgress(en.worlds.newWorldName), exact: true }).click();
     await expectEnglish(page, 'world editor');
     await page.getByRole('button', { name: en.worlds.cancelDraft, exact: true }).click();
@@ -382,7 +382,7 @@ test.describe('язык аккаунта', () => {
     const registered = await page.request.post('/api/auth/register', { data: { username, password } });
     expect(registered.ok()).toBe(true);
     const userId = (await registered.json()).user.id as string;
-    const saved = await page.request.put('/api/workspace', { data: { expectedOwnerId: userId, revision: 0, workspace: { ...emptyWorkspace(catalog.version), locale } } });
+    const saved = await page.request.post('/api/workspace/changes', { data: { expectedOwnerId: userId, changes: { worlds: [], factories: [], removedWorlds: [], removedFactories: [], locale } } });
     expect(saved.ok()).toBe(true);
     await page.request.post('/api/auth/logout');
     return username;
@@ -444,10 +444,11 @@ test.describe('язык аккаунта', () => {
     await signIn(page, ru, username);
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await page.waitForLoadState('networkidle');
-    const before = (await (await page.request.get('/api/workspace')).json()).revision;
+    let writes = 0;
+    await page.route('**/api/workspace/changes', route => { writes++; return route.continue(); });
     await chooseLanguage(page, en, 'English');
     await page.waitForLoadState('networkidle');
-    expect((await (await page.request.get('/api/workspace')).json()).revision).toBe(before);
+    expect(writes).toBe(0);
     expect(await page.evaluate(key => localStorage.getItem(key), LOCALE_KEY)).toBe('en');
   });
 
@@ -469,6 +470,7 @@ test.describe('язык аккаунта', () => {
     await page.waitForLoadState('networkidle');
     expect((await (await page.request.get('/api/workspace')).json()).workspace.locale).toBe('en');
     await nav(page, en, 'worlds');
+    await page.getByRole('button', { name: en.worlds.createWorld, exact: true }).click();
     const button = page.getByRole('button', { name: en.worlds.exportWorkspace, exact: true });
     await expect(button).toBeEnabled();
     const [download] = await Promise.all([page.waitForEvent('download'), button.click()]);
@@ -487,9 +489,8 @@ test.describe('язык аккаунта', () => {
     let release = () => {};
     const held = new Promise<void>(resolve => { release = resolve; });
     const sent: string[] = [];
-    await page.route('**/api/workspace', async route => {
-      if (route.request().method() !== 'PUT') return route.continue();
-      sent.push(route.request().postDataJSON().workspace.locale);
+    await page.route('**/api/workspace/changes', async route => {
+      sent.push(route.request().postDataJSON().changes.locale);
       if (sent.length === 1) await held;
       await route.continue();
     });

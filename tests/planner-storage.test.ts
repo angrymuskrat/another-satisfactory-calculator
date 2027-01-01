@@ -52,12 +52,15 @@ it('очистка удаляет только прежние планы вла�
     expect(db.prepare('SELECT count(*) AS n FROM documents WHERE user_id=?').get(alice.id)?.n).toBe(1);
     expect(db.prepare('SELECT count(*) AS n FROM documents WHERE user_id=?').get(bob.id)?.n).toBe(2);
     const saved = (await app.inject({ url: '/api/workspace', headers: { cookie: alice.cookie } })).json();
-    expect(saved.revision).toBe(2);
+    expect(saved.revisions).toEqual({ worlds: { world: 1 }, factories: { current: 1 } });
     expect(saved.workspace.worlds).toEqual(workspace.worlds);
     expect(saved.workspace.factories.map((f: { id: string }) => f.id)).toEqual(['current']);
     expect((await app.inject({ url: '/api/session', headers: { cookie: alice.cookie } })).json().removedLegacyPlans).toBe(0);
-    const staleSave = await app.inject({ method: 'PUT', url: '/api/workspace', headers: { cookie: alice.cookie }, payload: { expectedOwnerId: alice.id, revision: 1, workspace: saved.workspace } });
-    expect(staleSave.statusCode).toBe(409);
+    const changes = (factories: unknown[]) => app.inject({ method: 'POST', url: '/api/workspace/changes', headers: { cookie: alice.cookie },
+      payload: { expectedOwnerId: alice.id, changes: { worlds: [], factories, removedWorlds: [], removedFactories: [] } } });
+    expect((await changes([{ base: 1, factory: workspace.factories[0] }])).statusCode).toBe(409);
+    expect((await changes([{ base: 0, factory: workspace.factories[0] }])).statusCode).toBe(400);
+    expect((await app.inject({ url: '/api/workspace', headers: { cookie: alice.cookie } })).json().workspace.factories.map((f: { id: string }) => f.id)).toEqual(['current']);
     const rejected = await app.inject({ method: 'POST', url: '/api/profiles', headers: { cookie: alice.cookie }, payload: { name: 'Старый', data: old } });
     expect(rejected.statusCode).toBe(400);
     expect(rejected.json()).toEqual({ code: 'plannerCompatibility.legacyPlan', error: 'Некорректные данные плана.' });

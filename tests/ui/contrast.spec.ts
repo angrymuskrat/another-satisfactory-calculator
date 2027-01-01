@@ -2,6 +2,7 @@ import { catalog } from './catalog';
 import { chooseMaximum } from './chooseVariant';
 import { expect, test, type Page } from '@playwright/test';
 import { createDefaultPlan } from '../../packages/domain/defaults';
+import { createFactory, createWorld, emptyWorkspace } from '../../packages/domain/worlds';
 
 async function lowContrastTexts(page: Page) {
   return page.evaluate(() => {
@@ -98,4 +99,29 @@ test('видимый текст и значения полей на основн
     await check(screen);
   }
   expect(failures).toEqual([]);
+});
+
+test('страница миров: строки фабрик, пометки и раскрытые вопросы контрастны своему фону', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const plan = { ...createDefaultPlan(catalog), mode: 'target' as const };
+  const world = createWorld(catalog, 'Основной мир', 'main', plan), node = { id: 'n', name: 'Железо у водопада', itemId: 'iron-ore', limit: 120 };
+  const quota = (limit: number) => [{ id: 'q', name: 'Квота', itemId: 'iron-ore', kind: 'flow' as const, limit, count: 1, purity: 1 as const, minerId: '', clock: 100, sharedNodeId: 'n', importPower: null }];
+  const shared = { ...world, resourceNodes: [node] };
+  const workspace = { ...emptyWorkspace(catalog.version),
+    worlds: [{ ...shared, revision: 2, unlockedRecipeIds: [...world.unlockedRecipeIds, 'alt-screw'] }, createWorld(catalog, 'Кооператив', 'coop')],
+    factories: [createFactory({ ...plan, name: 'Сталь' }, 'steel', shared), { ...createFactory({ ...plan, name: 'Моторы', sources: quota(80) }, 'motors', shared), recalculate: true as const },
+      createFactory({ ...plan, name: 'Пластик', sources: quota(70) }, 'plastic', shared), createFactory({ ...plan, name: 'Без мира' }, 'loose')] };
+  await page.addInitScript(({ json }) => { localStorage.setItem('ficsit-workspace-v1', json); localStorage.setItem('planovy-otdel:active-factory:v1', JSON.stringify({ owner: null, factoryId: 'steel' })); }, { json: JSON.stringify(workspace) });
+  await page.goto('/');
+  await open(page, 'Миры и фабрики');
+  await expect(page.locator('.factory-row')).toHaveCount(4);
+  await expect(page.locator('.world-excess')).toBeVisible();
+  expect(await lowContrastTexts(page), 'страница').toEqual([]);
+  for (const name of ['Обновить по миру: Моторы', 'Перенести в мир: Пластик', 'Удалить: Сталь', 'Удалить мир Основной мир', 'Новая фабрика в мире Кооператив', 'Перенести все в мир', 'Новый мир']) {
+    await page.getByRole('button', { name, exact: true }).click();
+    await expect(page.locator('.row-ask')).toBeVisible();
+    expect(await lowContrastTexts(page), name).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.row-ask')).toHaveCount(0);
+  }
 });

@@ -5,6 +5,7 @@ import { DomainError, errorString, messageOf, msg, plainText, type Message, type
 import { parsePlan } from '../packages/domain/validation';
 import { parseCatalogPlan } from '../packages/domain/worldPlanValidation';
 import { createFactory, createWorld, emptyWorkspace, parseWorkspace, snapshotWorld } from '../packages/domain/worlds';
+import { sharedQuotaExcess } from '../packages/domain/factoryWorld';
 import { exportRecipeSettings, parseRecipeSettings } from '../packages/domain/recipeSettingsFile';
 import { effectivePlan } from '../packages/domain/availability';
 import { productionConfigurations } from '../packages/domain/production';
@@ -396,9 +397,10 @@ describe('ошибки домена и подписи источников со�
       factory.plan.world!.resourceNodes = [{ ...node }];
       factory.plan.sources = [{ id: 'q', name: 'Квота', itemId: 'iron-ore', kind: 'flow', limit: 60.5, count: 1, purity: 1, minerId: '', clock: 100, sharedNodeId: 'n1' }];
     }
-    expect(rendered(() => parseWorkspace(shared))).toBe('Сумма квот общего узла «Северное железо» (121) превышает его лимит (100).');
+    const [excess] = sharedQuotaExcess(parseWorkspace(shared));
+    expect(render(msg('sharedResources.workspaceQuotasExceed', { node: excess.node.name, allocated: excess.allocated, limit: excess.node.limit }))).toBe('Сумма квот общего узла «Северное железо» (121) превышает его лимит (100).');
     const overclocked = plan(); overclocked.world = snapshotWorld(world()); overclocked.settings.clock = 150; overclocked.world.overclockUnlocked = false;
-    expect(rendered(() => effectivePlan(catalog, overclocked))).toBe('Разгон не открыт в мире. Откройте исследование или установите частоты не выше 100%.');
+    expect(rendered(() => effectivePlan(catalog, overclocked))).toBe('Разгон не открыт в мире. Откройте исследование в мире и обновите фабрику по миру или установите частоты не выше 100%.');
   });
 
   it('String(error) прежней ошибки сохраняет префикс «Error: »', () => {
