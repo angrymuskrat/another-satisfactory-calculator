@@ -6,6 +6,7 @@ import { factoryLag, newFactoryPlan, prepareDefaultWorld, prepareFactoryMove, pr
 import { sameRecord } from '../../../packages/domain/workspaceChanges';
 import { msg } from '../../../packages/domain/messages';
 import { parseCatalogWorkspace, WORKSPACE_KEY } from './planStorage';
+import { samePlan } from './workspaceSave';
 import type { useWorldWorkspace } from './useWorldWorkspace';
 import type { FactoryAutosave } from './useFactoryAutosave';
 import { downloadJson as download } from './controls';
@@ -195,18 +196,19 @@ export function Worlds({ catalog, plan, store, activeFactoryId, autosave, exclus
     done(`factory-${factoryId}`, lazyText(m => m.worlds.factoryMoved(name, worldTitle, !!recalculate)));
   });
   const deleteFactory = (factory: Factory) => run(async () => {
-    const remove = (shown?: Factory) => store.update(current => {
+    // У открытой фабрики сохранённый план мог только что измениться записью её же правок: тогда он равен плану на экране.
+    const remove = (screen?: Plan) => store.update(current => {
       const fresh = current.factories.find(f => f.id === factory.id);
-      if (shown && fresh) reviewed(shown, fresh);
+      if (fresh && !(screen && fresh.worldId === factory.worldId && samePlan(fresh.plan, screen))) reviewed(factory, fresh);
       return { ...current, factories: current.factories.filter(f => f.id !== factory.id) };
     });
     // Запись правок открытой фабрики страницу сама не блокирует: без `exclusive` за это время успели бы отменить вопрос или открыть другую фабрику.
     if (factory.id === activeFactoryId) await exclusive(async () => {
       if ((await autosave.flush()).kind === 'conflict') throw new LocalizedError(m => m.worlds.deleteConflict);
-      await remove();
+      await remove({ ...plan, name: plan.name.trim() || factory.name });
       autosave.detach();
     });
-    else await remove(factory);
+    else await remove();
     done(factory.worldId && workspace.worlds.some(w => w.id === factory.worldId) ? `world-${factory.worldId}` : `world-${LOOSE}`, lazyText(m => m.worlds.factoryDeleted(factory.name)));
   });
   const deleteWorld = (world: World) => run(async () => {

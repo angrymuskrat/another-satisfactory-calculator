@@ -523,3 +523,19 @@ test('метку пересчёта сняли после открытия фа�
   await expect.poll(async () => (await workspace(page)).factories.length).toBe(3);
   expect((await workspace(page)).factories[2]).not.toHaveProperty('recalculate');
 });
+
+test('открытую фабрику без своих правок изменили в другой вкладке: удаление отменено', async ({ page }) => {
+  await seed(page, twoWorlds(), 'steel');
+  await page.goto('/'); await openWorlds(page);
+  await button(page, 'Удалить: Сталь').click();
+  const removal = page.getByRole('region', { name: 'Удаление фабрики', exact: true });
+  const other = await page.context().newPage();
+  await other.goto('/'); await openWorlds(other);
+  await button(other, 'Перенести в мир: Сталь').click();
+  await other.getByRole('region', { name: 'Перенос фабрики', exact: true }).getByRole('button', { name: 'Перенести фабрику', exact: true }).click();
+  await expect.poll(async () => (await workspace(other)).factories[0].worldId).toBe('coop');
+
+  await removal.getByRole('button', { name: 'Удалить фабрику', exact: true }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'изменил' })).toBeVisible();
+  expect((await workspace(page)).factories.map(f => [f.id, f.worldId])).toEqual([['steel', 'coop'], ['motors', 'main']]);
+});
