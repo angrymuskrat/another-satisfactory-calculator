@@ -512,3 +512,14 @@ test('копия открытой фабрики с меткой пересчё�
   expect([copy.name, copy.recalculate]).toEqual(['Сталь (копия)', true]);
   await expect(page.locator('.factory-row').filter({ hasText: 'Сталь (копия)' })).toContainText('Нужен пересчёт');
 });
+
+test('метку пересчёта сняли после открытия фабрики: её копия метку не получает', async ({ page }) => {
+  const data = twoWorlds();
+  await seed(page, { ...data, factories: [{ ...data.factories[0], recalculate: true }, data.factories[1]] }, 'steel');
+  await page.goto('/'); await openWorlds(page);
+  await expect(row(page, 'Сталь')).toContainText('Нужен пересчёт');
+  await page.evaluate(({ key, json }) => localStorage.setItem(key, json), { key: WORKSPACE, json: JSON.stringify(data) });
+  await button(page, 'Сохранить копию: Сталь').click();
+  await expect.poll(async () => (await workspace(page)).factories.length).toBe(3);
+  expect((await workspace(page)).factories[2]).not.toHaveProperty('recalculate');
+});

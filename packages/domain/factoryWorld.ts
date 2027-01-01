@@ -55,10 +55,11 @@ function reconcile(catalog: Catalog, plan: Plan, from: WorldSnapshot | undefined
     const rate = (id: string) => { const found = catalog[kind].find(t => t.id === id); if (!found) throw new DomainError('availability.transportMissing'); return found.rate; };
     const lower = (a: string, b: string) => rate(a) <= rate(b) ? a : b;
     const effective = limit === undefined ? local : lower(local, limit);
-    // Младшая лента, выбранная в фабрике сознательно, остаётся; за миром следует только та, что стояла на его пределе.
-    const id = mode === 'move' ? lower(effective, next) : limit !== undefined && rate(local) === rate(limit) ? next : lower(local, next);
-    // Настройка выше прежнего предела не работала. При обновлении она остаётся как была: предел тот же. При переносе предел другой, и она бы заработала.
-    return id === effective ? { id: mode === 'move' ? id : local } : { id, change: [effective, id] };
+    // За миром следует только лента, стоявшая ровно на его пределе. Выбранная ниже или выше предела — решение фабрики:
+    // при обновлении настройка выше предела остаётся, при переносе опускается до работавшей, иначе она бы заработала.
+    const setting = mode === 'move' ? lower(effective, next) : limit === undefined || rate(local) < rate(limit) ? lower(local, next) : rate(local) === rate(limit) ? next : local;
+    const after = lower(setting, next);
+    return { id: setting, ...(after !== effective && { change: [effective, after] }) };
   };
   const belt = transport('belts', plan.settings.beltId, from?.beltId, to.beltId), pipe = transport('pipes', plan.settings.pipeId, from?.pipeId, to.pipeId);
   const overclock = !to.overclockUnlocked && (from?.overclockUnlocked ?? true) && usesOverclock(plan) ? false

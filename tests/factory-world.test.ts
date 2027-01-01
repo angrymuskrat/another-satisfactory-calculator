@@ -111,6 +111,14 @@ describe('обновление фабрики по миру', () => {
     expect(above.factory.plan.settings.beltId).toBe('belt4');
     expect(above.diff.belt).toEqual(['belt3', 'belt4']);
   });
+  it('настройка выше предела остаётся своим выбором при любом числе обновлений', () => {
+    const low = world({ beltId: 'belt2' }), middle = next(low, { beltId: 'belt3' }), high = next(middle, { beltId: 'belt5' });
+    const first = prepareFactoryUpdate(catalog, factory(withSettings({ beltId: 'belt4' }), low), middle);
+    expect([first.factory.plan.settings.beltId, first.diff.belt]).toEqual(['belt4', ['belt2', 'belt3']]);
+    const second = prepareFactoryUpdate(catalog, first.factory, high);
+    expect([second.factory.plan.settings.beltId, second.diff.belt]).toEqual(['belt4', ['belt3', 'belt4']]);
+    expect(effectivePlan(catalog, second.factory.plan).settings.beltId).toBe('belt4');
+  });
   it('лента выше нового предела мира опускается и названа в разнице', () => {
     const { factory: updated, diff } = prepareFactoryUpdate(catalog, factory(), next(world(), { beltId: 'belt1' }));
     expect(updated.plan.settings.beltId).toBe('belt1');
@@ -184,7 +192,8 @@ describe('обновление фабрики по миру', () => {
     expect(same.factory.plan.settings.beltId).toBe('belt5');
     expect(same.diff.belt).toBeUndefined();
     const raised = prepareFactoryUpdate(catalog, mine, next(world(), { beltId: 'belt4' }));
-    expect(raised.factory.plan.settings.beltId).toBe('belt4');
+    expect(raised.factory.plan.settings.beltId).toBe('belt5');
+    expect(effectivePlan(catalog, raised.factory.plan).settings.beltId).toBe('belt4');
     expect(raised.diff.belt).toEqual(['belt3', 'belt4']);
   });
   it('отказывает для чужого мира', () => {

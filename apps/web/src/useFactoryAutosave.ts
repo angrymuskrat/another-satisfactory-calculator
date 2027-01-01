@@ -205,8 +205,12 @@ export function useFactoryAutosave({ catalog, store, factoryId, setFactoryId, pl
   const saveCopy = async (): Promise<Factory> => {
     const current = session.current, mine = current?.handled ?? plan, id = randomId();
     const name = copyName(mine.name.trim() || current?.base.name || '');
-    const saved = await storeRef.current.update(workspace => ({ ...workspace, factories: [...workspace.factories,
-      createFactory({ ...mine, name }, id, workspace.worlds.find(w => w.id === current?.base.worldId), current?.base)] }));
+    // Метку пересчёта расчёт снимает мимо сессии: пока сохранённый план тот же, что в основе, верна запись хранилища, при чужой правке — основа.
+    const saved = await storeRef.current.update(workspace => {
+      const stored = workspace.factories.find(f => f.id === current?.base.id);
+      const source = stored && current && samePlan(stored.plan, current.base.plan) ? stored : current?.base;
+      return { ...workspace, factories: [...workspace.factories, createFactory({ ...mine, name }, id, workspace.worlds.find(w => w.id === current?.base.worldId), source)] };
+    });
     if (current) discard(current);
     const factory = saved.factories.find(f => f.id === id)!;
     attach(factory, storeRef.current.ownerId);
