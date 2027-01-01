@@ -400,7 +400,7 @@ describe('ошибки домена и подписи источников со�
     const [excess] = sharedQuotaExcess(parseWorkspace(shared));
     expect(render(msg('sharedResources.workspaceQuotasExceed', { node: excess.node.name, allocated: excess.allocated, limit: excess.node.limit }))).toBe('Сумма квот общего узла «Северное железо» (121) превышает его лимит (100).');
     const overclocked = plan(); overclocked.world = snapshotWorld(world()); overclocked.settings.clock = 150; overclocked.world.overclockUnlocked = false;
-    expect(rendered(() => effectivePlan(catalog, overclocked))).toBe('Разгон не открыт в мире. Откройте исследование или установите частоты не выше 100%.');
+    expect(rendered(() => effectivePlan(catalog, overclocked))).toBe('Разгон не открыт в мире. Откройте исследование в мире и обновите фабрику по миру или установите частоты не выше 100%.');
   });
 
   it('String(error) прежней ошибки сохраняет префикс «Error: »', () => {

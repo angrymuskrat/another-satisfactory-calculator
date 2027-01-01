@@ -231,6 +231,24 @@ describe('перенос фабрики в другой мир', () => {
     expect(moved).not.toHaveProperty('recalculate');
     expect(parseCatalogPlan(moved.plan, catalog)).toEqual(moved.plan);
   });
+  it('лента и труба выше предела прежнего мира не работали: перенос в мир с большим пределом их не поднимает', () => {
+    const low = world({ beltId: 'belt2', pipeId: 'pipe1' });
+    const high: World = { ...world({ beltId: 'belt6', pipeId: 'pipe2' }), id: 'world-2' };
+    const mine = factory(withSettings({ beltId: 'belt5', pipeId: 'pipe2' }), low);
+    const transport = (plan: Plan) => { const { settings } = effectivePlan(catalog, plan); return [settings.beltId, settings.pipeId]; };
+    expect(transport(mine.plan)).toEqual(['belt2', 'pipe1']);
+    const { factory: moved, diff } = prepareFactoryMove(catalog, mine, high);
+    expect(transport(moved.plan)).toEqual(['belt2', 'pipe1']);
+    expect([diff.belt, diff.pipe]).toEqual([undefined, undefined]);
+  });
+  it('добытчик, выключенный в фабрике, не числится среди нового: обновление его не включает', () => {
+    const before = world({ unlockedBuildingIds: ['constructor', 'miner-mk1'] });
+    const mine = factory(withSettings({ disabledExtractorIds: ['miner-mk2'] }), before);
+    const { factory: updated, diff } = prepareFactoryUpdate(catalog, mine, next(before, { unlockedBuildingIds: ['constructor', 'miner-mk1', 'miner-mk2'] }));
+    expect(diff.added.buildings).toEqual([]);
+    expect(updated.plan.settings.disabledExtractorIds).toEqual(['miner-mk2']);
+    expect(updated).not.toHaveProperty('recalculate');
+  });
   it('фабрика без мира переносится так же', () => {
     const loose = createFactory({ ...base, ...withSettings({ enabledRecipeIds: [plainA, altA] }) }, 'loose');
     const { factory: moved, diff } = prepareFactoryMove(catalog, loose, world());

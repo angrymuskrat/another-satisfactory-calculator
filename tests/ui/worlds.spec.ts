@@ -405,7 +405,7 @@ test('гость: предупреждение ведёт ко входу; фа�
   await expect(page.locator('.world-info')).toContainText('Вы работаете без аккаунта');
   const [download] = await Promise.all([page.waitForEvent('download'), button(page, 'Экспорт рабочего пространства в JSON').click()]);
   const file = JSON.parse(await readFile((await download.path())!, 'utf8')) as Workspace;
-  expect(Object.keys(file.factories[0]).filter(key => !['id', 'name', 'plan', 'revision', 'worldId'].includes(key))).toEqual([]);
+  expect(Object.keys(file.factories[0]).filter(key => !['id', 'name', 'plan', 'worldId'].includes(key))).toEqual([]);
   expect(file.factories[0]).not.toHaveProperty('recalculate');
   await page.getByRole('button', { name: 'Перенести в мир: Одна', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Перенос фабрики', exact: true })).toContainText('Миров пока нет.');
@@ -465,4 +465,39 @@ test('открытую фабрику изменили в другой вкла�
   await expect(page.getByRole('alert').filter({ hasText: 'Эту фабрику изменили в другом месте' })).toBeVisible();
   expect((await workspace(page)).factories.map(f => f.name)).toEqual(['Сталь Б', 'Моторы']);
   await expect(page.getByRole('region', { name: 'Удаление фабрики', exact: true })).toBeVisible();
+});
+
+test('фабрику изменили в другой вкладке, пока открыт вопрос об удалении: удаление отменено', async ({ page }) => {
+  await seed(page, twoWorlds());
+  await page.goto('/'); await openWorlds(page);
+  await button(page, 'Удалить: Моторы').click();
+  const removal = page.getByRole('region', { name: 'Удаление фабрики', exact: true });
+  const other = await page.context().newPage();
+  await other.goto('/'); await openWorlds(other);
+  await button(other, 'Перенести в мир: Моторы').click();
+  await other.getByRole('region', { name: 'Перенос фабрики', exact: true }).getByRole('button', { name: 'Перенести фабрику', exact: true }).click();
+  await expect.poll(async () => (await workspace(other)).factories[1].worldId).toBe('coop');
+
+  await removal.getByRole('button', { name: 'Удалить фабрику', exact: true }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'изменил' })).toBeVisible();
+  expect((await workspace(page)).factories.map(f => [f.id, f.worldId])).toEqual([['steel', 'main'], ['motors', 'coop']]);
+});
+
+test('«Перенести все в мир»: фабрику без мира удалили в другой вкладке, выведенный мир прежний — перенос всё равно отменён', async ({ page }) => {
+  const loose = [createFactory(named('Первая'), 'l1'), createFactory(named('Вторая'), 'l2')];
+  await seed(page, { ...emptyWorkspace(catalog.version), worlds: [], factories: loose });
+  await page.goto('/'); await openWorlds(page);
+  await button(page, 'Перенести все в мир').click();
+  await expect(page.getByRole('region', { name: 'Новый мир для 2 фабрик', exact: true })).toBeVisible();
+  const other = await page.context().newPage();
+  await other.goto('/'); await openWorlds(other);
+  await button(other, 'Удалить: Вторая').click();
+  await other.getByRole('region', { name: 'Удаление фабрики', exact: true }).getByRole('button', { name: 'Удалить фабрику', exact: true }).click();
+  await expect.poll(async () => (await workspace(other)).factories.length).toBe(1);
+
+  await page.getByRole('button', { name: 'Создать мир и перенести', exact: true }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'изменил' })).toBeVisible();
+  const after = await workspace(page);
+  expect(after.worlds).toEqual([]);
+  expect(after.factories.map(f => [f.id, f.worldId])).toEqual([['l1', null]]);
 });

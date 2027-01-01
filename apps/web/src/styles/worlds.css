@@ -396,7 +396,6 @@
   flex: 0 1 320px;
   margin: 0;
 }
-/* Вопрос раскрывается под своей строкой: видно, к чему он относится. */
 .row-ask {
   padding: var(--space-4) var(--space-5);
   border-top: 1px solid var(--border);
@@ -450,7 +449,6 @@
     animation: none;
   }
 }
-/* Состояния стоят одной колонкой при любом наборе кнопок в строке. */
 @media (min-width: 1321px) {
   .factory-list {
     display: grid;

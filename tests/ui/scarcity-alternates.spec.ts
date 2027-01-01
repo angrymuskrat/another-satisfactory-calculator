@@ -228,6 +228,7 @@ test('отмена оценки в одной фабрике не отменяе
     await expect(page.locator('.factory-row').nth(index)).toBeVisible();
     const open = page.locator('.factory-row').nth(index).getByRole('button', { name: /^Открыть / });
     if (await open.count()) await open.click();
+    await expect(page.locator('.factory-row').nth(index).getByRole('button', { name: /^К расчёту/ })).toBeVisible();
     await nav(page, 'Результаты');
   };
   for (const index of [1, 0]) {

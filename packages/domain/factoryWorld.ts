@@ -42,7 +42,8 @@ function reconcile(catalog: Catalog, plan: Plan, from: WorldSnapshot | undefined
   const opened = (before: string[] | undefined, after: string[]) => mode === 'update' && before ? after.filter(id => !before.includes(id)) : [];
   const closed = (used: string[], before: string[] | undefined, after: string[]) => unique(used).filter(id => had(before, id) && !after.includes(id));
   const added: Kinds = {
-    recipes: opened(from?.unlockedRecipeIds, to.unlockedRecipeIds), buildings: opened(from?.unlockedBuildingIds, to.unlockedBuildingIds),
+    recipes: opened(from?.unlockedRecipeIds, to.unlockedRecipeIds),
+    buildings: opened(from?.unlockedBuildingIds, to.unlockedBuildingIds).filter(id => !plan.settings.disabledExtractorIds?.includes(id)),
     milestones: opened(from?.unlockedMilestoneIds, to.unlockedMilestoneIds),
   };
   const removed: Kinds = {
@@ -56,8 +57,8 @@ function reconcile(catalog: Catalog, plan: Plan, from: WorldSnapshot | undefined
     const effective = limit === undefined ? local : lower(local, limit);
     // Младшая лента, выбранная в фабрике сознательно, остаётся; за миром следует только та, что стояла на его пределе.
     const id = mode === 'move' ? lower(effective, next) : limit !== undefined && rate(local) >= rate(limit) ? next : lower(local, next);
-    // Настройка выше прежнего предела не работала и раньше: если итог тот же, она остаётся как была.
-    return id === effective ? { id: local } : { id, change: [effective, id] };
+    // Настройка выше прежнего предела не работала. При обновлении она остаётся как была: предел тот же. При переносе предел другой, и она бы заработала.
+    return id === effective ? { id: mode === 'move' ? id : local } : { id, change: [effective, id] };
   };
   const belt = transport('belts', plan.settings.beltId, from?.beltId, to.beltId), pipe = transport('pipes', plan.settings.pipeId, from?.pipeId, to.pipeId);
   const overclock = !to.overclockUnlocked && (from?.overclockUnlocked ?? true) && usesOverclock(plan) ? false

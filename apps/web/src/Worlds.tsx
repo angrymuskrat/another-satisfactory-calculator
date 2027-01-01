@@ -195,25 +195,29 @@ export function Worlds({ catalog, plan, store, activeFactoryId, autosave, exclus
     done(`factory-${factoryId}`, lazyText(m => m.worlds.factoryMoved(name, worldTitle, !!recalculate)));
   });
   const deleteFactory = (factory: Factory) => run(async () => {
-    const remove = () => store.update(current => ({ ...current, factories: current.factories.filter(f => f.id !== factory.id) }));
+    const remove = (shown?: Factory) => store.update(current => {
+      const fresh = current.factories.find(f => f.id === factory.id);
+      if (shown && fresh) reviewed(shown, fresh);
+      return { ...current, factories: current.factories.filter(f => f.id !== factory.id) };
+    });
     // Запись правок открытой фабрики страницу сама не блокирует: без `exclusive` за это время успели бы отменить вопрос или открыть другую фабрику.
     if (factory.id === activeFactoryId) await exclusive(async () => {
       if ((await autosave.flush()).kind === 'conflict') throw new LocalizedError(m => m.worlds.deleteConflict);
       await remove();
       autosave.detach();
     });
-    else await remove();
+    else await remove(factory);
     done(factory.worldId && workspace.worlds.some(w => w.id === factory.worldId) ? `world-${factory.worldId}` : `world-${LOOSE}`, lazyText(m => m.worlds.factoryDeleted(factory.name)));
   });
   const deleteWorld = (world: World) => run(async () => {
     await store.update(current => ({ ...current, worlds: current.worlds.filter(w => w.id !== world.id) }));
     done('worlds-top', lazyText(m => m.worlds.worldDeleted(world.name)));
   });
-  const adopt = (name: string, shown: World) => run(async () => {
+  const adopt = (name: string, shown: World, shownIds: string[]) => run(async () => {
     const id = randomId();
     await change(!!active && !worldOf(active), current => {
       const { world, factories } = prepareDefaultWorld(catalog, current.factories.filter(f => !current.worlds.some(w => w.id === f.worldId)), id, name);
-      reviewed({ ...shown, id, name }, world);
+      reviewed({ world: { ...shown, id, name }, ids: shownIds }, { world, ids: factories.map(f => f.id) });
       return { ...current, worlds: [...current.worlds, world], factories: current.factories.map(f => factories.find(moved => moved.id === f.id) ?? f) };
     });
     setAdoptName(null);
@@ -356,7 +360,7 @@ export function Worlds({ catalog, plan, store, activeFactoryId, autosave, exclus
       </div>
       <p className="world-note">{t.worlds.looseText}</p>
       {preview && <RowAsk label={t.worlds.adoptTitle(loose.length)} onCancel={cancelAsk}>
-        <form onSubmit={e => { e.preventDefault(); if (name.trim()) void adopt(name.trim(), preview); }}>
+        <form onSubmit={e => { e.preventDefault(); if (name.trim()) void adopt(name.trim(), preview, loose.map(f => f.id)); }}>
           <h3>{t.worlds.adoptTitle(loose.length)}</h3>
           <label className="row-ask-field">{t.worlds.worldNameLabel}<input value={name} maxLength={120} required onChange={e => setAdoptName(e.target.value)} /></label>
           <p>{t.worlds.adoptHint(preview.unlockedRecipeIds.length, preview.unlockedBuildingIds.length, transportName('belt', preview.beltId), transportName('pipe', preview.pipeId))}</p>

@@ -7,9 +7,9 @@ export function calculationSucceeded(solver: { running: boolean; error: string |
   return !solver.running && !solver.error && !solver.stale && !!solver.report?.variants.some(variant => hasSolution(variant.result));
 }
 
-/** Метка лежит в сохранённой фабрике, а расчёт идёт по плану на экране: при конфликте или несохранённой правке это разные планы. */
+/** Метка лежит в сохранённой фабрике, а расчёт идёт по плану на экране: при конфликте или несохранённой правке это разные планы. Имя сохраняется без крайних пробелов. */
 export function recalculationDone(state: { factory: Factory | undefined; plan: Plan; saved: boolean; solver: Parameters<typeof calculationSucceeded>[0] }): boolean {
-  return !!state.factory?.recalculate && state.saved && canonicalJson(state.factory.plan) === canonicalJson(state.plan) && calculationSucceeded(state.solver);
+  return !!state.factory?.recalculate && state.saved && canonicalJson(state.factory.plan) === canonicalJson({ ...state.plan, name: state.plan.name.trim() || state.factory.name }) && calculationSucceeded(state.solver);
 }
 
 export function withoutRecalculate(workspace: Workspace, factoryId: string): Workspace {

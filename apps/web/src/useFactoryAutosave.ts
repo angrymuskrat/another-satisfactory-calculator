@@ -206,7 +206,7 @@ export function useFactoryAutosave({ catalog, store, factoryId, setFactoryId, pl
     const current = session.current, mine = current?.handled ?? plan, id = randomId();
     const name = copyName(mine.name.trim() || current?.base.name || '');
     const saved = await storeRef.current.update(workspace => ({ ...workspace, factories: [...workspace.factories,
-      createFactory({ ...mine, name }, id, workspace.worlds.find(w => w.id === current?.base.worldId))] }));
+      createFactory({ ...mine, name }, id, workspace.worlds.find(w => w.id === current?.base.worldId), workspace.factories.find(f => f.id === current?.base.id))] }));
     if (current) discard(current);
     const factory = saved.factories.find(f => f.id === id)!;
     attach(factory, storeRef.current.ownerId);

@@ -13,7 +13,7 @@ export class ApiError extends LocalizedError {
   constructor(readonly status: number, readonly code: string | undefined, render: (t: Messages) => string) { super(render); }
 }
 
-/** Снимок мира — часть плана: его меняет только обновление самой фабрики по миру. */
+/** Снимок мира — часть плана: автосохранение его не подменяет, а его смена в другом месте — чужая правка. */
 export function samePlan(a: Plan, b: Plan): boolean {
   return canonicalJson(a) === canonicalJson(b);
 }

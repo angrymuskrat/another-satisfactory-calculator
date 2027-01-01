@@ -31,9 +31,16 @@ describe('метка «нужен пересчёт» снимается толь
     expect(recalculationDone(state)).toBe(true);
     expect(recalculationDone({ ...state, plan: { ...marked.plan, name: 'Правка без сохранения' } })).toBe(false);
     expect(recalculationDone({ ...state, saved: false })).toBe(false);
+    expect(recalculationDone({ ...state, plan: { ...marked.plan, name: `${marked.plan.name} ` } })).toBe(true);
     expect(recalculationDone({ ...state, solver: solver({ report: report('infeasible') }) })).toBe(false);
     expect(recalculationDone({ ...state, factory: createFactory(plan, 'a', world) })).toBe(false);
     expect(recalculationDone({ ...state, factory: undefined })).toBe(false);
+  });
+  it('копия фабрики с меткой тоже ждёт пересчёта', () => {
+    const world = createWorld(catalog, 'Мир', 'w', plan);
+    const marked = { ...createFactory(plan, 'a', world), recalculate: true as const };
+    expect(createFactory(marked.plan, 'copy', world, marked).recalculate).toBe(true);
+    expect(createFactory(plan, 'copy', world, createFactory(plan, 'a', world))).not.toHaveProperty('recalculate');
   });
   it('метка снимается у одной фабрики; без метки пространство не меняется', () => {
     const world = createWorld(catalog, 'Мир', 'w', plan);

@@ -307,6 +307,7 @@ test('фабрика мира: расчёт → перезагрузка → о�
     await expect(page.locator('.factory-row').nth(index)).toBeVisible();
     const open = page.locator('.factory-row').nth(index).getByRole('button', { name: /^Открыть / });
     if (await open.count()) await open.click();
+    await expect(page.locator('.factory-row').nth(index).getByRole('button', { name: /^К расчёту/ })).toBeVisible();
   };
   await nav(page, 'Миры и фабрики');
   await openFactory(0);

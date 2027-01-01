@@ -3,6 +3,7 @@ import type { Catalog } from '../../../packages/domain/types';
 import { AMPLIFIER_MILESTONE, WELLS_MILESTONE, type SnapshotDiff } from '../../../packages/domain/factoryWorld';
 import { extractorName } from './extractorName';
 import { useT } from './i18n';
+import { formatNumber } from './i18n/format';
 import { gameName } from './i18n/gameNames';
 
 const LONG_LIST = 8;
@@ -32,7 +33,7 @@ export function SnapshotDiffLines({ catalog, diff, nothing }: { catalog: Catalog
     {diff.pipe && <p>{t.pipe(transport('pipe', diff.pipe[0]), transport('pipe', diff.pipe[1]))}</p>}
     {diff.overclock !== undefined && <p>{diff.overclock ? t.overclockOpened : t.overclockClosed}</p>}
     {!!diff.detachedNodes.length && <p>{t.detached(diff.detachedNodes.map(node => node.name).join(', '))}</p>}
-    {diff.overQuotaNodes.map(({ node, quota }) => <p key={node.id}>{t.overQuota(node.name, node.limit, quota)}</p>)}
+    {diff.overQuotaNodes.map(({ node, quota }) => <p key={node.id}>{t.overQuota(node.name, formatNumber(node.limit), formatNumber(quota))}</p>)}
   </>;
 }
 
